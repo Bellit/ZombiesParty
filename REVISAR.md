@@ -71,6 +71,27 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 - ¿El bate de serie también se desgasta o es el arma de emergencia que nunca se rompe? (Propuesta: no se rompe.)
 - ¿Qué cuesta reparar en el banco? (Propuesta: madera para el bate, metal para el hacha y el machete.)
 
+## Tercera hora de trabajo (7-12-2026)
+
+### Hecho
+- **Pausa de 90 s** entre oleadas.
+- **Munición por tipo.** Las cajas de munición y los cofres dan balas, cartuchos y balas de rifle, cada uno con su icono. El marcador muestra la munición del arma que llevas. Las torretas se recargan con balas de pistola. Si te quedas sin munición y tienes otra arma con balas, el aviso te dice que cambies con Q.
+- **Varias armas cuerpo a cuerpo.** Te quedas con todas las que encuentres y cambias con **F**. Cada golpe que acierta las desgasta: el hacha aguanta 70 golpes y el machete 110. El bate no se rompe nunca. El marcador muestra el estado («Hacha 64 %») y avisa cuando está a punto de romperse. Si se rompe, vuelves al bate. Con **G** la sueltas delante para un compañero; tarda 1,5 s en poder recogerse para que no vuelva a tu mano.
+- **Banco de trabajo** (tecla 7; 4 madera + 2 metal; su plano puede salir desde la oleada 1). Haz clic sobre él en el modo construcción y repara del todo cada arma gastada por 1 de metal.
+- **Tejados.** Las casas, la iglesia, el granero y la tienda tienen tejado a cuatro aguas con tejas; la comisaría, el súper y el taller, azotea con pretil y ventilación. Desaparecen al entrar o al acercarte a una puerta, y se aclaran si estás detrás del edificio.
+- **Barra de construcción** más compacta: con 7 defensas ocupaba tres filas.
+- **Limpieza del código:**
+  - Fuera los dibujos viejos de bloques que ya no se usaban y las constantes de armas antiguas.
+  - Una sola función para pasar de índice a casilla, en lugar de repetir la cuenta en 13 sitios.
+  - Los colores de los recogibles están en un solo sitio y la recogida de objetos va en su propia función.
+  - Finales de línea unificados en git.
+- **Arreglo:** al derribar una trampa de fuego, sus cargas de gasolina se devolvían como balas.
+
+### Para decidir
+13. **Coste de reparar armas.** Ahora cuesta 1 de metal por arma, y la repara entera. ¿Te parece barato?
+14. **Tejado de las bases.** La comisaría tiene azotea: desde fuera no ves lo que pasa dentro. Cuando estás dentro desaparece. ¿Prefieres que las bases no tengan tejado?
+15. **Munición de las armas nuevas.** La escopeta trae 8 cartuchos y el rifle 6 balas al encontrarlas, para que se puedan probar al momento. ¿Te parece bien?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

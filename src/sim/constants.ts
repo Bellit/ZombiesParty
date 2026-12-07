@@ -241,11 +241,11 @@ export const FIRE_TRAP = {
 /** Reparar cuesta 1 unidad del material y cura este porcentaje de la vida máxima. */
 export const REPAIR_FRACTION = 0.35;
 
-/** Munición de cada arma: tipo de objeto que la da, cuánto da cada uno, inicial y máxima. */
-export const AMMO: Record<GunId, { pickup: AmmoKind; amount: number; start: number; max: number }> = {
-  pistol: { pickup: 'ammo', amount: 12, start: 60, max: 240 },
-  shotgun: { pickup: 'shells', amount: 6, start: 0, max: 48 },
-  rifle: { pickup: 'rifleAmmo', amount: 4, start: 0, max: 32 },
+/** Munición de cada arma: objeto que la da, cuánto da cada uno, inicial, máxima y la que trae el arma al encontrarla. */
+export const AMMO: Record<GunId, { pickup: AmmoKind; amount: number; start: number; max: number; withGun: number }> = {
+  pistol: { pickup: 'ammo', amount: 12, start: 60, max: 240, withGun: 0 },
+  shotgun: { pickup: 'shells', amount: 6, start: 0, max: 48, withGun: 8 },
+  rifle: { pickup: 'rifleAmmo', amount: 4, start: 0, max: 32, withGun: 6 },
 };
 
 /** Arma a la que va cada tipo de munición. */

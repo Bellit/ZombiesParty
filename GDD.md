@@ -70,12 +70,12 @@ Estado: hecho.
 
 El núcleo de la base como condición de derrota queda para más adelante (de momento se pierde al morir). Las decisiones están en [REVISAR.md](REVISAR.md).
 
-## Hito 2b — Armas y edificios
-- [ ] Munición por tipo: pistola, escopeta y rifle.
-- [ ] Varias armas cuerpo a cuerpo con desgaste; se sueltan para un compañero.
-- [ ] Banco de trabajo (plano) para reparar las armas.
-- [ ] Pausa de 90 s.
-- [ ] Tejados que se vuelven transparentes al entrar.
+## Hito 2b — Armas y edificios (hecho)
+- [x] Munición por tipo: balas, cartuchos y balas de rifle.
+- [x] Varias armas cuerpo a cuerpo con desgaste (F cambia, G suelta); el bate no se rompe.
+- [x] Banco de trabajo (plano desde la oleada 1) para reparar las armas.
+- [x] Pausa de 90 s.
+- [x] Tejados que se vuelven transparentes al entrar o al acercarte a la puerta.
 
 ## Hitos siguientes (orientativo)
 3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.

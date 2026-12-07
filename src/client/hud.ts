@@ -20,6 +20,7 @@ export class Hud {
   private bannerTimer = 0;
   private toastTimer = 0;
   private hurtTimer = 0;
+  private wornWarned = false;
   onBuildKind: (kind: BuildKind) => void = () => {};
 
   constructor() {
@@ -36,7 +37,9 @@ export class Hud {
       key.textContent = def.key;
       const cost = document.createElement('small');
       cost.textContent = costLabel(def.cost);
-      btn.append(key, ` ${def.label} `, cost);
+      const name = document.createElement('span');
+      name.append(key, ` ${def.label}`);
+      btn.append(name, cost);
       btn.addEventListener('click', () => {
         this.onBuildKind(kind);
         btn.blur();
@@ -107,7 +110,13 @@ export class Hud {
     this.set('parts', String(p.inventory.parts));
     this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
-    this.set('weapon', weaponLabel(p, world.heldMelee(p)));
+    const held = world.heldMelee(p);
+    this.set('weapon', weaponLabel(p, held));
+    // Aviso una vez cuando el arma de la mano está a punto de romperse.
+    const m = MELEE[held.weapon];
+    const worn = m.durability > 0 && held.dur <= m.durability * 0.2;
+    if (worn && !this.wornWarned) this.toast(`${m.label}: a punto de romperse. Repárala en el banco de trabajo`);
+    this.wornWarned = worn;
 
     const label = $('phase-label');
     if (world.phase === 'prep') {

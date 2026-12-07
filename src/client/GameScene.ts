@@ -502,7 +502,7 @@ export class GameScene extends Phaser.Scene {
           this.hud.banner(`¡${g.label}!`, 'Cambia de arma con Q o la rueda del ratón');
         } else {
           const m = MELEE[e.weapon as keyof typeof MELEE];
-          this.hud.banner(`¡${m.label}!`, 'Sustituye a tu arma cuerpo a cuerpo');
+          this.hud.banner(`¡${m.label}!`, 'Cambia de arma cuerpo a cuerpo con F; suéltala con G');
         }
         break;
       }

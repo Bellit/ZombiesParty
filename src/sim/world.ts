@@ -1130,7 +1130,10 @@ export class World {
       const w = k.weapon!;
       if (w in GUNS) {
         const g = w as GunId;
-        if (!p.guns.includes(g)) p.guns.push(g);
+        if (!p.guns.includes(g)) {
+          p.guns.push(g);
+          p.ammo[g] = Math.min(AMMO[g].max, p.ammo[g] + AMMO[g].withGun);
+        }
         p.gun = g;
       } else {
         const weapon = w as MeleeId;
