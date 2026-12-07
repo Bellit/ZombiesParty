@@ -68,7 +68,7 @@ export class Hud {
     const p = world.players.get(playerId);
     if (!p) return;
     this.set('hp-text', `${Math.ceil(p.hp)} / ${p.maxHp}`);
-    this.style('hp-fill', 'width', `${(p.hp / p.maxHp) * 100}%`);
+    this.style('hp-fill', 'transform', `scaleX(${p.hp / p.maxHp})`);
     this.set('ammo', String(p.ammo));
     this.set('wood', String(p.inventory.wood));
     this.set('metal', String(p.inventory.metal));
@@ -78,11 +78,11 @@ export class Hud {
     if (world.phase === 'prep') {
       const next = world.wave + 1;
       this.set('phase-label', `Oleada ${next} en ${Math.ceil(world.timer)} s`);
-      this.style('timer-fill', 'width', `${(world.timer / PREP_TIME) * 100}%`);
+      this.style('timer-fill', 'transform', `scaleX(${world.timer / PREP_TIME})`);
       label.classList.remove('wave');
     } else if (world.phase === 'wave') {
       this.set('phase-label', `Oleada ${world.wave}/${FINAL_WAVE} · quedan ${world.waveRemaining}`);
-      this.style('timer-fill', 'width', '0%');
+      this.style('timer-fill', 'transform', 'scaleX(0)');
       label.classList.add('wave');
     }
 
@@ -137,7 +137,7 @@ export class Hud {
     $(id).textContent = text;
   }
 
-  private style(id: string, prop: 'width', value: string): void {
+  private style(id: string, prop: 'transform', value: string): void {
     const k = `${id}.${prop}`;
     if (this.last.get(k) === value) return;
     this.last.set(k, value);
