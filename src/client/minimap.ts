@@ -1,0 +1,98 @@
+import { Tile } from '../sim/types';
+import type { World } from '../sim/world';
+
+/**
+ * Minimapa en la esquina: el pueblo en rombo (igual que la vista isométrica),
+ * la zona de la base, tú y los zombies de la oleada. Cada casilla ocupa 2x1 px.
+ */
+export class Minimap {
+  private readonly bg: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private timer = 0;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private readonly world: World,
+  ) {
+    const W = world.width + world.height;
+    const H = (world.width + world.height) / 2;
+    canvas.width = W;
+    canvas.height = H;
+    this.ctx = canvas.getContext('2d')!;
+    this.bg = document.createElement('canvas');
+    this.bg.width = W;
+    this.bg.height = H;
+    this.drawBackground();
+  }
+
+  private pos(x: number, y: number): { x: number; y: number } {
+    return { x: x - y + this.world.height, y: (x + y) / 2 };
+  }
+
+  private drawBackground(): void {
+    const c = this.bg.getContext('2d')!;
+    const w = this.world;
+    const colors: Record<number, string> = {
+      [Tile.Grass]: '#4e8a3e',
+      [Tile.Road]: '#3d404a',
+      [Tile.Sidewalk]: '#8a877e',
+      [Tile.Floor]: '#9c6b43',
+      [Tile.Wall]: '#e8dcc0',
+      [Tile.Asphalt]: '#55585f',
+    };
+    for (let y = 0; y < w.height; y++) {
+      for (let x = 0; x < w.width; x++) {
+        c.fillStyle = colors[w.tileAt(x, y)] ?? '#000';
+        const p = this.pos(x, y);
+        c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
+      }
+    }
+    // Árboles como puntos oscuros para reconocer los bosques.
+    c.fillStyle = '#2f5a28';
+    for (const [i, o] of w.objects) {
+      if (o.kind !== 'tree') continue;
+      const x = i % w.width;
+      const p = this.pos(x, (i - x) / w.width);
+      c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
+    }
+  }
+
+  update(playerId: string, dt: number): void {
+    this.timer -= dt;
+    if (this.timer > 0) return;
+    this.timer = 0.15;
+    const c = this.ctx;
+    const w = this.world;
+    c.drawImage(this.bg, 0, 0);
+    // Zona de la base.
+    const z = w.base?.zone;
+    if (z) {
+      const a = this.pos(z.x0, z.y0);
+      const b = this.pos(z.x1 + 1, z.y0);
+      const d = this.pos(z.x1 + 1, z.y1 + 1);
+      const e = this.pos(z.x0, z.y1 + 1);
+      c.strokeStyle = '#e6c84a';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(a.x, a.y);
+      c.lineTo(b.x, b.y);
+      c.lineTo(d.x, d.y);
+      c.lineTo(e.x, e.y);
+      c.closePath();
+      c.stroke();
+    }
+    c.fillStyle = '#e05050';
+    for (const zb of w.zombies) {
+      const p = this.pos(zb.x, zb.y);
+      c.fillRect(Math.floor(p.x) - 1, Math.floor(p.y), 2, 2);
+    }
+    const me = w.players.get(playerId);
+    if (me) {
+      const p = this.pos(me.x, me.y);
+      c.fillStyle = '#1a1c2c';
+      c.fillRect(Math.floor(p.x) - 2, Math.floor(p.y) - 2, 5, 5);
+      c.fillStyle = '#7fe0ff';
+      c.fillRect(Math.floor(p.x) - 1, Math.floor(p.y) - 1, 3, 3);
+    }
+  }
+}

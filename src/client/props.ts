@@ -20,6 +20,7 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   scrap: 16,
   chest: 20,
   ammoBox: 16,
+  pump: 34,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -242,6 +243,20 @@ function drawFurniture(g: G, type: (typeof FURNITURE_TYPES)[number], tint: numbe
   }
 }
 
+function drawPump(g: G): void {
+  const P = propPainter(g, PROP_H.pump!);
+  P.shadow(0.25, 0.3, 0.8, 0.75);
+  P.prism(0.22, 0.28, 0.78, 0.72, 4, tones(0x9a978e)); // isleta
+  P.prism(0.32, 0.38, 0.68, 0.62, 26, tones(0xd9483b), 4);
+  P.prism(0.3, 0.36, 0.7, 0.64, 3, tones(0xe8e4da), 30);
+  // Pantalla, manguera y logotipo.
+  P.south(0.62, 0.38, 0.62, 18, 25, 0x22304a);
+  P.south(0.62, 0.42, 0.56, 20, 23, 0x7fd99a);
+  P.east(0.68, 0.42, 0.58, 8, 14, 0xf0ede4);
+  P.line([0.68, 0.5, 16], [0.82, 0.5, 6], OUTLINE, 2);
+  P.dot(0.82, 0.5, 6, 0x2a2a2a, 3);
+}
+
 export interface PropLook {
   key: string;
   ox: number;
@@ -276,6 +291,7 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'crate':
     case 'ammoBox':
     case 'chest':
+    case 'pump':
       return look(kind, `prop_${kind}`);
     case 'scrap':
       return look(kind, `prop_scrap_${h % 3}`);
@@ -300,6 +316,7 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('crate', 'prop_crate', drawCrate);
   sized('ammoBox', 'prop_ammoBox', drawAmmoBox);
   sized('chest', 'prop_chest', drawChest);
+  sized('pump', 'prop_pump', drawPump);
   for (let i = 0; i < 3; i++) sized('scrap', `prop_scrap_${i}`, (g) => drawScrap(g, 100 + i * 17));
   FURNITURE_TYPES.forEach((t, i) =>
     SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),

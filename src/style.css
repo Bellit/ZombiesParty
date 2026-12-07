@@ -242,6 +242,8 @@ kbd {
   top: 14px;
   right: 16px;
   font-size: 1.1rem;
+  text-align: right;
+  text-shadow: 2px 2px 0 var(--edge);
 }
 
 .bar {
@@ -329,9 +331,18 @@ kbd {
     linear-gradient(#d9483b 60%, #a8332a 60%);
 }
 
+#minimap {
+  display: block;
+  width: min(240px, 30vw);
+  margin-top: 8px;
+  margin-left: auto;
+  image-rendering: pixelated;
+  border: 3px solid var(--edge);
+  background: #1a1c2c;
+}
+
 #weapon {
   font-size: 0.95rem;
-  color: var(--ink-dim);
   text-align: right;
 }
 

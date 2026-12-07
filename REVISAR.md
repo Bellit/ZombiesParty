@@ -21,7 +21,7 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 6. **Unión con los edificios:** se queda. Las defensas se unen también a los muros de ladrillo.
 7. **Torreta:** más grande y visible (más alta, cañón más largo, fogonazo al disparar).
 
-## Siguiente bloque: planos, saqueo y mapa grande
+## Bloque de planos, saqueo y mapa grande (hecho)
 
 - **Planos.** Al empezar solo se puede construir la **barricada**. Las demás defensas (muro de metal, puerta, pinchos, torreta, trampa de fuego) se desbloquean al encontrar su plano.
   - Los planos salen **al saquear**, como un hallazgo raro.
@@ -34,8 +34,42 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 - **Mapa de 80×80** (ahora 48×48): con bosque, más casas con vallas y parada de autobús.
 - **Reaparición por objeto:** cada objeto saqueado vuelve a su sitio **3 oleadas** después. Se ve en el mapa qué está agotado.
 
+## Segunda hora de trabajo (7-12-2026)
+
+### Hecho
+- **Dibujos nuevos de los objetos.** Coches con cabina, lunas, ruedas y faros (6 colores), orientados según la carretera. Autobús escolar con ventanillas, puerta y rótulo. Motos con depósito, asiento y manillar. Cajas con tablas y refuerzo en cruz, caja de munición militar, cofre con flejes y cerradura, montones de chatarra variados y cuatro tipos de mueble (armario, sofá, mesa con jarrón y estantería con libros).
+- **Casas mejoradas.** Cada edificio tiene su estilo: ladrillo, yeso crema, madera azul, comisaría gris con franja azul, iglesia de piedra, supermercado blanco con franja roja, taller de chapa y tienda de la gasolinera en verde. Hay ventanas en los tramos rectos de fuera, papel pintado con rodapié por dentro y un felpudo en cada puerta.
+- **Mapa de 80×80.** Tiene una cruz de carreteras y cuatro barrios:
+  - Noroeste: gasolinera (base), bosque y un granero.
+  - Noreste: supermercado con aparcamiento, iglesia y dos casas con valla.
+  - Suroeste: calle con seis casas con jardín vallado.
+  - Sureste: comisaría (base), taller con coches y otro bosque.
+  - Parada de autobús en la carretera principal.
+- **Surtidores** en la gasolinera: se rebuscan con E (3 s) y dan 2–4 de gasolina.
+- **Armas en los cofres.** Al rebuscar un cofre hay un 55 % de que salga un arma que no tienes:
+
+  | Arma | Tipo | Cómo funciona |
+  |---|---|---|
+  | Escopeta | De fuego | 7 perdigones por disparo; gasta 1 bala; muy fuerte de cerca |
+  | Rifle | De fuego | Lento, mucho alcance; atraviesa hasta 4 zombies |
+  | Hacha | Cuerpo a cuerpo | Más daño y más lenta; rompe objetos el doble de rápido |
+  | Machete | Cuerpo a cuerpo | Rápido y con un barrido ancho |
+
+  Las armas de fuego se cambian con Q o la rueda del ratón. El arma cuerpo a cuerpo nueva sustituye a la anterior. El marcador muestra las que llevas.
+- **Minimapa** en la esquina superior derecha: tú en azul, los zombies en rojo y la base en amarillo.
+- Con el mapa grande, los zombies de cada oleada solo entran por los puntos a menos de 48 casillas de tu base. Si no, tardarían demasiado en llegar.
+
+### Para decidir
+8. **Munición compartida.** Las tres armas de fuego usan la misma munición. ¿Te vale o quieres munición distinta para la escopeta y el rifle?
+9. **Perder armas.** Ahora las armas de fuego se acumulan y el arma cuerpo a cuerpo se sustituye (la vieja desaparece). ¿Quieres que la vieja se quede en el suelo para poder volver a cogerla?
+10. **Tamaño del mapa y de las bases.** Con 80×80 hay bastante camino entre barrios. ¿Lo notas bien en 60 s de pausa o quieres que la pausa dure más, o más botín cerca de las bases?
+11. **Bases nuevas.** El mapa tiene sitio para 2–3 bases más (supermercado, iglesia, granero). ¿Las añadimos ya o en el hito 4?
+12. **Tejados.** Las casas se ven por dentro (sin tejado), lo que va bien para saquear. ¿Quieres tejados que se quiten al entrar?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
 - Mejoras de defensas (barricada a muro reforzado) en lugar de construir de cero.
 - Un sonido distinto para cada defensa al recibir golpes.
+- Coches de policía en la comisaría y una gasolinera con marquesina.
+- Que el autobús ocupe dos casillas (ahora ocupa una y se sale un poco del dibujo).

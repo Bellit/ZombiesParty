@@ -346,6 +346,12 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
       { kind: 'parts', min: 1, max: 1, chance: 0.4 },
     ],
   },
+  pump: {
+    hp: 150,
+    search: 3,
+    label: 'surtidor',
+    drops: [{ kind: 'fuel', min: 2, max: 4, chance: 1 }],
+  },
   chest: {
     hp: 80,
     search: 2,

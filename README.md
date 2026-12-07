@@ -17,15 +17,15 @@ Abre http://localhost:5180.
 ## Estructura
 
 - `src/sim/`: la simulación (reglas, mapa, zombies, oleadas). Sin Phaser ni DOM, para poder ejecutarla en el servidor (Colyseus) cuando llegue el multijugador. Avanza con `World.step(dt, entradas)` y emite eventos.
-- `src/client/`: el dibujado con Phaser (proyección isométrica, gráficos provisionales generados por código en `textures.ts`) y el HUD en HTML.
+- `src/client/`: el dibujado con Phaser (proyección isométrica; gráficos provisionales generados por código: `textures.ts`, `props.ts` para vehículos y objetos, `walls.ts` para las paredes, `defenses.ts` para las defensas) y el HUD en HTML con minimapa.
 
 En desarrollo, `window.game` da acceso al juego desde la consola (`game.scene.getScene('Game').world`).
 
 ## Controles
 
 - `WASD` o flechas: moverse.
-- Ratón: apuntar. Clic: disparar.
+- Ratón: apuntar. Clic: disparar. `Q` o la rueda: cambiar de arma de fuego (pistola, escopeta, rifle).
 - `Espacio` o clic derecho: golpe cuerpo a cuerpo (rompe cajas, muebles, vallas, árboles y arbustos para sacar materiales).
-- `E` (mantener): rebuscar en coches, autobuses, motos y cofres. Se corta si te golpean o te alejas.
+- `E` (mantener): rebuscar en coches, autobuses, motos, surtidores y cofres (los cofres pueden tener armas). Se corta si te golpean o te alejas.
 - Al empezar solo se construye la barricada. Las demás defensas se desbloquean con planos (hojas azules) que salen al romper objetos.
 - `B`: modo construcción. `1`–`6`: barricada, muro de metal, puerta, pinchos, torreta, trampa de fuego. Clic: construir, o reparar una defensa (y recargar torretas con tu munición o trampas de fuego con gasolina). Clic derecho: derribar una defensa (sin daños devuelve todo el material; dañada, la parte proporcional). `Esc`: salir.

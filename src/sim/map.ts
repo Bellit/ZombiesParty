@@ -259,6 +259,13 @@ export function buildTownMap(): MapDef {
     if (place(c.x, c.y, 'moto')) n++;
   }
 
+  // Surtidores de la gasolinera (gasolina).
+  for (const [x, y] of [
+    [13, 26], [17, 26], [13, 28], [17, 28],
+  ]) {
+    place(x, y, 'pump');
+  }
+
   // ---- Cajas, munición y chatarra repartidas.
   const openCell = (kinds: number[]) => {
     for (let tries = 0; tries < 200; tries++) {

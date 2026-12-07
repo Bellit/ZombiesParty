@@ -106,6 +106,7 @@ export const CUBES: Record<LootKind | 'wall', CubeTexture> = {
   bus: { key: 'obj_bus', fw: 64, h: 38 },
   moto: { key: 'obj_moto', fw: 36, h: 14 },
   chest: { key: 'obj_chest', fw: 38, h: 18 },
+  pump: { key: 'prop_pump', fw: 40, h: 34 },
 };
 
 export const GROUND_KEYS = {

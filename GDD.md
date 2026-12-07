@@ -55,7 +55,7 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 
 Estado: hecho.
 
-## Hito 2 — Defensas y materiales (en curso)
+## Hito 2 — Defensas y materiales (hecho, salvo el núcleo)
 - [x] Defensas que se unen con las vecinas y son estrechas (el bate alcanza a través de ellas).
 - [x] Puerta (pasan los jugadores, no los zombies), pinchos y torreta automática recargable.
 - [x] Material «electrónica» (para torretas). Botín que reaparece y cajas de munición.
@@ -64,8 +64,8 @@ Estado: hecho.
 - [x] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
 - [x] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
 - [x] Combustible y trampa de fuego (plano desde la oleada 4; se carga con gasolina).
-- [ ] Armas en cofres: escopeta, rifle, hacha y machete.
-- [ ] Mapa de 80×80 con bosque, más casas con vallas y parada de autobús.
+- [x] Armas en cofres: escopeta, rifle, hacha y machete.
+- [x] Mapa de 80×80 con bosque, más casas con vallas, parada de autobús, granero y taller. Minimapa.
 - [x] Cada objeto saqueado reaparece en su sitio 3 oleadas después.
 
 El núcleo de la base como condición de derrota queda para más adelante (de momento se pierde al morir). Las decisiones están en [REVISAR.md](REVISAR.md).

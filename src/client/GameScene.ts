@@ -17,6 +17,7 @@ import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
 import { Face, type FaceId, wallKey, wallOrigin } from './walls';
+import { Minimap } from './minimap';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -94,6 +95,7 @@ export class GameScene extends Phaser.Scene {
   private buildKind: BuildKind = 'barricade';
   private pendingAction: PlayerInput['action'] = null;
   private pendingSwitch = 0;
+  private minimap: Minimap | null = null;
   private ended = false;
 
   constructor() {
@@ -394,6 +396,7 @@ export class GameScene extends Phaser.Scene {
     this.world.addPlayer(this.localId);
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
+    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
     this.syncViews(0, 0);
     const view = this.players.get(this.localId)!;
     this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
@@ -412,7 +415,10 @@ export class GameScene extends Phaser.Scene {
     }
     this.handleEvents();
     this.syncViews(time / 1000, dt);
-    if (this.world.phase !== 'menu') this.hud.update(this.world, this.localId, this.buildMode, this.buildKind, dt);
+    if (this.world.phase !== 'menu') {
+      this.hud.update(this.world, this.localId, this.buildMode, this.buildKind, dt);
+      this.minimap?.update(this.localId, dt);
+    }
   }
 
   private handleEvents(): void {

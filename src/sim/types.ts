@@ -34,7 +34,8 @@ export type LootKind =
   | 'car'
   | 'bus'
   | 'moto'
-  | 'chest';
+  | 'chest'
+  | 'pump';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap';
 export type ObjectKind = LootKind | BuildKind;
 
