@@ -451,6 +451,8 @@ kbd {
 }
 
 .ico.parts {
-  background: linear-gradient(90deg, #2f8a4a 40%, #1f1f24 40% 60%, #2f8a4a 60%);
-  box-shadow: inset 0 -3px 0 #d9b44a;
+  /* Placa verde con un chip y una pista dorada, dibujada con capas de fondo. */
+  background:
+    linear-gradient(#d9b44a, #d9b44a) bottom / 100% 3px no-repeat,
+    linear-gradient(90deg, #2f8a4a 40%, #1f1f24 40% 60%, #2f8a4a 60%);
 }
