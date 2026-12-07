@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, LOOT, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -11,7 +11,7 @@ import {
   type PlayerInput,
 } from '../sim/types';
 import { World } from '../sim/world';
-import { defenseKey, DEFENSE_H, defenseOrigin, TURRET_GUN_Z } from './defenses';
+import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
@@ -55,7 +55,7 @@ interface Swing {
 }
 
 type Keys = Record<
-  'W' | 'A' | 'S' | 'D' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'SPACE',
+  'W' | 'A' | 'S' | 'D' | 'E' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'SPACE',
   Phaser.Input.Keyboard.Key
 >;
 
@@ -69,6 +69,9 @@ export class GameScene extends Phaser.Scene {
   private zombieViews = new Map<number, ActorView>();
   private pickupViews = new Map<number, Phaser.GameObjects.Image>();
   private objectViews = new Map<number, ObjectView>();
+  /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
+  private depletedViews = new Map<number, Phaser.GameObjects.Image>();
+  private searchPrompt!: Phaser.GameObjects.Text;
   private wallImages: Phaser.GameObjects.Image[] = [];
   private zoneLayers = new Map<string, Phaser.GameObjects.Container>();
   private splats: Phaser.GameObjects.Image[] = [];
@@ -80,7 +83,7 @@ export class GameScene extends Phaser.Scene {
   private ghost!: Phaser.GameObjects.Image;
   private ghostPreview!: Phaser.GameObjects.Image;
   private night!: Phaser.GameObjects.Rectangle;
-  private emitters!: Record<'blood' | 'wood' | 'metal' | 'dust' | 'spark', Phaser.GameObjects.Particles.ParticleEmitter>;
+  private emitters!: Record<'blood' | 'wood' | 'metal' | 'dust' | 'spark' | 'fire', Phaser.GameObjects.Particles.ParticleEmitter>;
   private keys!: Keys;
 
   private acc = 0;
@@ -133,6 +136,7 @@ export class GameScene extends Phaser.Scene {
     this.zombieViews = new Map();
     this.pickupViews = new Map();
     this.objectViews = new Map();
+    this.depletedViews = new Map();
     this.wallImages = [];
     this.zoneLayers = new Map();
     this.splats = [];
@@ -232,7 +236,14 @@ export class GameScene extends Phaser.Scene {
       metal: mk([0xa9b2bd, 0x6c6e73, 0xc8d0da]),
       dust: mk([0xb9a98a, 0x9a8c70], { gravityY: -20, speed: { min: 10, max: 40 }, angle: { min: 0, max: 360 }, scale: { start: 2.5, end: 0 } }),
       spark: mk([0xffe08a, 0xffb347], { lifespan: { min: 100, max: 220 }, gravityY: 0, speed: { min: 60, max: 160 }, angle: { min: 0, max: 360 } }),
+      fire: mk([0xffd860, 0xff8a2a, 0xe0401f], { gravityY: -120, speed: { min: 10, max: 45 }, angle: { min: 240, max: 300 }, lifespan: { min: 250, max: 500 }, scale: { start: 3, end: 0 } }),
     };
+    this.searchPrompt = this.add
+      .text(0, 0, '', { fontFamily: '"Pixelify Sans", monospace', fontSize: '11px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
+      .setOrigin(0.5, 1)
+      .setDepth(FX_DEPTH + 1)
+      .setResolution(2)
+      .setVisible(false);
   }
 
   // -------------------------------------------------------- cámara e input
@@ -258,7 +269,7 @@ export class GameScene extends Phaser.Scene {
 
   private setupInput(): void {
     const kb = this.input.keyboard!;
-    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE', false) as Keys;
+    this.keys = kb.addKeys('W,A,S,D,E,UP,DOWN,LEFT,RIGHT,SPACE', false) as Keys;
     this.input.mouse?.disableContextMenu();
 
     kb.on('keydown-B', () => this.toggleBuild());
@@ -328,6 +339,7 @@ export class GameScene extends Phaser.Scene {
       aimY: aim.y,
       shoot: !this.buildMode && pointer.leftButtonDown(),
       melee: k.SPACE.isDown || (!this.buildMode && pointer.rightButtonDown()),
+      search: k.E.isDown,
       action,
     };
   }
@@ -426,8 +438,13 @@ export class GameScene extends Phaser.Scene {
       case 'pickup': {
         if (e.playerId !== this.localId) break;
         const s = toScreen(e.x, e.y);
-        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', ammo: '#e6c84a', blueprint: '#8fbaff' }[e.kind];
+        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', fuel: '#f06a5c', ammo: '#e6c84a', blueprint: '#8fbaff' }[e.kind];
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
+        break;
+      }
+      case 'searched': {
+        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        this.emitters.dust.explode(10, s.x, s.y - 10);
         break;
       }
       case 'blueprintFound': {
@@ -489,7 +506,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
-    return kind === 'car' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret'
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap'
       ? this.emitters.metal
       : this.emitters.wood;
   }
@@ -544,7 +561,7 @@ export class GameScene extends Phaser.Scene {
         const s = toScreen(cx + 0.5, cy + 0.5);
         const img = this.add.image(s.x, s.y, look.key).setOrigin(look.ox, look.oy);
         // Los pinchos van a ras de suelo: siempre por debajo de quien los pisa.
-        img.setDepth(o.kind === 'spikes' ? -650 : depthOf(cx + 0.5, cy + 0.5));
+        img.setDepth(o.kind === 'spikes' || o.kind === 'fireTrap' ? -650 : depthOf(cx + 0.5, cy + 0.5));
         v = { img, kind: o.kind, baseX: s.x, shake: 0 };
         if (o.kind === 'turret') {
           v.head = this.add
@@ -568,18 +585,45 @@ export class GameScene extends Phaser.Scene {
       }
       v.shake = Math.max(0, v.shake - dt);
       v.img.x = v.baseX + (v.shake > 0 ? Math.sin(v.shake * 90) * 1.5 : 0);
-      // Las defensas se oscurecen al dañarse.
+      // Las defensas se oscurecen al dañarse; lo ya rebuscado se ve apagado.
       if (o.built) {
         const f = 0.55 + 0.45 * (o.hp / o.maxHp);
         const c = Math.round(255 * f);
         v.img.setTint((c << 16) | (c << 8) | c);
+      } else if (o.searched) {
+        v.img.setTint(0x7a7a80);
+      } else {
+        v.img.clearTint();
+      }
+      // Trampa de fuego encendida.
+      if (o.kind === 'fireTrap' && (o.burn ?? 0) > 0 && Math.random() < dt * 40) {
+        const s = toScreen(cx + 0.2 + Math.random() * 0.6, cy + 0.2 + Math.random() * 0.6);
+        this.emitters.fire.explode(2, s.x, s.y - 4);
       }
     }
+    this.syncDepleted();
     for (const [i, v] of this.objectViews) {
       if (!seen.has(i)) {
         this.destroyObjectView(v);
         this.objectViews.delete(i);
       }
+    }
+  }
+
+  /** Tocón o restos donde había algo saqueado, hasta que vuelve. */
+  private syncDepleted(): void {
+    for (const [i, d] of this.world.depleted) {
+      if (this.depletedViews.has(i) || this.world.objects.has(i)) continue;
+      const cx = i % this.world.width;
+      const cy = (i - cx) / this.world.width;
+      const s = toScreen(cx + 0.5, cy + 0.5);
+      const img = this.add.image(s.x, s.y, d.kind === 'tree' ? 'stump' : 'rubble').setOrigin(0.5, 0.7).setDepth(-660);
+      this.depletedViews.set(i, img);
+    }
+    for (const [i, img] of this.depletedViews) {
+      if (this.world.depleted.has(i) && !this.world.objects.has(i)) continue;
+      img.destroy();
+      this.depletedViews.delete(i);
     }
   }
 
@@ -597,9 +641,20 @@ export class GameScene extends Phaser.Scene {
       const o = defenseOrigin(k);
       return { key: defenseKey(k, mask, open), ox: o.x, oy: o.y };
     }
+    if (kind === 'fence') {
+      const o = fenceOrigin();
+      return { key: fenceKey(this.fenceMask(cx, cy)), ox: o.x, oy: o.y };
+    }
     const t = CUBES[kind as LootKind];
     const o = cubeOrigin(t);
     return { key: t.key, ox: o.x, oy: o.y };
+  }
+
+  /** Vecinos que también son valla (para unir los tramos). */
+  private fenceMask(cx: number, cy: number): number {
+    const is = (x: number, y: number) =>
+      this.world.inBounds(x, y) && this.world.objects.get(this.world.idx(x, y))?.kind === 'fence';
+    return (is(cx, cy - 1) ? 1 : 0) | (is(cx + 1, cy) ? 2 : 0) | (is(cx, cy + 1) ? 4 : 0) | (is(cx - 1, cy) ? 8 : 0);
   }
 
   /** Algún jugador está cruzando esta casilla (para abrir las puertas). */
@@ -777,6 +832,39 @@ export class GameScene extends Phaser.Scene {
       if (f > 0) bar(s.x, y, 30, f, 0xe6c84a);
       else bar(s.x, y, 30, 1, 0xd94c4c);
     }
+    // Cargas de gasolina de las trampas de fuego.
+    for (const [i, o] of this.world.objects) {
+      if (o.kind !== 'fireTrap') continue;
+      const cx = i % this.world.width;
+      const cy = (i - cx) / this.world.width;
+      const s = toScreen(cx + 0.5, cy + 0.5);
+      const f = (o.ammo ?? 0) / FIRE_TRAP.maxCharges;
+      if (f > 0) bar(s.x, s.y - 18, 24, f, 0xf06a5c);
+      else bar(s.x, s.y - 18, 24, 1, 0x5a5f6b);
+    }
+    this.drawSearch(bar);
+  }
+
+  /** Barra de progreso al rebuscar y aviso «E rebuscar» junto al objeto. */
+  private drawSearch(bar: (x: number, y: number, w: number, f: number, color: number) => void): void {
+    const p = this.world.players.get(this.localId);
+    this.searchPrompt.setVisible(false);
+    if (!p || !p.alive || !this.playing) return;
+    if (p.search) {
+      const s = toScreen(p.x, p.y);
+      bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);
+      return;
+    }
+    const target = this.world.searchTarget(p);
+    if (target === null) return;
+    const o = this.world.objects.get(target)!;
+    const cx = target % this.world.width;
+    const cy = (target - cx) / this.world.width;
+    const s = toScreen(cx + 0.5, cy + 0.5);
+    this.searchPrompt
+      .setText(`E  rebuscar ${LOOT[o.kind as LootKind].label}`)
+      .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
+      .setVisible(true);
   }
 
   private updateGhost(): void {

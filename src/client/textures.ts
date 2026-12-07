@@ -97,6 +97,13 @@ export const CUBES: Record<LootKind | 'wall', CubeTexture> = {
   car: { key: 'obj_car', fw: 60, h: 18 },
   scrap: { key: 'obj_scrap', fw: 44, h: 12 },
   ammoBox: { key: 'obj_ammoBox', fw: 36, h: 18 },
+  tree: { key: 'obj_tree', fw: 56, h: 74 },
+  bush: { key: 'obj_bush', fw: 40, h: 16 },
+  // La valla usa texturas por vecinos (defenses.ts); esto solo da su altura.
+  fence: { key: 'obj_fence_0', fw: 64, h: 22 },
+  bus: { key: 'obj_bus', fw: 64, h: 38 },
+  moto: { key: 'obj_moto', fw: 36, h: 14 },
+  chest: { key: 'obj_chest', fw: 38, h: 18 },
 };
 
 export const GROUND_KEYS = {
@@ -226,6 +233,116 @@ export function generateTextures(scene: Phaser.Scene): void {
     });
   }
 
+  // ---- Naturaleza
+  {
+    const { fw, h } = CUBES.tree;
+    make(scene, CUBES.tree.key, fw, fw / 2 + h, (g) => {
+      const cx = fw / 2;
+      const ground = h + fw / 4; // centro de la casilla
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(cx, ground, 40, 14);
+      px(g, cx - 5, ground - 30, 10, 31, OUTLINE);
+      px(g, cx - 4, ground - 30, 8, 30, 0x7a5232);
+      px(g, cx - 4, ground - 30, 3, 30, 0x936540);
+      const blob = (x: number, y: number, rx: number, ry: number, c: number) => {
+        g.fillStyle(OUTLINE, 1);
+        g.fillEllipse(x, y, rx * 2 + 2, ry * 2 + 2);
+        g.fillStyle(c, 1);
+        g.fillEllipse(x, y, rx * 2, ry * 2);
+      };
+      blob(cx - 11, ground - 40, 14, 12, 0x3f7f3a);
+      blob(cx + 11, ground - 42, 14, 12, 0x3a7535);
+      blob(cx, ground - 56, 18, 15, 0x4b9444);
+      g.fillStyle(0x6cb85e, 1);
+      g.fillEllipse(cx - 5, ground - 62, 14, 8);
+      g.fillEllipse(cx - 15, ground - 44, 8, 5);
+    });
+  }
+  {
+    const { fw, h } = CUBES.bush;
+    make(scene, CUBES.bush.key, fw, fw / 2 + h, (g) => {
+      const cx = fw / 2;
+      const ground = h + fw / 4;
+      g.fillStyle(OUTLINE, 1);
+      g.fillEllipse(cx, ground - 7, 34, 20);
+      g.fillStyle(0x3f7f3a, 1);
+      g.fillEllipse(cx, ground - 7, 32, 18);
+      g.fillStyle(0x56a04c, 1);
+      g.fillEllipse(cx - 4, ground - 11, 18, 9);
+      px(g, cx + 6, ground - 12, 2, 2, 0xd97a9a);
+      px(g, cx - 9, ground - 6, 2, 2, 0xe8d86a);
+    });
+  }
+
+  // ---- Vehículos y cofres (se rebuscan)
+  {
+    const { fw, h } = CUBES.bus;
+    make(scene, CUBES.bus.key, fw, fw / 2 + h, (g) => {
+      cube(g, fw, h, { top: 0xe8b830, left: 0xcf9f22, right: 0xa87f18 });
+      // Ventanillas en las dos caras y franja negra.
+      for (let x = 3; x < fw / 2 - 2; x++) {
+        const y = fw / 4 + Math.floor(x / 2) + 6;
+        if (x % 7 !== 0) px(g, x, y, 1, 9, 0x2b3a55);
+        px(g, x, y + 16, 1, 2, 0x1f1f24);
+      }
+      for (let x = fw / 2 + 2; x < fw - 3; x++) {
+        const y = fw / 2 - 1 - Math.floor((x - fw / 2) / 2) + 6;
+        if (x % 7 !== 0) px(g, x, y, 1, 9, 0x22304a);
+        px(g, x, y + 16, 1, 2, 0x1f1f24);
+      }
+      px(g, 5, fw / 4 + h - 2, 7, 7, OUTLINE);
+      px(g, 22, fw / 4 + 8 + h - 2, 7, 7, OUTLINE);
+      px(g, 36, fw / 4 + 8 + h - 2, 7, 7, OUTLINE);
+      px(g, 52, fw / 4 + h - 2, 7, 7, OUTLINE);
+    });
+  }
+  {
+    const { fw, h } = CUBES.moto;
+    make(scene, CUBES.moto.key, fw, fw / 2 + h, (g) => {
+      const ground = h + fw / 4;
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(fw / 2, ground, 30, 9);
+      // Ruedas y cuerpo de lado (en diagonal).
+      px(g, 4, ground - 8, 8, 8, OUTLINE);
+      px(g, 6, ground - 6, 4, 4, 0x5a5f6b);
+      px(g, 24, ground - 14, 8, 8, OUTLINE);
+      px(g, 26, ground - 12, 4, 4, 0x5a5f6b);
+      px(g, 8, ground - 15, 20, 7, OUTLINE);
+      px(g, 9, ground - 14, 18, 5, 0x3a6fb0);
+      px(g, 12, ground - 18, 8, 4, OUTLINE); // asiento
+      px(g, 13, ground - 17, 6, 2, 0x2a2a2a);
+      px(g, 26, ground - 21, 2, 8, OUTLINE); // manillar
+      px(g, 24, ground - 22, 6, 2, OUTLINE);
+    });
+  }
+  {
+    const { fw, h } = CUBES.chest;
+    make(scene, CUBES.chest.key, fw, fw / 2 + h, (g) => {
+      cube(g, fw, h, { top: 0x9a6a3c, left: 0x7d532c, right: 0x654222 });
+      // Flejes de metal y cerradura dorada.
+      for (const k of [0.25, 0.75]) {
+        const x = Math.round((fw / 2) * k);
+        px(g, x, fw / 4 + Math.floor(x / 2), 2, h, 0x5a5f6b);
+        const x2 = Math.round(fw / 2 + (fw / 2) * k);
+        px(g, x2, fw / 2 - 1 - Math.floor((x2 - fw / 2) / 2), 2, h + 1, 0x4a4f5a);
+      }
+      px(g, fw / 4 - 1, fw / 4 + Math.floor(fw / 8) + 3, 4, 5, 0xe6c84a);
+      diamondOutline(g, 4, 2, fw - 8, 0x5a5f6b);
+    });
+  }
+  // Restos de lo saqueado (marca en el suelo de que ya no queda nada).
+  make(scene, 'rubble', 40, 20, (g) => {
+    for (let i = 0; i < 9; i++) px(g, rng.int(8, 30), rng.int(5, 14), rng.int(2, 4), rng.int(1, 3), rng.pick([0x6f6a5e, 0x8a8374, 0x5a5448]));
+  });
+  make(scene, 'stump', 24, 16, (g) => {
+    g.fillStyle(OUTLINE, 1);
+    g.fillEllipse(12, 10, 16, 8);
+    px(g, 5, 4, 14, 7, OUTLINE);
+    px(g, 6, 5, 12, 6, 0x7a5232);
+    g.fillStyle(0xb98a52, 1);
+    g.fillEllipse(12, 5, 12, 5);
+  });
+
   // ---- Personajes (dos fotogramas de andar cada uno)
   for (let f = 0; f < 2; f++) {
     make(scene, `player_${f}`, 24, 42, (g) => drawPlayer(g, f));
@@ -301,6 +418,14 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 12, 6, 3, 1, 0xdbe9ff);
     px(g, 12, 8, 3, 1, 0xdbe9ff);
     px(g, 14, 10, 3, 3, 0x1d4c96);
+  });
+
+  make(scene, 'pk_fuel', 12, 14, (g) => {
+    px(g, 0, 2, 12, 12, OUTLINE);
+    px(g, 1, 3, 10, 10, 0xd9483b);
+    px(g, 1, 3, 10, 3, 0xf06a5c);
+    px(g, 7, 0, 4, 3, OUTLINE);
+    px(g, 3, 7, 5, 1, 0xa8332a);
   });
 
   generateDefenseTextures(scene);

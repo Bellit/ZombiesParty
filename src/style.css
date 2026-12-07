@@ -322,6 +322,13 @@ kbd {
   background: linear-gradient(#c8d0da 30%, #9aa3ae 30%);
 }
 
+.ico.fuel {
+  /* Bidón rojo con tapón. */
+  background:
+    linear-gradient(#1f1f24, #1f1f24) 70% 0 / 3px 3px no-repeat,
+    linear-gradient(#d9483b 60%, #a8332a 60%);
+}
+
 #build-bar {
   position: absolute;
   bottom: 18px;

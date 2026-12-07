@@ -141,9 +141,22 @@ export const BUILDABLES: Record<BuildKind, BuildDef> = {
     repairWith: 'metal',
     hint: 'Dispara sola. Clic para recargarla con tu munición',
   },
+  fireTrap: {
+    label: 'Trampa de fuego',
+    key: '6',
+    cost: { metal: 2, fuel: 2 },
+    hp: 120,
+    inset: 0,
+    connects: false,
+    blocksPlayers: false,
+    blocksZombies: false,
+    flowCost: 2,
+    repairWith: 'metal',
+    hint: 'Arde al pisarla. Clic para cargarla con gasolina',
+  },
 };
 
-export const BUILD_ORDER: BuildKind[] = ['barricade', 'metalWall', 'door', 'spikes', 'turret'];
+export const BUILD_ORDER: BuildKind[] = ['barricade', 'metalWall', 'door', 'spikes', 'turret', 'fireTrap'];
 
 export const SPIKES = {
   /** Daño a cada zombie cada `interval` segundos mientras está encima. */
@@ -165,6 +178,19 @@ export const TURRET = {
   reload: 30,
 };
 
+export const FIRE_TRAP = {
+  /** Daño por segundo a los zombies en la casilla (y un poco alrededor). */
+  dps: 28,
+  /** Margen alrededor de la casilla que también quema. */
+  reach: 0.45,
+  burnTime: 3,
+  /** Cargas de gasolina: cada vez que se enciende gasta una. */
+  maxCharges: 4,
+  startCharges: 2,
+  /** Gasolina que pasa el jugador en cada clic (1 gasolina = 1 carga). */
+  refill: 2,
+};
+
 /** Reparar cuesta 1 unidad del material y cura este porcentaje de la vida máxima. */
 export const REPAIR_FRACTION = 0.35;
 
@@ -180,6 +206,7 @@ export const BLUEPRINTS: Partial<Record<BuildKind, { minWave: number }>> = {
   metalWall: { minWave: 1 },
   spikes: { minWave: 1 },
   door: { minWave: 3 },
+  fireTrap: { minWave: 4 },
   turret: { minWave: 6 },
 };
 export const STARTING_BUILDS: BuildKind[] = ['barricade'];
@@ -190,16 +217,21 @@ export const BLUEPRINT_DROP = {
   pityStep: 0.035,
 };
 
-interface Drop {
+export interface Drop {
   kind: PickupKind;
   min: number;
   max: number;
   chance: number;
 }
 
-export const LOOT: Record<LootKind, { hp: number; drops: Drop[] }> = {
+/**
+ * Objetos del mapa. Los que tienen `search` se rebuscan manteniendo E durante
+ * esos segundos y quedan vacíos; el resto se rompe a golpes.
+ */
+export const LOOT: Record<LootKind, { hp: number; search?: number; label: string; drops: Drop[] }> = {
   crate: {
     hp: 40,
+    label: 'caja',
     drops: [
       { kind: 'wood', min: 2, max: 3, chance: 1 },
       { kind: 'ammo', min: 1, max: 1, chance: 0.65 },
@@ -207,21 +239,15 @@ export const LOOT: Record<LootKind, { hp: number; drops: Drop[] }> = {
   },
   furniture: {
     hp: 55,
+    label: 'mueble',
     drops: [
       { kind: 'wood', min: 2, max: 4, chance: 1 },
       { kind: 'parts', min: 1, max: 1, chance: 0.15 },
     ],
   },
-  car: {
-    hp: 110,
-    drops: [
-      { kind: 'metal', min: 3, max: 4, chance: 1 },
-      { kind: 'parts', min: 1, max: 2, chance: 0.7 },
-      { kind: 'ammo', min: 1, max: 2, chance: 0.6 },
-    ],
-  },
   scrap: {
     hp: 50,
+    label: 'chatarra',
     drops: [
       { kind: 'metal', min: 2, max: 3, chance: 1 },
       { kind: 'parts', min: 1, max: 1, chance: 0.4 },
@@ -229,25 +255,87 @@ export const LOOT: Record<LootKind, { hp: number; drops: Drop[] }> = {
   },
   ammoBox: {
     hp: 30,
+    label: 'caja de munición',
     drops: [{ kind: 'ammo', min: 2, max: 3, chance: 1 }],
+  },
+  tree: {
+    hp: 110,
+    label: 'árbol',
+    drops: [{ kind: 'wood', min: 4, max: 6, chance: 1 }],
+  },
+  bush: {
+    hp: 20,
+    label: 'arbusto',
+    drops: [{ kind: 'wood', min: 1, max: 1, chance: 1 }],
+  },
+  fence: {
+    hp: 30,
+    label: 'valla',
+    drops: [{ kind: 'wood', min: 1, max: 2, chance: 1 }],
+  },
+  car: {
+    hp: 110,
+    search: 2.5,
+    label: 'coche',
+    drops: [
+      { kind: 'metal', min: 3, max: 4, chance: 1 },
+      { kind: 'parts', min: 1, max: 2, chance: 0.7 },
+      { kind: 'fuel', min: 1, max: 2, chance: 0.6 },
+      { kind: 'ammo', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
+  bus: {
+    hp: 200,
+    search: 4,
+    label: 'autobús',
+    drops: [
+      { kind: 'metal', min: 4, max: 6, chance: 1 },
+      { kind: 'parts', min: 1, max: 3, chance: 0.9 },
+      { kind: 'fuel', min: 2, max: 3, chance: 0.9 },
+      { kind: 'ammo', min: 1, max: 2, chance: 0.5 },
+    ],
+  },
+  moto: {
+    hp: 60,
+    search: 1.5,
+    label: 'moto',
+    drops: [
+      { kind: 'metal', min: 1, max: 2, chance: 1 },
+      { kind: 'fuel', min: 1, max: 1, chance: 0.85 },
+      { kind: 'parts', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
+  chest: {
+    hp: 80,
+    search: 2,
+    label: 'cofre',
+    drops: [
+      { kind: 'ammo', min: 3, max: 4, chance: 1 },
+      { kind: 'parts', min: 1, max: 1, chance: 0.3 },
+    ],
   },
 };
 
-/** En cada pausa reaparece parte del botín, lejos de la base. */
+/**
+ * Cada objeto saqueado vuelve a su sitio unas oleadas después (si la casilla
+ * está libre). Además, en cada pausa aparecen cajas de munición nuevas.
+ */
 export const LOOT_RESPAWN = {
-  base: 6,
-  perWave: 1,
-  max: 16,
+  waves: 3,
   /** Cajas de munición nuevas en cada pausa (además de las anteriores). */
   ammoBoxes: 3,
-  /** Distancia mínima a la base para que reaparezca algo. */
+  /** Distancia mínima a la base para las cajas de munición nuevas. */
   minDistFromBase: 9,
 };
+
+/** Distancia (al borde de la casilla) desde la que se puede rebuscar. */
+export const SEARCH_REACH = 0.6;
 
 export const RESOURCE_LABEL: Record<PickupKind, string> = {
   wood: 'madera',
   metal: 'metal',
   parts: 'electrónica',
+  fuel: 'gasolina',
   ammo: 'munición',
   blueprint: 'plano',
 };

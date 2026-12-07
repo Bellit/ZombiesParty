@@ -15,6 +15,8 @@ import {
   BLUEPRINT_DROP,
   BLUEPRINTS,
   STARTING_BUILDS,
+  FIRE_TRAP,
+  SEARCH_REACH,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -69,6 +71,8 @@ export class World {
   readonly unlocked = new Set<BuildKind>(STARTING_BUILDS);
   /** Objetos rotos desde el último plano (sube la probabilidad del siguiente). */
   private blueprintMisses = 0;
+  /** Botín saqueado: casilla → tipo y oleada en la que vuelve. */
+  readonly depleted = new Map<number, { kind: LootKind; back: number }>();
 
   private toSpawn = 0;
   private spawnTimer = 0;
@@ -109,12 +113,13 @@ export class World {
       aimX: s.x + 1,
       aimY: s.y,
       ammo: PLAYER.startAmmo,
-      inventory: { wood: 4, metal: 0, parts: 0 },
+      inventory: { wood: 4, metal: 0, parts: 0, fuel: 0 },
       fireCd: 0,
       meleeCd: 0,
       alive: true,
       moving: false,
       hurtTimer: 0,
+      search: null,
     };
     this.players.set(id, p);
     return p;
@@ -142,6 +147,7 @@ export class World {
 
     this.updateZombies(dt);
     this.updateTurrets(dt);
+    this.updateFireTraps(dt);
     this.separate();
     this.zombies = this.zombies.filter((z) => z.hp > 0);
     this.updatePickups(dt);
@@ -169,19 +175,25 @@ export class World {
     this.events.push({ type: 'prepStarted', wave: this.wave });
   }
 
-  /** Repone parte del botín del pueblo, lejos de la base, para que siempre haya algo que saquear. */
+  /** Cada objeto saqueado vuelve a su sitio a las LOOT_RESPAWN.waves oleadas, si la casilla está libre. */
   private respawnLoot(): void {
     const base = this.base!.spawn;
     const farFromBase = (x: number, y: number) =>
       Math.hypot(x + 0.5 - base.x, y + 0.5 - base.y) >= LOOT_RESPAWN.minDistFromBase;
 
-    const free = this.map.objects.filter(
-      (o) => !this.objects.has(this.idx(o.x, o.y)) && farFromBase(o.x, o.y) && !this.occupied(o.x, o.y),
-    );
-    const count = Math.min(LOOT_RESPAWN.max, LOOT_RESPAWN.base + LOOT_RESPAWN.perWave * this.wave);
-    for (let n = 0; n < count && free.length > 0; n++) {
-      const o = free.splice(Math.floor(this.rng.next() * free.length), 1)[0];
-      this.placeLoot(o.x, o.y, o.kind);
+    for (const [i, d] of this.depleted) {
+      if (d.back > this.wave) continue;
+      const cx = i % this.width;
+      const cy = (i - cx) / this.width;
+      const o = this.objects.get(i);
+      if (o && !o.built && o.kind === d.kind && o.searched) {
+        o.searched = false; // vehículo o cofre que se vuelve a llenar
+      } else if (!o && !this.occupied(cx, cy)) {
+        this.placeLoot(cx, cy, d.kind);
+      } else {
+        continue; // ocupado (una defensa, alguien encima): se reintenta en la siguiente pausa
+      }
+      this.depleted.delete(i);
     }
 
     // Cajas de munición en sitios nuevos, en campo abierto para no tapar puertas.
@@ -295,6 +307,83 @@ export class World {
       }
     }
     if (input.melee && p.meleeCd === 0) this.melee(p);
+    this.updateSearch(p, input.search, dt);
+  }
+
+  /** Vehículo o cofre sin rebuscar al alcance del jugador (el más cercano). */
+  searchTarget(p: PlayerState): number | null {
+    let best: number | null = null;
+    let bestD = SEARCH_REACH + PLAYER.radius;
+    const px = Math.floor(p.x);
+    const py = Math.floor(p.y);
+    for (let cy = py - 1; cy <= py + 1; cy++) {
+      for (let cx = px - 1; cx <= px + 1; cx++) {
+        if (!this.inBounds(cx, cy)) continue;
+        const i = this.idx(cx, cy);
+        const o = this.objects.get(i);
+        if (!o || o.built || o.searched || !LOOT[o.kind as LootKind].search) continue;
+        const d = this.distToCell(cx, cy, p.x, p.y);
+        if (d < bestD) {
+          bestD = d;
+          best = i;
+        }
+      }
+    }
+    return best;
+  }
+
+  private updateSearch(p: PlayerState, holding: boolean, dt: number): void {
+    if (!holding) {
+      if (p.search) {
+        p.search = null;
+        this.events.push({ type: 'searchStopped', playerId: p.id });
+      }
+      return;
+    }
+    if (p.search) {
+      const o = this.objects.get(p.search.cell);
+      const cx = p.search.cell % this.width;
+      const cy = (p.search.cell - cx) / this.width;
+      // Se corta si te alejas o si el objeto ya no está.
+      if (!o || o.searched || this.distToCell(cx, cy, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
+        p.search = null;
+        this.events.push({ type: 'searchStopped', playerId: p.id });
+        return;
+      }
+      p.search.t += dt;
+      if (p.search.t >= p.search.total) {
+        p.search = null;
+        this.finishSearch(p, cx, cy, o);
+      }
+      return;
+    }
+    const target = this.searchTarget(p);
+    if (target === null) return;
+    const o = this.objects.get(target)!;
+    p.search = { cell: target, t: 0, total: LOOT[o.kind as LootKind].search! };
+  }
+
+  private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
+    const kind = o.kind as LootKind;
+    o.searched = true;
+    this.depleted.set(this.idx(cx, cy), { kind, back: this.wave + LOOT_RESPAWN.waves });
+    this.events.push({ type: 'searched', playerId: p.id, cx, cy, kind });
+    // El botín sale junto al jugador para que lo recoja al momento.
+    const x = (p.x + cx + 0.5) / 2;
+    const y = (p.y + cy + 0.5) / 2;
+    this.dropLoot(kind, x, y);
+  }
+
+  private dropLoot(kind: LootKind, x: number, y: number): void {
+    for (const drop of LOOT[kind].drops) {
+      if (this.rng.next() > drop.chance) continue;
+      const n = this.rng.int(drop.min, drop.max);
+      for (let k = 0; k < n; k++) {
+        const amount = drop.kind === 'ammo' ? AMMO_PICKUP : 1;
+        this.dropPickup(drop.kind, amount, x, y);
+      }
+    }
+    this.maybeDropBlueprint(x, y);
   }
 
   private aimDir(p: PlayerState): { dx: number; dy: number } {
@@ -412,9 +501,14 @@ export class World {
       if (dist > PLAYER.buildRange) return { ok: false, repair: true, reason: 'Demasiado lejos' };
       const damaged = existing.hp < existing.maxHp;
       const canRepair = damaged && p.inventory[def.repairWith] >= 1;
-      // Las torretas también se recargan con la munición del jugador.
-      const canReload = existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo > 0;
+      // Las torretas también se recargan con la munición del jugador y las trampas con gasolina.
+      const canReload =
+        (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo > 0) ||
+        (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && p.inventory.fuel > 0);
       if (canRepair || canReload) return { ok: true, repair: true };
+      if (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && !damaged) {
+        return { ok: false, repair: true, reason: 'Te falta gasolina para cargarla' };
+      }
       if (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && !damaged) {
         return { ok: false, repair: true, reason: 'No te queda munición para recargarla' };
       }
@@ -471,6 +565,11 @@ export class World {
         o.ammo = (o.ammo ?? 0) + n;
         p.ammo -= n;
       }
+      if (o.kind === 'fireTrap' && p.inventory.fuel > 0) {
+        const n = Math.min(FIRE_TRAP.refill, FIRE_TRAP.maxCharges - (o.ammo ?? 0), p.inventory.fuel);
+        o.ammo = (o.ammo ?? 0) + n;
+        p.inventory.fuel -= n;
+      }
       this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy });
     } else {
       const def = BUILDABLES[a.kind];
@@ -480,6 +579,10 @@ export class World {
         o.ammo = TURRET.startAmmo;
         o.aim = Math.PI / 4;
         o.cd = 0;
+      }
+      if (a.kind === 'fireTrap') {
+        o.ammo = FIRE_TRAP.startCharges;
+        o.burn = 0;
       }
       this.objects.set(i, o);
       this.flowTimer = 0; // los zombies recalculan su camino
@@ -667,6 +770,36 @@ export class World {
     return true;
   }
 
+  // ------------------------------------------------------- trampas de fuego
+
+  /** Se encienden al pisarlas un zombie (gastan una carga) y queman lo que hay encima. */
+  private updateFireTraps(dt: number): void {
+    for (const [i, o] of this.objects) {
+      if (o.kind !== 'fireTrap') continue;
+      const cx = i % this.width;
+      const cy = (i - cx) / this.width;
+      const r = FIRE_TRAP.reach;
+      const inside = (z: ZombieState) =>
+        z.hp > 0 && z.x > cx - r && z.x < cx + 1 + r && z.y > cy - r && z.y < cy + 1 + r;
+      if ((o.burn ?? 0) <= 0) {
+        o.burn = 0;
+        if ((o.ammo ?? 0) <= 0) continue;
+        const stepped = this.zombies.some(
+          (z) => z.hp > 0 && Math.floor(z.x) === cx && Math.floor(z.y) === cy,
+        );
+        if (!stepped) continue;
+        o.ammo = (o.ammo ?? 0) - 1;
+        o.burn = FIRE_TRAP.burnTime;
+      }
+      o.burn = Math.max(0, (o.burn ?? 0) - dt);
+      // Quema a golpes de 0,25 s para no llenar de eventos cada tick.
+      o.cd = (o.cd ?? 0) - dt;
+      if (o.cd > 0) continue;
+      o.cd = 0.25;
+      for (const z of this.zombies) if (inside(z)) this.damageZombie(z, FIRE_TRAP.dps * 0.25, 0, 0);
+    }
+  }
+
   // -------------------------------------------------------------- torretas
 
   private updateTurrets(dt: number): void {
@@ -728,6 +861,10 @@ export class World {
     p.hp -= dmg;
     p.hurtTimer = 0.25;
     this.events.push({ type: 'playerHurt', playerId: p.id });
+    if (p.search) {
+      p.search = null;
+      this.events.push({ type: 'searchStopped', playerId: p.id });
+    }
     if (p.hp <= 0) {
       p.hp = 0;
       p.alive = false;
@@ -795,22 +932,19 @@ export class World {
     if (!o) return;
     const cx = i % this.width;
     const cy = (i - cx) / this.width;
-    o.hp -= dmg;
     this.events.push({ type: 'objectHit', cx, cy, kind: o.kind });
+    // Vehículos y cofres no se rompen: se rebuscan con E.
+    if (!o.built && LOOT[o.kind as LootKind].search) return;
+    o.hp -= dmg;
     if (o.hp > 0) return;
     this.objects.delete(i);
     this.flowTimer = 0;
     this.events.push({ type: 'objectBroken', cx, cy, kind: o.kind });
     if (o.built) return;
-    for (const drop of LOOT[o.kind as LootKind].drops) {
-      if (this.rng.next() > drop.chance) continue;
-      const n = this.rng.int(drop.min, drop.max);
-      for (let k = 0; k < n; k++) {
-        const amount = drop.kind === 'ammo' ? AMMO_PICKUP : 1;
-        this.dropPickup(drop.kind, amount, cx + 0.5, cy + 0.5);
-      }
-    }
-    this.maybeDropBlueprint(cx + 0.5, cy + 0.5);
+    const kind = o.kind as LootKind;
+    // Las cajas de munición sueltas no vuelven: aparecen otras nuevas en cada pausa.
+    if (kind !== 'ammoBox') this.depleted.set(i, { kind, back: this.wave + LOOT_RESPAWN.waves });
+    this.dropLoot(kind, cx + 0.5, cy + 0.5);
   }
 
   /** Planos que aún pueden salir: sin desbloquear, sin tirar ya y con su oleada alcanzada. */

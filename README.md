@@ -25,6 +25,7 @@ En desarrollo, `window.game` da acceso al juego desde la consola (`game.scene.ge
 
 - `WASD` o flechas: moverse.
 - Ratón: apuntar. Clic: disparar.
-- `Espacio` o clic derecho: golpe cuerpo a cuerpo (rompe cajas, coches y muebles para sacar materiales).
+- `Espacio` o clic derecho: golpe cuerpo a cuerpo (rompe cajas, muebles, vallas, árboles y arbustos para sacar materiales).
+- `E` (mantener): rebuscar en coches, autobuses, motos y cofres. Se corta si te golpean o te alejas.
 - Al empezar solo se construye la barricada. Las demás defensas se desbloquean con planos (hojas azules) que salen al romper objetos.
-- `B`: modo construcción. `1`–`5`: barricada, muro de metal, puerta, pinchos, torreta. Clic: construir, o reparar una defensa (y recargar torretas con tu munición). Clic derecho: derribar una defensa (sin daños devuelve todo el material; dañada, la parte proporcional). `Esc`: salir.
+- `B`: modo construcción. `1`–`6`: barricada, muro de metal, puerta, pinchos, torreta, trampa de fuego. Clic: construir, o reparar una defensa (y recargar torretas con tu munición o trampas de fuego con gasolina). Clic derecho: derribar una defensa (sin daños devuelve todo el material; dañada, la parte proporcional). `Esc`: salir.

@@ -90,6 +90,7 @@ export class Hud {
     this.set('wood', String(p.inventory.wood));
     this.set('metal', String(p.inventory.metal));
     this.set('parts', String(p.inventory.parts));
+    this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
 
     const label = $('phase-label');

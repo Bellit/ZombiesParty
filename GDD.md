@@ -13,7 +13,7 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 | Combate | Armas de fuego con munición limitada + arma cuerpo a cuerpo sin coste |
 | Defensas | Colocación libre en una cuadrícula isométrica dentro de la zona de la base |
 | Tipos de defensa | Muros/barricadas, torretas automáticas, trampas y puertas (los jugadores pasan, los zombies no). Las defensas son más estrechas que la casilla: el arma cuerpo a cuerpo alcanza a los zombies del otro lado, pero ellos no alcanzan al jugador |
-| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (cajas, vallas, árboles, coches, autobuses, motos, cofres). Cada objeto saqueado reaparece en su sitio 3 oleadas después |
+| Materiales | Vallas, árboles, arbustos, cajas y muebles se rompen a golpes; vehículos y cofres se rebuscan manteniendo E. Se consiguen saqueando objetos del mapa (cajas, vallas, árboles, coches, autobuses, motos, cofres). Cada objeto saqueado reaparece en su sitio 3 oleadas después |
 | Tipos de material | Madera, metal, munición, piezas electrónicas (torretas) y combustible (trampas de fuego, generador) |
 | Exterior en la pausa | Algunos zombies errantes; hay riesgo, pero no son la oleada |
 | Si no vuelves a tiempo | La oleada empieza igual y tienes que volver luchando |
@@ -62,11 +62,11 @@ Estado: hecho.
 - [x] Derribar defensas propias (clic derecho; devuelve todo el material si no está dañada).
 - [x] Torreta más grande y visible.
 - [x] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
-- [ ] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
-- [ ] Combustible y trampa de fuego (como plano).
+- [x] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
+- [x] Combustible y trampa de fuego (plano desde la oleada 4; se carga con gasolina).
 - [ ] Armas en cofres: escopeta, rifle, hacha y machete.
 - [ ] Mapa de 80×80 con bosque, más casas con vallas y parada de autobús.
-- [ ] Cada objeto saqueado reaparece en su sitio 3 oleadas después.
+- [x] Cada objeto saqueado reaparece en su sitio 3 oleadas después.
 
 El núcleo de la base como condición de derrota queda para más adelante (de momento se pierde al morir). Las decisiones están en [REVISAR.md](REVISAR.md).
 

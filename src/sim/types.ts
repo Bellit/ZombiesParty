@@ -16,11 +16,23 @@ export const Tile = {
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
-/** parts = piezas electrónicas (para torretas). */
-export type Resource = 'wood' | 'metal' | 'parts';
+/** parts = piezas electrónicas (para torretas); fuel = gasolina (trampas de fuego). */
+export type Resource = 'wood' | 'metal' | 'parts' | 'fuel';
 export type PickupKind = Resource | 'ammo' | 'blueprint';
-export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap' | 'ammoBox';
-export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret';
+export type LootKind =
+  | 'crate'
+  | 'furniture'
+  | 'scrap'
+  | 'ammoBox'
+  | 'tree'
+  | 'bush'
+  | 'fence'
+  // Se rebuscan manteniendo E (no se rompen):
+  | 'car'
+  | 'bus'
+  | 'moto'
+  | 'chest';
+export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap';
 export type ObjectKind = LootKind | BuildKind;
 
 /** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
@@ -29,8 +41,12 @@ export interface CellObject {
   hp: number;
   maxHp: number;
   built: boolean;
-  /** Torretas: munición cargada, ángulo del cañón y enfriamiento. */
+  /** Torretas: munición cargada, ángulo del cañón y enfriamiento. Trampas de fuego: cargas de gasolina. */
   ammo?: number;
+  /** Trampa de fuego: segundos que le quedan ardiendo. */
+  burn?: number;
+  /** Vehículo o cofre ya rebuscado (vacío hasta que se reponga). */
+  searched?: boolean;
   aim?: number;
   cd?: number;
 }
@@ -53,6 +69,8 @@ export interface PlayerState {
   alive: boolean;
   moving: boolean;
   hurtTimer: number;
+  /** Rebuscando en un vehículo o cofre: casilla, tiempo hecho y tiempo total. */
+  search: { cell: number; t: number; total: number } | null;
 }
 
 export interface ZombieState {
@@ -102,6 +120,8 @@ export interface PlayerInput {
   aimY: number;
   shoot: boolean;
   melee: boolean;
+  /** Mantener para rebuscar en el vehículo o cofre de al lado. */
+  search: boolean;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
 }
@@ -117,6 +137,8 @@ export type GameEvent =
   | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
   | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
+  | { type: 'searched'; playerId: string; cx: number; cy: number; kind: LootKind }
+  | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }
   | { type: 'built'; cx: number; cy: number; kind: BuildKind }

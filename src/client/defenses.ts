@@ -16,7 +16,19 @@ export const DEFENSE_H: Record<BuildKind, number> = {
   door: 38,
   spikes: 10,
   turret: 34,
+  fireTrap: 8,
 };
+
+/** Altura de las vallas de las casas (objeto del mapa, no defensa). */
+export const FENCE_H = 22;
+
+export function fenceKey(mask: number): string {
+  return `obj_fence_${mask}`;
+}
+
+export function fenceOrigin(): { x: number; y: number } {
+  return { x: 0.5, y: (FENCE_H + 16) / (32 + FENCE_H) };
+}
 
 export function defenseOrigin(kind: BuildKind): { x: number; y: number } {
   const H = DEFENSE_H[kind];
@@ -184,6 +196,48 @@ function drawSpikes(g: G): void {
 /** Altura (px) del eje del cañón de la torreta sobre el suelo. */
 export const TURRET_GUN_Z = 30;
 
+/** Valla de madera blanca: postes y dos travesaños que se unen con las vecinas. */
+function drawFence(g: G, mask: number): void {
+  const P = new Painter(g, FENCE_H);
+  const c = { top: 0xf2ede0, left: 0xd8d0bd, right: 0xbdb39e };
+  const rail = { top: 0xe6dfcc, left: 0xcac1ab, right: 0xaea38c };
+  const a = 0.44;
+  const b = 0.56;
+  const back: Rect[] = [];
+  const front: Rect[] = [];
+  if (mask & Conn.N) back.push([a, 0, b, a]);
+  if (mask & Conn.W) back.push([0, a, a, b]);
+  if (mask & Conn.E) front.push([b, a, 1, b]);
+  if (mask & Conn.S) front.push([a, b, b, 1]);
+  const railsOf = (r: Rect) => {
+    P.prism(r[0], r[1], r[2], r[3], 3, rail, 6);
+    P.prism(r[0], r[1], r[2], r[3], 3, rail, 14);
+  };
+  for (const r of back) railsOf(r);
+  P.prism(0.38, 0.38, 0.62, 0.62, 20, c);
+  for (const r of front) railsOf(r);
+}
+
+function drawFireTrap(g: G): void {
+  const P = new Painter(g, DEFENSE_H.fireTrap);
+  // Placa de metal con rejilla y boquillas.
+  P.prism(0.1, 0.1, 0.9, 0.9, 3, { top: 0x5a616b, left: 0x464c55, right: 0x383d45 });
+  for (let i = 0; i < 4; i++) {
+    const q0 = P.p(0.18 + i * 0.2, 0.15, 3);
+    const q1 = P.p(0.18 + i * 0.2, 0.85, 3);
+    g.lineStyle(1, 0x2a2e34, 1);
+    g.lineBetween(q0.x, q0.y, q1.x, q1.y);
+  }
+  for (const [u, v] of [
+    [0.3, 0.3],
+    [0.7, 0.3],
+    [0.3, 0.7],
+    [0.7, 0.7],
+  ]) {
+    P.prism(u - 0.06, v - 0.06, u + 0.06, v + 0.06, 4, { top: 0xd9483b, left: 0xa8332a, right: 0x86271f }, 3);
+  }
+}
+
 function drawTurretBase(g: G): void {
   const P = new Painter(g, DEFENSE_H.turret);
   // Anillo de sacos terreros: dos hileras.
@@ -211,6 +265,8 @@ export function generateDefenseTextures(scene: Phaser.Scene): void {
     }
   }
   make(scene, defenseKey('spikes', 0), 64, 32 + DEFENSE_H.spikes, drawSpikes);
+  make(scene, defenseKey('fireTrap', 0), 64, 32 + DEFENSE_H.fireTrap, drawFireTrap);
+  for (let mask = 0; mask < 16; mask++) make(scene, fenceKey(mask), 64, 32 + FENCE_H, (g) => drawFence(g, mask));
   make(scene, defenseKey('turret', 0), 64, 32 + DEFENSE_H.turret, drawTurretBase);
   // Cabeza giratoria de la torreta (apunta a la derecha; se rota en el juego).
   make(scene, 'turret_head', 40, 18, (g) => {

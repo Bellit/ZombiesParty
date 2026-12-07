@@ -226,6 +226,64 @@ export function buildTownMap(): MapDef {
     place(x, y, 'scrap');
   }
 
+  // Autobuses y motos abandonados (se rebuscan: metal, electrónica y gasolina).
+  place(30, 22, 'bus');
+  place(7, 24, 'bus');
+  for (const [x, y] of [
+    [36, 24],
+    [13, 26],
+    [26, 30],
+    [38, 8],
+    [20, 15],
+    [44, 32],
+  ]) {
+    place(x, y, 'moto');
+  }
+
+  // Cofres dentro de edificios (armas y munición).
+  for (const [x, y] of [
+    [43, 15],
+    [34, 11],
+    [42, 4],
+    [15, 43],
+    [8, 42],
+    [5, 31],
+  ]) {
+    place(x, y, 'chest');
+  }
+
+  // Vallas de jardín alrededor de dos casas (abiertas por el lado de la puerta).
+  for (let x = 2; x <= 11; x++) place(x, 34, 'fence');
+  for (let y = 27; y <= 33; y++) {
+    place(2, y, 'fence');
+    place(11, y, 'fence');
+  }
+  for (let x = 37; x <= 46; x++) place(x, 1, 'fence');
+  for (let y = 2; y <= 9; y++) {
+    place(37, y, 'fence');
+    place(46, y, 'fence');
+  }
+
+  // Árboles y arbustos, solo sobre hierba.
+  const green = (x: number, y: number, kind: LootKind) => {
+    if (inside(x, y) && get(x, y) === Tile.Grass) place(x, y, kind);
+  };
+  for (const [x, y] of [
+    [2, 44], [3, 46], [1, 41], [5, 46], [11, 47], [13, 38], [19, 47],
+    [27, 2], [29, 5], [31, 2], [34, 6], [26, 7], [36, 3],
+    [46, 25], [44, 26], [47, 38], [45, 40], [40, 46], [32, 46],
+    [1, 18], [2, 9], [16, 2], [10, 3], [19, 7],
+    [28, 27], [27, 37], [42, 44],
+  ]) {
+    green(x, y, 'tree');
+  }
+  for (const [x, y] of [
+    [4, 45], [12, 46], [30, 3], [33, 4], [45, 27], [46, 39], [3, 19],
+    [18, 5], [27, 35], [38, 45], [20, 26], [1, 30], [43, 12], [9, 37],
+  ]) {
+    green(x, y, 'bush');
+  }
+
   // Muebles en el interior de los edificios (posiciones fijas por semilla).
   const rng = new Rng(1337);
   for (const b of buildings) {
