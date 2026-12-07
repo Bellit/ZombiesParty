@@ -104,7 +104,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Noche:** anochece al empezar cada oleada y amanece en la pausa. Te ves en un círculo de luz y llevas una linterna que alumbra hacia el ratón. Dan luz las farolas (nuevas, en las aceras), las torretas, las trampas de fuego encendidas, los fogonazos, las explosiones y el ácido. Con 50 zombies en pantalla va a más de 100 fps.
 
 ### Para decidir
-16. **La partida dura 20 oleadas, no 10.** Al preguntarte por el jefe te dije que eran 10 y me equivoqué. El jefe sale en la última, la 20. ¿Lo dejamos ahí, ponemos además un primer jefe en la 10 o acortamos la partida a 10 oleadas?
+16. **Jefes en la 10 y en la 20** (decidido el 8-12-2026). La partida dura 20 oleadas. En la 10 sale un primer bruto gigante más flojo (1400 de vida) y en la 20, el definitivo (2600). Hecho.
 17. **Escupidores.** Desde dentro de un edificio no puedes dispararles, y ellos a ti sí, por encima del muro. Hay que salir a por ellos. ¿Te parece bien así o prefieres que no escupan por encima de los muros?
 18. **Oscuridad.** Fuera de la luz se ve todavía la silueta de las cosas. ¿Más oscuro, menos o así?
 

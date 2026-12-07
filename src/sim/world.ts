@@ -271,7 +271,7 @@ export class World {
     this.timer = 0;
     this.toSpawn = WAVES.baseCount + WAVES.countPerWave * this.wave;
     this.spawnTimer = 0;
-    this.bossPending = this.wave === FINAL_WAVE;
+    this.bossPending = this.wave in BOSS.waves;
     for (const z of this.zombies) z.aggro = true;
     this.events.push({ type: 'waveStarted', wave: this.wave });
   }
@@ -768,7 +768,7 @@ export class World {
   private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker'): void {
     const w = Math.max(1, this.wave);
     const def = ZOMBIE_KINDS[kind];
-    const hp = kind === 'boss' ? BOSS.hp : Math.round(ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
+    const hp = kind === 'boss' ? (BOSS.waves[this.wave] ?? BOSS.waves[FINAL_WAVE]) : Math.round(ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
     const speed = ZOMBIE.speed + Math.min(ZOMBIE.maxExtraSpeed, w * ZOMBIE.speedPerWave) + this.rng.range(0, 0.25);
     this.zombies.push({
       id: this.nextId++,

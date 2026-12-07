@@ -103,8 +103,15 @@ export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombi
 /** Escupidor: se queda a distancia y lanza ácido por encima de los muros. */
 export const SPITTER = { range: 7, keepAway: 4.5, cooldown: 2.8, flight: 0.9, radius: 0.8, damage: 12, objectDamage: 10 };
 
-/** Jefe de la última oleada. */
-export const BOSS = { hp: 2600, stompEvery: 8, stompRadius: 3, stompObjectDamage: 80, stompPlayerDamage: 15, calls: 3 };
+/** Jefes: oleada en la que salen (a mitad de oleada) y su vida. El de la 10 es un primer aviso, más flojo. */
+export const BOSS = {
+  waves: { 10: 1400, 20: 2600 } as Record<number, number>,
+  stompEvery: 8,
+  stompRadius: 3,
+  stompObjectDamage: 80,
+  stompPlayerDamage: 15,
+  calls: 3,
+};
 
 export const WAVES = {
   baseCount: 5,
