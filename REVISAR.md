@@ -11,15 +11,28 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
   - **Torreta** (4 metal + 2 electrónica): dispara sola a 7 casillas por encima de tus defensas. Sale con 30 balas y como máximo guarda 60. Haz clic sobre ella en el modo construcción para recargarla con tu munición (30 cada vez) y repararla. La barra amarilla es su munición; si se pone roja, está vacía.
 - **Material nuevo: electrónica** (icono verde del marcador). Sale de los coches (70 %), de la chatarra (40 %) y de los muebles (15 %).
 
-## Decisiones pendientes
+## Decisiones (repasadas el 7-12-2026)
 
-1. **Equilibrio de las torretas.** Con 4 torretas recargadas en cada pausa, las oleadas 1–5 se superan casi solas. ¿Las hacemos más caras, con menos munición o con menos alcance? ¿O lo dejamos hasta tener más tipos de zombie?
-2. **Puerta.** Si te quedas parado dentro del hueco de la puerta, los zombies del otro lado te alcanzan. Me parece lógico (es el punto débil), pero se puede cambiar.
-3. **Derribar defensas propias.** Ahora no se puede quitar una defensa mal puesta. ¿Añadimos «derribar» (por ejemplo, clic derecho en el modo construcción) devolviendo la mitad del material?
-4. **Núcleo de la base.** Según el GDD, se pierde cuando cae el núcleo. Ahora se pierde cuando muere el jugador. ¿Lo hacemos ya? Cambia bastante la estrategia: los zombies irían a por el núcleo y no solo a por ti.
-5. **Combustible y trampas de fuego.** Es el quinto material del GDD y aún no existe. ¿Va en el siguiente bloque junto a los tipos de zombie nuevos?
-6. **Unión con los edificios.** Las barricadas también se unen visualmente a los muros de ladrillo. ¿Te gusta o prefieres que solo se unan entre defensas?
-7. **Aspecto de la torreta.** Es pequeña (sacos terreros y un cañón). ¿La quieres más grande y visible?
+1. **Equilibrio de las torretas → progresión con planos** (ver abajo). La torreta no se puede conseguir antes de la oleada 6.
+2. **Puerta:** se queda así. Si te paras en el hueco, te alcanzan.
+3. **Derribar defensas propias:** sí. Clic derecho en el modo construcción; devuelve **todo** el material si la defensa está sin daños.
+4. **Núcleo de la base:** más adelante. De momento se pierde al morir.
+5. **Combustible y trampas de fuego:** van con el sistema de planos (la trampa de fuego es un plano más; la gasolina sale de los vehículos).
+6. **Unión con los edificios:** se queda. Las defensas se unen también a los muros de ladrillo.
+7. **Torreta:** más grande y visible (más alta, cañón más largo, fogonazo al disparar).
+
+## Siguiente bloque: planos, saqueo y mapa grande
+
+- **Planos.** Al empezar solo se puede construir la **barricada**. Las demás defensas (muro de metal, puerta, pinchos, torreta, trampa de fuego) se desbloquean al encontrar su plano.
+  - Los planos salen **al saquear**, como un hallazgo raro.
+  - Cada plano tiene una oleada mínima: la torreta, desde la 6.
+- **Fuentes de material:**
+  - Madera: cajas, vallas de las casas, árboles y arbustos.
+  - Metal, electrónica y gasolina: coches, autobuses y motos (se rebuscan).
+  - Armas y munición: cofres.
+- **Armas nuevas en los cofres:** escopeta y rifle, y armas cuerpo a cuerpo (hacha, machete) que sustituyen al bate.
+- **Mapa de 80×80** (ahora 48×48): con bosque, más casas con vallas y parada de autobús.
+- **Reaparición por objeto:** cada objeto saqueado vuelve a su sitio **3 oleadas** después. Se ve en el mapa qué está agotado.
 
 ## Ideas para más adelante
 

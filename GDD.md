@@ -13,12 +13,13 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 | Combate | Armas de fuego con munición limitada + arma cuerpo a cuerpo sin coste |
 | Defensas | Colocación libre en una cuadrícula isométrica dentro de la zona de la base |
 | Tipos de defensa | Muros/barricadas, torretas automáticas, trampas y puertas (los jugadores pasan, los zombies no). Las defensas son más estrechas que la casilla: el arma cuerpo a cuerpo alcanza a los zombies del otro lado, pero ellos no alcanzan al jugador |
-| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (coches, cajas, muebles, cajas de munición). En cada pausa reaparece parte del botín lejos de la base y aparecen cajas de munición nuevas |
+| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (cajas, vallas, árboles, coches, autobuses, motos, cofres). Cada objeto saqueado reaparece en su sitio 3 oleadas después |
 | Tipos de material | Madera, metal, munición, piezas electrónicas (torretas) y combustible (trampas de fuego, generador) |
 | Exterior en la pausa | Algunos zombies errantes; hay riesgo, pero no son la oleada |
 | Si no vuelves a tiempo | La oleada empieza igual y tienes que volver luchando |
 | Derrota | Cae el **núcleo** de la base. Un jugador muerto reaparece en la siguiente pausa o lo reanima un compañero |
 | Victoria | Oleada final (unas 20) con un jefe y la llegada del rescate. Después se desbloquea un modo infinito |
+| Progresión en partida | Solo la barricada al empezar; el resto de defensas se desbloquea con planos encontrados al saquear (cada uno con una oleada mínima) |
 | Progresión | Desbloqueos entre partidas (armas, defensas, personajes, mapas); cada partida empieza de cero en poder |
 | Enemigos | Variedad progresiva: básico, luego corredor, tanque, explosivo, escupidor… y jefe |
 
@@ -58,11 +59,16 @@ Estado: hecho.
 - [x] Defensas que se unen con las vecinas y son estrechas (el bate alcanza a través de ellas).
 - [x] Puerta (pasan los jugadores, no los zombies), pinchos y torreta automática recargable.
 - [x] Material «electrónica» (para torretas). Botín que reaparece y cajas de munición.
-- [ ] Núcleo de la base como condición de derrota.
-- [ ] Combustible y trampas de fuego.
-- [ ] Derribar defensas propias.
+- [ ] Derribar defensas propias (clic derecho; devuelve todo el material si no está dañada).
+- [ ] Torreta más grande y visible.
+- [ ] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
+- [ ] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
+- [ ] Combustible y trampa de fuego (como plano).
+- [ ] Armas en cofres: escopeta, rifle, hacha y machete.
+- [ ] Mapa de 80×80 con bosque, más casas con vallas y parada de autobús.
+- [ ] Cada objeto saqueado reaparece en su sitio 3 oleadas después.
 
-Las dudas abiertas están en [REVISAR.md](REVISAR.md).
+El núcleo de la base como condición de derrota queda para más adelante (de momento se pierde al morir). Las decisiones están en [REVISAR.md](REVISAR.md).
 
 ## Hitos siguientes (orientativo)
 3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.
