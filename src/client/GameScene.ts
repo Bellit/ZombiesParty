@@ -1,0 +1,710 @@
+import Phaser from 'phaser';
+import { RESOURCE_LABEL, TICK } from '../sim/constants';
+import { buildTownMap } from '../sim/map';
+import { Tile, type BuildKind, type CellObject, type GameEvent, type PlayerInput } from '../sim/types';
+import { World } from '../sim/world';
+import type { Hud } from './hud';
+import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
+import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
+
+/** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
+const GUN_HEIGHT = 18;
+const FX_DEPTH = 1_000_000;
+
+interface ActorView {
+  shadow: Phaser.GameObjects.Image;
+  body: Phaser.GameObjects.Image;
+  gun?: Phaser.GameObjects.Image;
+}
+
+interface ObjectView {
+  img: Phaser.GameObjects.Image;
+  kind: CellObject['kind'];
+  baseX: number;
+  shake: number;
+}
+
+interface Tracer {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  ttl: number;
+}
+
+interface Swing {
+  x: number;
+  y: number;
+  angle: number;
+  ttl: number;
+}
+
+type Keys = Record<
+  'W' | 'A' | 'S' | 'D' | 'UP' | 'DOWN' | 'LEFT' | 'RIGHT' | 'SPACE',
+  Phaser.Input.Keyboard.Key
+>;
+
+export class GameScene extends Phaser.Scene {
+  private world!: World;
+  private hud!: Hud;
+  private readonly localId = 'p1';
+  private readonly inputs = new Map<string, PlayerInput>();
+
+  private players = new Map<string, ActorView>();
+  private zombieViews = new Map<number, ActorView>();
+  private pickupViews = new Map<number, Phaser.GameObjects.Image>();
+  private objectViews = new Map<number, ObjectView>();
+  private wallImages: Phaser.GameObjects.Image[] = [];
+  private zoneLayers = new Map<string, Phaser.GameObjects.Container>();
+  private splats: Phaser.GameObjects.Image[] = [];
+  private tracers: Tracer[] = [];
+  private swings: Swing[] = [];
+
+  private bars!: Phaser.GameObjects.Graphics;
+  private fx!: Phaser.GameObjects.Graphics;
+  private ghost!: Phaser.GameObjects.Image;
+  private ghostPreview!: Phaser.GameObjects.Image;
+  private night!: Phaser.GameObjects.Rectangle;
+  private emitters!: Record<'blood' | 'wood' | 'metal' | 'dust' | 'spark', Phaser.GameObjects.Particles.ParticleEmitter>;
+  private keys!: Keys;
+
+  private acc = 0;
+  private buildMode = false;
+  private buildKind: BuildKind = 'barricade';
+  private pendingAction: PlayerInput['action'] = null;
+  private ended = false;
+
+  constructor() {
+    super('Game');
+  }
+
+  create(): void {
+    if (!this.textures.exists('px')) generateTextures(this);
+    this.hud = this.registry.get('hud') as Hud;
+    this.resetState();
+
+    this.world = new World(buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
+
+    this.drawGround();
+    this.createZones();
+    this.createWalls();
+    this.syncObjects();
+
+    this.bars = this.add.graphics().setDepth(FX_DEPTH + 2);
+    this.fx = this.add.graphics().setDepth(FX_DEPTH + 1);
+    this.ghost = this.add.image(0, 0, 'tile_ghost').setOrigin(0.5, 0).setDepth(-800).setVisible(false);
+    this.ghostPreview = this.add.image(0, 0, CUBES.barricade.key).setAlpha(0.55).setVisible(false);
+    this.night = this.add
+      .rectangle(0, 0, this.scale.width, this.scale.height, 0x0b1030, 0)
+      .setOrigin(0)
+      .setScrollFactor(0)
+      .setDepth(FX_DEPTH + 10);
+    this.createEmitters();
+    this.setupInput();
+    this.setupCamera();
+
+    this.hud.onBuildKind = (k) => (this.buildKind = k);
+    const bases = this.world.map.bases;
+    this.focusBase(bases[0].id, false);
+    this.hud.showMenu(
+      bases,
+      (id) => this.focusBase(id, true),
+      (id) => this.startGame(id),
+    );
+  }
+
+  private resetState(): void {
+    this.players = new Map();
+    this.zombieViews = new Map();
+    this.pickupViews = new Map();
+    this.objectViews = new Map();
+    this.wallImages = [];
+    this.zoneLayers = new Map();
+    this.splats = [];
+    this.tracers = [];
+    this.swings = [];
+    this.acc = 0;
+    this.buildMode = false;
+    this.buildKind = 'barricade';
+    this.pendingAction = null;
+    this.ended = false;
+    this.inputs.clear();
+  }
+
+  // ------------------------------------------------------------ escenario
+
+  private drawGround(): void {
+    const { width: W, height: H } = this.world;
+    const ox = -H * (TILE_W / 2);
+    const rt = this.add
+      .renderTexture(ox, 0, (W + H) * (TILE_W / 2), (W + H) * (TILE_H / 2))
+      .setOrigin(0)
+      .setDepth(-1000);
+    rt.beginDraw();
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const s = toScreen(x, y);
+        rt.batchDrawFrame(this.groundKey(x, y), undefined, s.x - TILE_W / 2 - ox, s.y);
+      }
+    }
+    rt.endDraw();
+  }
+
+  private groundKey(x: number, y: number): string {
+    const t = this.world.tileAt(x, y);
+    switch (t) {
+      case Tile.Road:
+        if (y === 23 && (x < 22 || x > 24)) return GROUND_KEYS.roadLineX;
+        if (x === 23 && (y < 22 || y > 24)) return GROUND_KEYS.roadLineY;
+        return GROUND_KEYS.road;
+      case Tile.Sidewalk:
+        return GROUND_KEYS.sidewalk;
+      case Tile.Floor:
+      case Tile.Wall:
+        return GROUND_KEYS.floor;
+      case Tile.Asphalt:
+        return GROUND_KEYS.asphalt;
+      default: {
+        const h = (x * 73856093) ^ (y * 19349663);
+        return GROUND_KEYS.grass[Math.abs(h) % 3];
+      }
+    }
+  }
+
+  private createZones(): void {
+    for (const b of this.world.map.bases) {
+      const c = this.add.container(0, 0).setDepth(-900).setAlpha(0);
+      for (let y = b.zone.y0; y <= b.zone.y1; y++) {
+        for (let x = b.zone.x0; x <= b.zone.x1; x++) {
+          const s = toScreen(x, y);
+          c.add(this.add.image(s.x, s.y, 'tile_zone').setOrigin(0.5, 0).setTint(0xe6c84a));
+        }
+      }
+      this.zoneLayers.set(b.id, c);
+    }
+  }
+
+  private createWalls(): void {
+    const t = CUBES.wall;
+    const o = cubeOrigin(t);
+    for (let y = 0; y < this.world.height; y++) {
+      for (let x = 0; x < this.world.width; x++) {
+        if (this.world.tileAt(x, y) !== Tile.Wall) continue;
+        const s = toScreen(x + 0.5, y + 0.5);
+        const img = this.add.image(s.x, s.y, t.key).setOrigin(o.x, o.y).setDepth(depthOf(x + 0.5, y + 0.5));
+        this.wallImages.push(img);
+      }
+    }
+  }
+
+  private createEmitters(): void {
+    const mk = (tint: number[], cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig = {}) =>
+      this.add
+        .particles(0, 0, 'px', {
+          speed: { min: 40, max: 150 },
+          angle: { min: 200, max: 340 },
+          lifespan: { min: 250, max: 550 },
+          gravityY: 420,
+          scale: { start: 1.6, end: 0.6 },
+          tint,
+          emitting: false,
+          ...cfg,
+        })
+        .setDepth(FX_DEPTH);
+    this.emitters = {
+      blood: mk([0x5d8a3c, 0x3f6b2a, 0x8fc46a]),
+      wood: mk([0xc89a5c, 0x8a6234, 0xe0bd85]),
+      metal: mk([0xa9b2bd, 0x6c6e73, 0xc8d0da]),
+      dust: mk([0xb9a98a, 0x9a8c70], { gravityY: -20, speed: { min: 10, max: 40 }, angle: { min: 0, max: 360 }, scale: { start: 2.5, end: 0 } }),
+      spark: mk([0xffe08a, 0xffb347], { lifespan: { min: 100, max: 220 }, gravityY: 0, speed: { min: 60, max: 160 }, angle: { min: 0, max: 360 } }),
+    };
+  }
+
+  // -------------------------------------------------------- cámara e input
+
+  private zoomFor(): number {
+    const z = Math.round((this.scale.height / 720) * 2) / 2;
+    return Phaser.Math.Clamp(z, 1, 3);
+  }
+
+  private setupCamera(): void {
+    const { width: W, height: H } = this.world;
+    const cam = this.cameras.main;
+    const pad = 160;
+    cam.setBounds(-H * (TILE_W / 2) - pad, -pad, (W + H) * (TILE_W / 2) + pad * 2, (W + H) * (TILE_H / 2) + pad * 2);
+    cam.setZoom(this.zoomFor());
+    const onResize = (size: Phaser.Structs.Size) => {
+      cam.setZoom(this.zoomFor());
+      this.night.setSize(size.width, size.height);
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => this.scale.off('resize', onResize));
+  }
+
+  private setupInput(): void {
+    const kb = this.input.keyboard!;
+    this.keys = kb.addKeys('W,A,S,D,UP,DOWN,LEFT,RIGHT,SPACE', false) as Keys;
+    this.input.mouse?.disableContextMenu();
+
+    kb.on('keydown-B', () => this.toggleBuild());
+    kb.on('keydown-ESC', () => this.toggleBuild(false));
+    kb.on('keydown-ONE', () => this.selectBuild('barricade'));
+    kb.on('keydown-TWO', () => this.selectBuild('metalWall'));
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!this.buildMode || !p.leftButtonDown() || !this.playing) return;
+      const cell = this.cursorCell();
+      this.pendingAction = { cx: cell.x, cy: cell.y, kind: this.buildKind };
+    });
+  }
+
+  private get playing(): boolean {
+    return this.world.phase === 'prep' || this.world.phase === 'wave';
+  }
+
+  private toggleBuild(on = !this.buildMode): void {
+    if (!this.playing) return;
+    this.buildMode = on;
+  }
+
+  private selectBuild(kind: BuildKind): void {
+    if (!this.playing) return;
+    this.buildKind = kind;
+    this.buildMode = true;
+  }
+
+  private cursorWorld(offset = 0): { x: number; y: number } {
+    const p = this.input.activePointer;
+    const wp = this.cameras.main.getWorldPoint(p.x, p.y);
+    return toWorld(wp.x, wp.y + offset);
+  }
+
+  private cursorCell(): { x: number; y: number } {
+    const w = this.cursorWorld();
+    return { x: Math.floor(w.x), y: Math.floor(w.y) };
+  }
+
+  private readInput(): PlayerInput {
+    const k = this.keys;
+    const sx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
+    const sy = (k.S.isDown || k.DOWN.isDown ? 1 : 0) - (k.W.isDown || k.UP.isDown ? 1 : 0);
+    // Arriba en pantalla = (-1, -1) en el mundo; derecha = (1, -1).
+    let mx = sx + sy;
+    let my = sy - sx;
+    const l = Math.hypot(mx, my);
+    if (l > 0) {
+      mx /= l;
+      my /= l;
+    }
+    const aim = this.cursorWorld(GUN_HEIGHT);
+    const pointer = this.input.activePointer;
+    const action = this.pendingAction;
+    this.pendingAction = null;
+    return {
+      moveX: mx,
+      moveY: my,
+      aimX: aim.x,
+      aimY: aim.y,
+      shoot: !this.buildMode && pointer.leftButtonDown(),
+      melee: k.SPACE.isDown || pointer.rightButtonDown(),
+      action,
+    };
+  }
+
+  // -------------------------------------------------------------- partida
+
+  private focusBase(id: string, animate: boolean): void {
+    const b = this.world.map.bases.find((x) => x.id === id);
+    if (!b) return;
+    for (const [bid, layer] of this.zoneLayers) layer.setAlpha(bid === id ? 0.9 : 0.15);
+    const s = toScreen((b.zone.x0 + b.zone.x1 + 1) / 2, (b.zone.y0 + b.zone.y1 + 1) / 2);
+    const cam = this.cameras.main;
+    if (animate) cam.pan(s.x, s.y + 60, 700, 'Sine.easeInOut', true);
+    else cam.centerOn(s.x, s.y + 60);
+  }
+
+  private startGame(baseId: string): void {
+    this.world.start(baseId);
+    this.world.addPlayer(this.localId);
+    for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
+    this.hud.startGame();
+    this.syncViews(0, 0);
+    const view = this.players.get(this.localId)!;
+    this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
+    this.handleEvents();
+  }
+
+  update(time: number, delta: number): void {
+    const dt = Math.min(delta / 1000, 0.1);
+    if (this.playing) {
+      this.acc += dt;
+      while (this.acc >= TICK) {
+        this.inputs.set(this.localId, this.readInput());
+        this.world.step(TICK, this.inputs);
+        this.acc -= TICK;
+      }
+    }
+    this.handleEvents();
+    this.syncViews(time / 1000, dt);
+    if (this.world.phase !== 'menu') this.hud.update(this.world, this.localId, this.buildMode, this.buildKind, dt);
+  }
+
+  private handleEvents(): void {
+    const events = this.world.events.splice(0);
+    for (const e of events) this.onEvent(e);
+  }
+
+  private onEvent(e: GameEvent): void {
+    switch (e.type) {
+      case 'shot': {
+        const a = toScreen(e.x0, e.y0);
+        const b = toScreen(e.x1, e.y1);
+        this.tracers.push({ x0: a.x, y0: a.y - GUN_HEIGHT, x1: b.x, y1: b.y - GUN_HEIGHT, ttl: 0.06 });
+        if (e.hit) this.emitters.spark.explode(3, b.x, b.y - GUN_HEIGHT);
+        break;
+      }
+      case 'melee':
+        this.swings.push({ x: e.x, y: e.y, angle: e.angle, ttl: 0.14 });
+        break;
+      case 'zombieHit': {
+        const s = toScreen(e.x, e.y);
+        this.emitters.blood.explode(5, s.x, s.y - 16);
+        break;
+      }
+      case 'zombieDied': {
+        const s = toScreen(e.x, e.y);
+        this.emitters.blood.explode(14, s.x, s.y - 12);
+        this.addSplat(s.x, s.y);
+        break;
+      }
+      case 'objectHit': {
+        const v = this.objectViews.get(this.world.idx(e.cx, e.cy));
+        if (v) v.shake = 0.15;
+        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        this.debris(e.kind).explode(4, s.x, s.y - 14);
+        break;
+      }
+      case 'objectBroken': {
+        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        this.debris(e.kind).explode(18, s.x, s.y - 10);
+        this.emitters.dust.explode(10, s.x, s.y - 6);
+        break;
+      }
+      case 'pickup': {
+        if (e.playerId !== this.localId) break;
+        const s = toScreen(e.x, e.y);
+        const color = e.kind === 'wood' ? '#e0bd85' : e.kind === 'metal' ? '#c8d0da' : '#e6c84a';
+        this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
+        break;
+      }
+      case 'playerHurt':
+        if (e.playerId === this.localId) {
+          this.cameras.main.shake(120, 0.004);
+          this.hud.hurt();
+        }
+        break;
+      case 'built':
+      case 'repaired': {
+        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        this.emitters.dust.explode(12, s.x, s.y - 4);
+        break;
+      }
+      case 'actionFailed':
+        if (e.playerId === this.localId) this.hud.toast(e.reason);
+        break;
+      case 'waveStarted':
+        this.hud.banner(`Oleada ${e.wave}`, '¡Que vienen! Defiende la base', true);
+        break;
+      case 'prepStarted':
+        this.hud.banner(
+          e.wave === 0 ? 'Prepárate' : `Oleada ${e.wave} superada`,
+          'Tienes 60 s para saquear y fortificar',
+        );
+        break;
+      case 'gameOver':
+        this.endGame(e.won);
+        break;
+      case 'playerDied':
+        break;
+    }
+  }
+
+  private endGame(won: boolean): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.buildMode = false;
+    this.time.delayedCall(1200, () =>
+      this.hud.showEnd(won, this.world.wave, this.world.kills, () => this.scene.restart()),
+    );
+  }
+
+  private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
+    return kind === 'car' || kind === 'scrap' || kind === 'metalWall' ? this.emitters.metal : this.emitters.wood;
+  }
+
+  private addSplat(x: number, y: number): void {
+    const img = this.add.image(x, y, 'splat').setDepth(-700).setFlipX(Math.random() < 0.5);
+    this.splats.push(img);
+    if (this.splats.length > 60) this.splats.shift()?.destroy();
+    this.tweens.add({ targets: img, alpha: 0, delay: 12000, duration: 2000, onComplete: () => img.destroy() });
+  }
+
+  private floatText(x: number, y: number, text: string, color: string): void {
+    const t = this.add
+      .text(x, y, text, {
+        fontFamily: 'Pixelify Sans, sans-serif',
+        fontSize: '13px',
+        color,
+        stroke: '#1a1c2c',
+        strokeThickness: 3,
+      })
+      .setOrigin(0.5, 1)
+      .setResolution(2)
+      .setDepth(FX_DEPTH + 3);
+    this.tweens.add({ targets: t, y: y - 26, alpha: 0, duration: 900, ease: 'Sine.easeOut', onComplete: () => t.destroy() });
+  }
+
+  // ------------------------------------------------------------ dibujado
+
+  private syncViews(time: number, dt: number): void {
+    this.syncObjects(dt);
+    this.syncPlayers(time);
+    this.syncZombies(time);
+    this.syncPickups(time);
+    this.drawFx(dt);
+    this.drawBars();
+    this.updateGhost();
+    this.fadeOccluders();
+    const target = this.world.phase === 'wave' ? 0.45 : 0;
+    this.night.fillAlpha += (target - this.night.fillAlpha) * Math.min(1, dt * 1.5);
+  }
+
+  private syncObjects(dt = 0): void {
+    const seen = new Set<number>();
+    for (const [i, o] of this.world.objects) {
+      seen.add(i);
+      let v = this.objectViews.get(i);
+      if (!v || v.kind !== o.kind) {
+        v?.img.destroy();
+        const t = CUBES[o.kind];
+        const cx = i % this.world.width;
+        const cy = (i - cx) / this.world.width;
+        const s = toScreen(cx + 0.5, cy + 0.5);
+        const org = cubeOrigin(t);
+        const img = this.add.image(s.x, s.y, t.key).setOrigin(org.x, org.y).setDepth(depthOf(cx + 0.5, cy + 0.5));
+        v = { img, kind: o.kind, baseX: s.x, shake: 0 };
+        this.objectViews.set(i, v);
+      }
+      v.shake = Math.max(0, v.shake - dt);
+      v.img.x = v.baseX + (v.shake > 0 ? Math.sin(v.shake * 90) * 1.5 : 0);
+      // Las defensas se oscurecen al dañarse.
+      if (o.built) {
+        const f = 0.55 + 0.45 * (o.hp / o.maxHp);
+        const c = Math.round(255 * f);
+        v.img.setTint((c << 16) | (c << 8) | c);
+      }
+    }
+    for (const [i, v] of this.objectViews) {
+      if (!seen.has(i)) {
+        v.img.destroy();
+        this.objectViews.delete(i);
+      }
+    }
+  }
+
+  private makeActor(texture: string, withGun: boolean): ActorView {
+    return {
+      shadow: this.add.image(0, 0, 'shadow'),
+      body: this.add.image(0, 0, texture).setOrigin(0.5, 1),
+      gun: withGun ? this.add.image(0, 0, 'gun').setOrigin(0.15, 0.5) : undefined,
+    };
+  }
+
+  private syncPlayers(time: number): void {
+    for (const p of this.world.players.values()) {
+      let v = this.players.get(p.id);
+      if (!v) {
+        v = this.makeActor('player_0', true);
+        this.players.set(p.id, v);
+      }
+      const s = toScreen(p.x, p.y);
+      const depth = depthOf(p.x, p.y);
+      v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
+      if (!p.alive) {
+        v.body.setTexture('player_dead').setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
+        v.gun?.setVisible(false);
+        continue;
+      }
+      const frame = p.moving ? Math.floor(time * 8) % 2 : 0;
+      const bob = p.moving ? Math.abs(Math.sin(time * 16)) * -1.5 : 0;
+      const dx = p.aimX - p.x;
+      const dy = p.aimY - p.y;
+      const sdx = (dx - dy) * (TILE_W / 2);
+      const sdy = (dx + dy) * (TILE_H / 2);
+      v.body
+        .setTexture(`player_${frame}`)
+        .setPosition(s.x, s.y + bob)
+        .setDepth(depth)
+        .setFlipX(sdx < 0);
+      if (p.hurtTimer > 0) v.body.setTintFill(0xff6060);
+      else v.body.clearTint();
+      if (v.gun) {
+        const angle = Math.atan2(sdy, sdx);
+        v.gun
+          .setVisible(!this.buildMode || p.id !== this.localId)
+          .setPosition(s.x + (sdx < 0 ? -3 : 3), s.y - GUN_HEIGHT + bob)
+          .setRotation(angle)
+          .setFlipY(sdx < 0)
+          .setDepth(depth + (sdy < 0 ? -0.5 : 0.5));
+      }
+    }
+  }
+
+  private syncZombies(time: number): void {
+    const seen = new Set<number>();
+    for (const z of this.world.zombies) {
+      seen.add(z.id);
+      let v = this.zombieViews.get(z.id);
+      if (!v) {
+        v = this.makeActor('zombie_0', false);
+        this.zombieViews.set(z.id, v);
+      }
+      const s = toScreen(z.x, z.y);
+      const depth = depthOf(z.x, z.y);
+      const moving = Math.hypot(z.vx, z.vy) > 0.05;
+      const frame = moving ? Math.floor(time * 5 + z.id) % 2 : 0;
+      const sway = z.attacking ? Math.sin(time * 18) * 2 : 0;
+      v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
+      v.body
+        .setTexture(`zombie_${frame}`)
+        .setPosition(s.x + sway, s.y)
+        .setDepth(depth);
+      const sdx = z.vx - z.vy;
+      if (Math.abs(sdx) > 0.05) v.body.setFlipX(sdx < 0);
+      if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
+      else v.body.clearTint();
+    }
+    for (const [id, v] of this.zombieViews) {
+      if (seen.has(id)) continue;
+      v.shadow.destroy();
+      v.body.destroy();
+      this.zombieViews.delete(id);
+    }
+  }
+
+  private syncPickups(time: number): void {
+    const seen = new Set<number>();
+    for (const k of this.world.pickups) {
+      seen.add(k.id);
+      let img = this.pickupViews.get(k.id);
+      if (!img) {
+        img = this.add.image(0, 0, `pk_${k.kind}`).setOrigin(0.5, 1);
+        this.pickupViews.set(k.id, img);
+      }
+      const s = toScreen(k.x, k.y);
+      img.setPosition(s.x, s.y - 2 - Math.abs(Math.sin(time * 3 + k.id)) * 3).setDepth(depthOf(k.x, k.y));
+    }
+    for (const [id, img] of this.pickupViews) {
+      if (seen.has(id)) continue;
+      img.destroy();
+      this.pickupViews.delete(id);
+    }
+  }
+
+  private drawFx(dt: number): void {
+    const g = this.fx;
+    g.clear();
+    this.tracers = this.tracers.filter((t) => (t.ttl -= dt) > 0);
+    for (const t of this.tracers) {
+      g.lineStyle(2, 0xfff1b0, 0.9);
+      g.lineBetween(t.x0, t.y0, t.x1, t.y1);
+      g.fillStyle(0xffd860, 1);
+      g.fillCircle(t.x0, t.y0, 4);
+    }
+    this.swings = this.swings.filter((s) => (s.ttl -= dt) > 0);
+    for (const s of this.swings) {
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = s.angle - 1.0 + (i / 8) * 2.0;
+        const p = toScreen(s.x + Math.cos(a) * 1.1, s.y + Math.sin(a) * 1.1);
+        pts.push(new Phaser.Math.Vector2(p.x, p.y - 14));
+      }
+      g.lineStyle(4, 0xffffff, Math.min(1, s.ttl * 8));
+      g.strokePoints(pts, false);
+    }
+  }
+
+  private drawBars(): void {
+    const g = this.bars;
+    g.clear();
+    const bar = (x: number, y: number, w: number, f: number, color: number) => {
+      g.fillStyle(0x1a1c2c, 1);
+      g.fillRect(x - w / 2 - 1, y - 1, w + 2, 5);
+      g.fillStyle(color, 1);
+      g.fillRect(x - w / 2, y, Math.max(0, w * f), 3);
+    };
+    for (const z of this.world.zombies) {
+      if (z.hp >= z.maxHp) continue;
+      const s = toScreen(z.x, z.y);
+      bar(s.x, s.y - 48, 22, z.hp / z.maxHp, 0x8fc46a);
+    }
+    for (const [i, o] of this.world.objects) {
+      if (o.hp >= o.maxHp) continue;
+      const cx = i % this.world.width;
+      const cy = (i - cx) / this.world.width;
+      const s = toScreen(cx + 0.5, cy + 0.5);
+      bar(s.x, s.y - CUBES[o.kind].h - 22, 30, o.hp / o.maxHp, o.built ? 0xe6c84a : 0xb9b4a6);
+    }
+  }
+
+  private updateGhost(): void {
+    const p = this.world.players.get(this.localId);
+    if (!this.buildMode || !p || !p.alive || !this.playing) {
+      this.ghost.setVisible(false);
+      this.ghostPreview.setVisible(false);
+      return;
+    }
+    const c = this.cursorCell();
+    const check = this.world.checkAction(p, { cx: c.x, cy: c.y, kind: this.buildKind });
+    const top = toScreen(c.x, c.y);
+    const color = check.ok ? (check.repair ? 0x6ab0ff : 0x7ee07e) : 0xe06060;
+    this.ghost.setVisible(true).setPosition(top.x, top.y).setTint(color);
+    if (check.repair) {
+      this.ghostPreview.setVisible(false);
+      return;
+    }
+    const t = CUBES[this.buildKind];
+    const org = cubeOrigin(t);
+    const s = toScreen(c.x + 0.5, c.y + 0.5);
+    this.ghostPreview
+      .setVisible(true)
+      .setTexture(t.key)
+      .setOrigin(org.x, org.y)
+      .setPosition(s.x, s.y)
+      .setDepth(depthOf(c.x + 0.5, c.y + 0.5) + 0.1)
+      .setTint(check.ok ? 0xffffff : 0xff8080);
+    // La zona de la base se resalta mientras se construye.
+    this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.6);
+  }
+
+  /** Muros que tapan al jugador se vuelven semitransparentes. */
+  private fadeOccluders(): void {
+    const p = this.world.players.get(this.localId);
+    if (!p) return;
+    const s = toScreen(p.x, p.y);
+    const depth = depthOf(p.x, p.y);
+    const fade = (img: Phaser.GameObjects.Image, tall: boolean) => {
+      const hides =
+        tall &&
+        img.depth > depth &&
+        Math.abs(img.x - s.x) < 44 &&
+        s.y < img.y + 8 &&
+        s.y > img.y - img.displayHeight + 10;
+      img.setAlpha(hides ? 0.4 : 1);
+    };
+    for (const img of this.wallImages) fade(img, true);
+    for (const v of this.objectViews.values()) fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade');
+    if (!this.buildMode) this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.25);
+  }
+}
+

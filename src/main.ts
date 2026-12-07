@@ -1,0 +1,34 @@
+import '@fontsource/pixelify-sans/400.css';
+import '@fontsource/pixelify-sans/700.css';
+import './style.css';
+import Phaser from 'phaser';
+import { GameScene } from './client/GameScene';
+import { Hud } from './client/hud';
+
+async function boot(): Promise<void> {
+  // Esperar a la fuente para que los textos de Phaser no salgan con la de reserva.
+  await Promise.race([
+    Promise.all([document.fonts.load('400 16px "Pixelify Sans"'), document.fonts.load('700 16px "Pixelify Sans"')]),
+    new Promise((r) => setTimeout(r, 1500)),
+  ]);
+
+  const game = new Phaser.Game({
+    type: Phaser.AUTO,
+    parent: 'game',
+    backgroundColor: '#141821',
+    pixelArt: true,
+    roundPixels: true,
+    scale: {
+      mode: Phaser.Scale.RESIZE,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    },
+    // El HUD debe existir antes de que arranque la escena.
+    callbacks: { preBoot: (g) => g.registry.set('hud', new Hud()) },
+    scene: [GameScene],
+  });
+  // Acceso para depurar desde la consola, solo en desarrollo.
+  if (import.meta.env.DEV) (window as unknown as { game: Phaser.Game }).game = game;
+}
+
+void boot();

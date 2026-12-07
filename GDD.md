@@ -1,0 +1,60 @@
+# ZombiesParty — Documento de diseño
+
+Juego de navegador cooperativo (1 jugador al principio; objetivo final de 2 a 4 jugadores) de supervivencia a oleadas de zombies, con vista isométrica.
+
+## Concepto
+Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí llegan oleadas de zombies. Entre oleada y oleada hay **60 segundos** para salir, saquear materiales y volver para reparar o construir defensas.
+
+## Jugabilidad
+
+| Tema | Decisión |
+|---|---|
+| Control | WASD para moverse + ratón para apuntar y disparar (el mando, más adelante) |
+| Combate | Armas de fuego con munición limitada + arma cuerpo a cuerpo sin coste |
+| Defensas | Colocación libre en una cuadrícula isométrica dentro de la zona de la base |
+| Tipos de defensa | Muros/barricadas, torretas automáticas, trampas y puertas (los jugadores pasan, los zombies no) |
+| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (coches, cajas, muebles) |
+| Tipos de material | Madera, metal, munición, piezas electrónicas (torretas) y combustible (trampas de fuego, generador) |
+| Exterior en la pausa | Algunos zombies errantes; hay riesgo, pero no son la oleada |
+| Si no vuelves a tiempo | La oleada empieza igual y tienes que volver luchando |
+| Derrota | Cae el **núcleo** de la base. Un jugador muerto reaparece en la siguiente pausa o lo reanima un compañero |
+| Victoria | Oleada final (unas 20) con un jefe y la llegada del rescate. Después se desbloquea un modo infinito |
+| Progresión | Desbloqueos entre partidas (armas, defensas, personajes, mapas); cada partida empieza de cero en poder |
+| Enemigos | Variedad progresiva: básico, luego corredor, tanque, explosivo, escupidor… y jefe |
+
+## Mapa
+- Fijo, diseñado a mano (con Tiled).
+- Ambientación: **pueblo pequeño** (gasolinera, supermercado, comisaría, iglesia, casas…).
+- Tamaño mediano (unas 4–6 pantallas), con la cámara siguiendo al jugador. En 60 s no da tiempo a recorrerlo todo.
+- Cada base tiene **ventajas y desventajas** (muros más fuertes, cercanía a ciertos recursos, número de entradas…).
+
+## Estilo visual
+- Tono **desenfadado y con humor**: colores vivos y zombies algo cómicos.
+- Pixel art en **alta resolución** (personajes de unos 48–64 px) con efectos modernos: luces, partículas y sombras suaves.
+- La pausa es de día o atardecer y las **oleadas son de noche**, con iluminación dinámica (después del hito 1).
+- Gráficos **provisionales** al principio; el arte definitivo se sustituye después sin tocar la lógica.
+
+## Tecnología
+- Cliente: **TypeScript + Phaser 3 + Vite**.
+- Multijugador: **servidor autoritativo con Colyseus (Node.js)**; salas privadas con código o enlace.
+- Arquitectura: la lógica de la partida (simulación) queda separada del dibujado desde el primer día, para poder llevarla al servidor.
+- Guardado: `localStorage` (sin cuentas).
+- Despliegue: cliente en Netlify, Vercel o GitHub Pages y servidor en Fly.io, Railway o similar.
+- Control de versiones: git, con repositorio privado en GitHub.
+- Objetivo del proyecto: jugar con amigos.
+
+## Hito 1 — Bucle básico
+- Mapa pequeño del pueblo con 2 bases para elegir.
+- Movimiento isométrico, disparo con munición limitada y ataque cuerpo a cuerpo.
+- Zombie básico y oleadas cada vez más difíciles.
+- Pausa de 60 s entre oleadas.
+- Saqueo de 2 materiales (madera y metal) rompiendo objetos.
+- Construcción y reparación de muros y barricadas en la cuadrícula.
+- Gráficos provisionales.
+
+## Hitos siguientes (orientativo)
+2. Núcleo de la base, torretas, puertas y trampas, y los 5 materiales.
+3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.
+4. Mapa completo con 4–5 bases diferenciadas, menús y desbloqueos.
+5. Multijugador con Colyseus y salas con código.
+6. Arte definitivo, sonido y despliegue.

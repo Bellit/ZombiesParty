@@ -1,0 +1,118 @@
+// Tipos compartidos de la simulación. No dependen de Phaser ni del navegador:
+// la misma lógica podrá ejecutarse en el servidor (Colyseus) más adelante.
+
+export interface Vec {
+  x: number;
+  y: number;
+}
+
+export const Tile = {
+  Grass: 0,
+  Road: 1,
+  Sidewalk: 2,
+  Floor: 3,
+  Wall: 4,
+  Asphalt: 5,
+} as const;
+export type TileId = (typeof Tile)[keyof typeof Tile];
+
+export type Resource = 'wood' | 'metal';
+export type PickupKind = Resource | 'ammo';
+export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap';
+export type BuildKind = 'barricade' | 'metalWall';
+export type ObjectKind = LootKind | BuildKind;
+
+/** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
+export interface CellObject {
+  kind: ObjectKind;
+  hp: number;
+  maxHp: number;
+  built: boolean;
+}
+
+export interface PlayerState {
+  id: string;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  aimX: number;
+  aimY: number;
+  ammo: number;
+  inventory: Record<Resource, number>;
+  fireCd: number;
+  meleeCd: number;
+  alive: boolean;
+  moving: boolean;
+  hurtTimer: number;
+}
+
+export interface ZombieState {
+  id: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  hp: number;
+  maxHp: number;
+  speed: number;
+  attackCd: number;
+  /** true si pertenece a la oleada; false si es un errante de la pausa. */
+  fromWave: boolean;
+  aggro: boolean;
+  hurtTimer: number;
+  attacking: boolean;
+}
+
+export interface PickupState {
+  id: number;
+  kind: PickupKind;
+  amount: number;
+  x: number;
+  y: number;
+}
+
+export interface BuildAction {
+  cx: number;
+  cy: number;
+  kind: BuildKind;
+}
+
+/** Lo que cada jugador envía en cada tick. Es lo único que viajará por la red. */
+export interface PlayerInput {
+  /** Dirección de movimiento en coordenadas del mundo (longitud <= 1). */
+  moveX: number;
+  moveY: number;
+  /** Punto del suelo al que apunta, en coordenadas del mundo. */
+  aimX: number;
+  aimY: number;
+  shoot: boolean;
+  melee: boolean;
+  /** Construir o reparar (acción de un solo tick). */
+  action: BuildAction | null;
+}
+
+export type Phase = 'menu' | 'prep' | 'wave' | 'won' | 'lost';
+
+export type GameEvent =
+  | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; hit: boolean }
+  | { type: 'melee'; playerId: string; x: number; y: number; angle: number }
+  | { type: 'zombieHit'; x: number; y: number }
+  | { type: 'zombieDied'; x: number; y: number }
+  | { type: 'objectHit'; cx: number; cy: number; kind: ObjectKind }
+  | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
+  | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
+  | { type: 'playerHurt'; playerId: string }
+  | { type: 'playerDied'; playerId: string }
+  | { type: 'built'; cx: number; cy: number; kind: BuildKind }
+  | { type: 'repaired'; cx: number; cy: number }
+  | { type: 'actionFailed'; playerId: string; reason: string }
+  | { type: 'waveStarted'; wave: number }
+  | { type: 'prepStarted'; wave: number }
+  | { type: 'gameOver'; won: boolean };
+
+export interface ActionCheck {
+  ok: boolean;
+  repair: boolean;
+  reason?: string;
+}
