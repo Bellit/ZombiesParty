@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, LOOT, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -50,6 +50,7 @@ interface Tracer {
 }
 
 interface Swing {
+  weapon: keyof typeof MELEE;
   x: number;
   y: number;
   angle: number;
@@ -92,6 +93,7 @@ export class GameScene extends Phaser.Scene {
   private buildMode = false;
   private buildKind: BuildKind = 'barricade';
   private pendingAction: PlayerInput['action'] = null;
+  private pendingSwitch = 0;
   private ended = false;
 
   constructor() {
@@ -293,6 +295,10 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu();
 
     kb.on('keydown-B', () => this.toggleBuild());
+    kb.on('keydown-Q', () => (this.pendingSwitch = 1));
+    this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
+      if (dy !== 0) this.pendingSwitch = dy > 0 ? 1 : -1;
+    });
     kb.on('keydown-ESC', () => this.toggleBuild(false));
     const numbers = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
     BUILD_ORDER.forEach((kind, n) => kb.on(`keydown-${numbers[n]}`, () => this.selectBuild(kind)));
@@ -336,6 +342,12 @@ export class GameScene extends Phaser.Scene {
     return { x: Math.floor(w.x), y: Math.floor(w.y) };
   }
 
+  private takeSwitch(): number {
+    const s = this.pendingSwitch;
+    this.pendingSwitch = 0;
+    return s;
+  }
+
   private readInput(): PlayerInput {
     const k = this.keys;
     const sx = (k.D.isDown || k.RIGHT.isDown ? 1 : 0) - (k.A.isDown || k.LEFT.isDown ? 1 : 0);
@@ -360,6 +372,7 @@ export class GameScene extends Phaser.Scene {
       shoot: !this.buildMode && pointer.leftButtonDown(),
       melee: k.SPACE.isDown || (!this.buildMode && pointer.rightButtonDown()),
       search: k.E.isDown,
+      switchGun: this.takeSwitch(),
       action,
     };
   }
@@ -429,7 +442,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'melee':
-        this.swings.push({ x: e.x, y: e.y, angle: e.angle, ttl: 0.14 });
+        this.swings.push({ x: e.x, y: e.y, angle: e.angle, ttl: 0.14, weapon: e.weapon });
         break;
       case 'zombieHit': {
         const s = toScreen(e.x, e.y);
@@ -458,13 +471,24 @@ export class GameScene extends Phaser.Scene {
       case 'pickup': {
         if (e.playerId !== this.localId) break;
         const s = toScreen(e.x, e.y);
-        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', fuel: '#f06a5c', ammo: '#e6c84a', blueprint: '#8fbaff' }[e.kind];
+        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', fuel: '#f06a5c', ammo: '#e6c84a', blueprint: '#8fbaff', weapon: '#ffffff' }[e.kind];
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
         break;
       }
       case 'searched': {
         const s = toScreen(e.cx + 0.5, e.cy + 0.5);
         this.emitters.dust.explode(10, s.x, s.y - 10);
+        break;
+      }
+      case 'weaponFound': {
+        if (e.playerId !== this.localId) break;
+        if (e.weapon in GUNS) {
+          const g = GUNS[e.weapon as keyof typeof GUNS];
+          this.hud.banner(`¡${g.label}!`, 'Cambia de arma con Q o la rueda del ratón');
+        } else {
+          const m = MELEE[e.weapon as keyof typeof MELEE];
+          this.hud.banner(`¡${m.label}!`, 'Sustituye a tu arma cuerpo a cuerpo');
+        }
         break;
       }
       case 'blueprintFound': {
@@ -743,6 +767,8 @@ export class GameScene extends Phaser.Scene {
       else v.body.clearTint();
       if (v.gun) {
         const angle = Math.atan2(sdy, sdx);
+        const key = p.gun === 'pistol' ? 'gun' : `gun_${p.gun}`;
+        if (v.gun.texture.key !== key) v.gun.setTexture(key);
         v.gun
           .setVisible(!this.buildMode || p.id !== this.localId)
           .setPosition(s.x + (sdx < 0 ? -3 : 3), s.y - GUN_HEIGHT + bob)
@@ -791,7 +817,7 @@ export class GameScene extends Phaser.Scene {
       seen.add(k.id);
       let img = this.pickupViews.get(k.id);
       if (!img) {
-        img = this.add.image(0, 0, `pk_${k.kind}`).setOrigin(0.5, 1);
+        img = this.add.image(0, 0, k.kind === 'weapon' ? `pk_weapon_${k.weapon}` : `pk_${k.kind}`).setOrigin(0.5, 1);
         this.pickupViews.set(k.id, img);
       }
       const s = toScreen(k.x, k.y);
@@ -826,12 +852,15 @@ export class GameScene extends Phaser.Scene {
     this.swings = this.swings.filter((s) => (s.ttl -= dt) > 0);
     for (const s of this.swings) {
       const pts: Phaser.Math.Vector2[] = [];
+      const m = MELEE[s.weapon];
+      const half = m.arc / 2;
       for (let i = 0; i <= 8; i++) {
-        const a = s.angle - 1.0 + (i / 8) * 2.0;
-        const p = toScreen(s.x + Math.cos(a) * 1.1, s.y + Math.sin(a) * 1.1);
+        const a = s.angle - half + (i / 8) * m.arc;
+        const p = toScreen(s.x + Math.cos(a) * (m.range - 0.15), s.y + Math.sin(a) * (m.range - 0.15));
         pts.push(new Phaser.Math.Vector2(p.x, p.y - 14));
       }
-      g.lineStyle(4, 0xffffff, Math.min(1, s.ttl * 8));
+      const color = s.weapon === 'axe' ? 0xffd8a0 : s.weapon === 'machete' ? 0xd8f0ff : 0xffffff;
+      g.lineStyle(s.weapon === 'axe' ? 6 : 4, color, Math.min(1, s.ttl * 8));
       g.strokePoints(pts, false);
     }
   }

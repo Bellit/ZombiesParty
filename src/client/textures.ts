@@ -356,6 +356,56 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 13, 9, 16, 10, 0x2f8f9d);
     px(g, 29, 10, 10, 8, 0x2b3550);
   });
+  make(scene, 'gun_shotgun', 22, 7, (g) => {
+    px(g, 0, 1, 22, 5, OUTLINE);
+    px(g, 1, 2, 9, 3, 0x8a5a3a); // culata
+    px(g, 10, 2, 11, 2, 0x5a5f6b);
+    px(g, 10, 4, 9, 1, 0x3a3f47);
+    px(g, 12, 2, 6, 1, 0x8a909c);
+  });
+  make(scene, 'gun_rifle', 26, 7, (g) => {
+    px(g, 0, 1, 26, 4, OUTLINE);
+    px(g, 1, 2, 8, 2, 0x6f452b);
+    px(g, 9, 2, 16, 2, 0x3a3f47);
+    px(g, 11, 0, 7, 2, OUTLINE); // mira
+    px(g, 12, 0, 5, 1, 0x8a909c);
+    px(g, 10, 4, 3, 3, OUTLINE);
+  });
+  // Armas en el suelo.
+  const weaponIcon = (key: string, w: number, h: number, draw: (g: G) => void) => make(scene, key, w, h, draw);
+  weaponIcon('pk_weapon_shotgun', 22, 8, (g) => {
+    px(g, 0, 2, 22, 5, OUTLINE);
+    px(g, 1, 3, 9, 3, 0x8a5a3a);
+    px(g, 10, 3, 11, 2, 0x8a909c);
+  });
+  weaponIcon('pk_weapon_rifle', 26, 8, (g) => {
+    px(g, 0, 2, 26, 4, OUTLINE);
+    px(g, 1, 3, 8, 2, 0x6f452b);
+    px(g, 9, 3, 16, 2, 0x5a5f6b);
+    px(g, 12, 0, 6, 2, OUTLINE);
+  });
+  weaponIcon('pk_weapon_pistol', 16, 8, (g) => {
+    px(g, 0, 1, 16, 4, OUTLINE);
+    px(g, 1, 2, 14, 2, 0x8a909c);
+    px(g, 3, 4, 3, 3, OUTLINE);
+  });
+  weaponIcon('pk_weapon_axe', 18, 18, (g) => {
+    for (let i = 0; i < 14; i++) px(g, 2 + i, 15 - i, 2, 2, 0x8a5a3a);
+    px(g, 10, 1, 7, 8, OUTLINE);
+    px(g, 11, 2, 5, 6, 0xc8d0da);
+    px(g, 15, 2, 1, 6, 0xffffff);
+  });
+  weaponIcon('pk_weapon_machete', 20, 12, (g) => {
+    px(g, 0, 7, 6, 4, OUTLINE);
+    px(g, 1, 8, 4, 2, 0x2a2a2a);
+    px(g, 5, 4, 15, 5, OUTLINE);
+    px(g, 6, 5, 13, 3, 0xd8dde3);
+    px(g, 6, 7, 13, 1, 0x9aa3ae);
+  });
+  weaponIcon('pk_weapon_bat', 18, 8, (g) => {
+    px(g, 0, 3, 18, 3, 0xc89a5c);
+  });
+
   make(scene, 'gun', 16, 6, (g) => {
     px(g, 0, 1, 16, 4, OUTLINE);
     px(g, 1, 2, 14, 2, 0x5a5f6b);

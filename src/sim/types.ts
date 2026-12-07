@@ -18,7 +18,10 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 
 /** parts = piezas electrónicas (para torretas); fuel = gasolina (trampas de fuego). */
 export type Resource = 'wood' | 'metal' | 'parts' | 'fuel';
-export type PickupKind = Resource | 'ammo' | 'blueprint';
+export type PickupKind = Resource | 'ammo' | 'blueprint' | 'weapon';
+export type GunId = 'pistol' | 'shotgun' | 'rifle';
+export type MeleeId = 'bat' | 'axe' | 'machete';
+export type WeaponId = GunId | MeleeId;
 export type LootKind =
   | 'crate'
   | 'furniture'
@@ -64,6 +67,11 @@ export interface PlayerState {
   aimY: number;
   ammo: number;
   inventory: Record<Resource, number>;
+  /** Armas de fuego que tiene y la que lleva en la mano. */
+  guns: GunId[];
+  gun: GunId;
+  /** Arma cuerpo a cuerpo (solo una; la nueva sustituye a la anterior). */
+  melee: MeleeId;
   fireCd: number;
   meleeCd: number;
   alive: boolean;
@@ -97,6 +105,8 @@ export interface PickupState {
   kind: PickupKind;
   /** Defensa que desbloquea, si es un plano. */
   build?: BuildKind;
+  /** Arma, si es un arma. */
+  weapon?: WeaponId;
   amount: number;
   x: number;
   y: number;
@@ -122,6 +132,8 @@ export interface PlayerInput {
   melee: boolean;
   /** Mantener para rebuscar en el vehículo o cofre de al lado. */
   search: boolean;
+  /** Cambiar de arma de fuego: +1 siguiente, -1 anterior (acción de un solo tick). */
+  switchGun?: number;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
 }
@@ -130,13 +142,14 @@ export type Phase = 'menu' | 'prep' | 'wave' | 'won' | 'lost';
 
 export type GameEvent =
   | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; hit: boolean }
-  | { type: 'melee'; playerId: string; x: number; y: number; angle: number }
+  | { type: 'melee'; playerId: string; x: number; y: number; angle: number; weapon: MeleeId }
   | { type: 'zombieHit'; x: number; y: number }
   | { type: 'zombieDied'; x: number; y: number }
   | { type: 'objectHit'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
   | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
+  | { type: 'weaponFound'; playerId: string; weapon: WeaponId }
   | { type: 'searched'; playerId: string; cx: number; cy: number; kind: LootKind }
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }

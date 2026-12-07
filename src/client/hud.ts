@@ -1,4 +1,4 @@
-import { BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, PREP_TIME } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, Resource } from '../sim/types';
 import type { World } from '../sim/world';
@@ -92,6 +92,7 @@ export class Hud {
     this.set('parts', String(p.inventory.parts));
     this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
+    this.set('weapon', `${GUNS[p.gun].label}${p.guns.length > 1 ? ' (Q)' : ''} · ${MELEE[p.melee].label}`);
 
     const label = $('phase-label');
     if (world.phase === 'prep') {

@@ -17,6 +17,10 @@ import {
   STARTING_BUILDS,
   FIRE_TRAP,
   SEARCH_REACH,
+  CHEST_WEAPON_CHANCE,
+  GUN_ORDER,
+  GUNS,
+  MELEE,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -29,6 +33,9 @@ import {
   type CellObject,
   Conn,
   type GameEvent,
+  type GunId,
+  type MeleeId,
+  type WeaponId,
   type Resource,
   type LootKind,
   type Phase,
@@ -115,6 +122,9 @@ export class World {
       aimY: s.y,
       ammo: PLAYER.startAmmo,
       inventory: { wood: 4, metal: 0, parts: 0, fuel: 0 },
+      guns: ['pistol'],
+      gun: 'pistol',
+      melee: 'bat',
       fireCd: 0,
       meleeCd: 0,
       alive: true,
@@ -304,6 +314,12 @@ export class World {
     p.aimX = input.aimX;
     p.aimY = input.aimY;
 
+    if (input.switchGun) {
+      const owned = GUN_ORDER.filter((g) => p.guns.includes(g));
+      const k = owned.indexOf(p.gun);
+      p.gun = owned[(k + input.switchGun + owned.length) % owned.length];
+      p.fireCd = Math.max(p.fireCd, 0.2);
+    }
     if (input.action) {
       this.applyAction(p, input.action);
     } else if (input.shoot && p.fireCd === 0) {
@@ -380,6 +396,18 @@ export class World {
     const x = (p.x + cx + 0.5) / 2;
     const y = (p.y + cy + 0.5) / 2;
     this.dropLoot(kind, x, y);
+    if (kind === 'chest') this.maybeDropWeapon(p, x, y);
+  }
+
+  /** Los cofres pueden tener un arma que el jugador aún no tiene. */
+  private maybeDropWeapon(p: PlayerState, x: number, y: number): void {
+    if (this.rng.next() >= CHEST_WEAPON_CHANCE) return;
+    const options: WeaponId[] = [
+      ...GUN_ORDER.filter((g) => !p.guns.includes(g)),
+      ...(Object.keys(MELEE) as MeleeId[]).filter((m) => m !== 'bat' && m !== p.melee),
+    ];
+    if (options.length === 0) return;
+    this.dropPickup('weapon', 1, x, y, undefined, this.rng.pick(options));
   }
 
   private dropLoot(kind: LootKind, x: number, y: number): void {
@@ -402,10 +430,16 @@ export class World {
   }
 
   private shoot(p: PlayerState): void {
-    p.fireCd = PLAYER.fireCooldown;
+    const gun = GUNS[p.gun];
+    p.fireCd = gun.cooldown;
     p.ammo--;
     const base = this.aimDir(p);
-    const a = Math.atan2(base.dy, base.dx) + this.rng.range(-PLAYER.bulletSpread, PLAYER.bulletSpread);
+    for (let n = 0; n < gun.pellets; n++) this.fireBullet(p, gun, Math.atan2(base.dy, base.dx));
+  }
+
+  /** Un proyectil instantáneo: se para en muros y objetos; atraviesa hasta gun.pierce zombies. */
+  private fireBullet(p: PlayerState, gun: (typeof GUNS)[GunId], aim: number): void {
+    const a = aim + this.rng.range(-gun.spread, gun.spread);
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     const ox = p.x + dx * 0.35;
@@ -413,9 +447,9 @@ export class World {
 
     // Hasta dónde llega: muros de edificios y objetos saqueables la paran;
     // las defensas propias son bajas y las balas pasan por encima.
-    let tStop = PLAYER.range;
+    let tStop = gun.range;
     let objCell = -1;
-    for (let t = 0; t < PLAYER.range; t += 0.05) {
+    for (let t = 0; t < gun.range; t += 0.05) {
       const cx = Math.floor(ox + dx * t);
       const cy = Math.floor(oy + dy * t);
       if (!this.inBounds(cx, cy) || this.tileAt(cx, cy) === Tile.Wall) {
@@ -430,51 +464,49 @@ export class World {
       }
     }
 
-    let hitZombie: ZombieState | null = null;
-    let hitT = tStop;
+    // Zombies en la línea, del más cercano al más lejano.
     const r2 = ZOMBIE.radius * ZOMBIE.radius;
+    const hits: { z: ZombieState; t: number }[] = [];
     for (const z of this.zombies) {
+      if (z.hp <= 0) continue;
       const zx = z.x - ox;
       const zy = z.y - oy;
       const t = zx * dx + zy * dy;
-      if (t < 0 || t > hitT + ZOMBIE.radius) continue;
+      if (t < 0 || t > tStop + ZOMBIE.radius) continue;
       const perp2 = zx * zx + zy * zy - t * t;
       if (perp2 > r2) continue;
-      const tHit = t - Math.sqrt(r2 - perp2);
-      if (tHit < hitT) {
-        hitT = Math.max(0, tHit);
-        hitZombie = z;
-      }
+      hits.push({ z, t: Math.max(0, t - Math.sqrt(r2 - perp2)) });
     }
-
-    if (hitZombie) {
-      this.damageZombie(hitZombie, PLAYER.bulletDamage, dx * 0.12, dy * 0.12);
-    } else if (objCell >= 0) {
-      this.damageObject(objCell, PLAYER.bulletDamage * 0.5);
-    }
+    hits.sort((a, b) => a.t - b.t);
+    const struck = hits.slice(0, gun.pierce);
+    for (const h of struck) this.damageZombie(h.z, gun.damage, dx * 0.12, dy * 0.12);
+    const stoppedByZombie = struck.length === gun.pierce && struck.length > 0;
+    const endT = stoppedByZombie ? struck[struck.length - 1].t : tStop;
+    if (!stoppedByZombie && objCell >= 0) this.damageObject(objCell, gun.damage * 0.5);
     this.events.push({
       type: 'shot',
       playerId: p.id,
       x0: ox,
       y0: oy,
-      x1: ox + dx * hitT,
-      y1: oy + dy * hitT,
-      hit: hitZombie !== null || objCell >= 0,
+      x1: ox + dx * endT,
+      y1: oy + dy * endT,
+      hit: struck.length > 0 || objCell >= 0,
     });
   }
 
   private melee(p: PlayerState): void {
-    p.meleeCd = PLAYER.meleeCooldown;
+    const m = MELEE[p.melee];
+    p.meleeCd = m.cooldown;
     const { dx, dy } = this.aimDir(p);
-    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, angle: Math.atan2(dy, dx) });
-    const minDot = Math.cos(PLAYER.meleeArc / 2);
+    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, angle: Math.atan2(dy, dx), weapon: p.melee });
+    const minDot = Math.cos(m.arc / 2);
     for (const z of this.zombies) {
       const zx = z.x - p.x;
       const zy = z.y - p.y;
       const d = Math.hypot(zx, zy);
-      if (d > PLAYER.meleeRange + ZOMBIE.radius) continue;
+      if (d > m.range + ZOMBIE.radius) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
-      this.damageZombie(z, PLAYER.meleeDamage, dx * PLAYER.meleeKnockback, dy * PLAYER.meleeKnockback);
+      this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
     }
     // Golpear lo que haya justo delante (cajas, coches, muebles...).
     for (const reach of [0.55, 0.95]) {
@@ -484,7 +516,7 @@ export class World {
       const i = this.idx(cx, cy);
       const o = this.objects.get(i);
       if (o && !o.built) {
-        this.damageObject(i, PLAYER.meleeDamage);
+        this.damageObject(i, m.damage * m.objects);
         break;
       }
       if (this.tileAt(cx, cy) === Tile.Wall) break;
@@ -976,11 +1008,12 @@ export class World {
     this.dropPickup('blueprint', 1, x, y, this.rng.pick(options));
   }
 
-  private dropPickup(kind: PickupKind, amount: number, x: number, y: number, build?: BuildKind): void {
+  private dropPickup(kind: PickupKind, amount: number, x: number, y: number, build?: BuildKind, weapon?: WeaponId): void {
     const p: PickupState = {
       id: this.nextId++,
       kind,
       build,
+      weapon,
       amount,
       x: x + this.rng.range(-0.45, 0.45),
       y: y + this.rng.range(-0.45, 0.45),
@@ -995,6 +1028,18 @@ export class World {
       const { p, d } = this.nearestPlayer(k.x, k.y);
       if (!p) return true;
       if (d < PLAYER.pickupRadius) {
+        if (k.kind === 'weapon') {
+          const w = k.weapon!;
+          if (w in GUNS) {
+            const g = w as GunId;
+            if (!p.guns.includes(g)) p.guns.push(g);
+            p.gun = g;
+          } else {
+            p.melee = w as MeleeId;
+          }
+          this.events.push({ type: 'weaponFound', playerId: p.id, weapon: w });
+          return false;
+        }
         if (k.kind === 'blueprint') {
           this.unlocked.add(k.build!);
           this.events.push({ type: 'blueprintFound', playerId: p.id, kind: k.build! });

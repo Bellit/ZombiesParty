@@ -329,6 +329,12 @@ kbd {
     linear-gradient(#d9483b 60%, #a8332a 60%);
 }
 
+#weapon {
+  font-size: 0.95rem;
+  color: var(--ink-dim);
+  text-align: right;
+}
+
 #build-bar {
   position: absolute;
   bottom: 18px;

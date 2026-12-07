@@ -1,4 +1,4 @@
-import type { BuildKind, LootKind, PickupKind, Resource } from './types';
+import type { BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource } from './types';
 
 /** Paso fijo de la simulación (60 Hz). */
 export const TICK = 1 / 60;
@@ -26,6 +26,45 @@ export const PLAYER = {
   buildRange: 6,
   healOnPrep: 35,
 };
+
+export interface GunDef {
+  label: string;
+  damage: number;
+  cooldown: number;
+  /** Balas por disparo (perdigones de la escopeta); cada disparo gasta 1 de munición. */
+  pellets: number;
+  spread: number;
+  range: number;
+  /** Zombies que atraviesa cada bala. */
+  pierce: number;
+}
+
+export const GUNS: Record<GunId, GunDef> = {
+  pistol: { label: 'Pistola', damage: 22, cooldown: 0.16, pellets: 1, spread: 0.05, range: 11, pierce: 1 },
+  shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1 },
+  rifle: { label: 'Rifle', damage: 75, cooldown: 0.85, pellets: 1, spread: 0.01, range: 17, pierce: 4 },
+};
+export const GUN_ORDER: GunId[] = ['pistol', 'shotgun', 'rifle'];
+
+export interface MeleeDef {
+  label: string;
+  damage: number;
+  cooldown: number;
+  range: number;
+  arc: number;
+  knockback: number;
+  /** Multiplicador de daño contra objetos (el hacha tala árboles y rompe cajas antes). */
+  objects: number;
+}
+
+export const MELEE: Record<MeleeId, MeleeDef> = {
+  bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1 },
+  axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2 },
+  machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2 },
+};
+
+/** Probabilidad de que un cofre tenga un arma que aún no tienes. */
+export const CHEST_WEAPON_CHANCE = 0.55;
 
 export const ZOMBIE = {
   radius: 0.3,
@@ -340,6 +379,7 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
   fuel: 'gasolina',
   ammo: 'munición',
   blueprint: 'plano',
+  weapon: 'arma',
 };
 
 /** Texto del coste: «3 madera + 2 metal». */
