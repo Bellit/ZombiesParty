@@ -46,10 +46,14 @@ export class Hud {
       });
       opts.append(btn);
     }
+    // La misma lista de controles del menú principal, también en la pausa.
+    const controls = document.querySelector('#menu .controls');
+    if (controls) $('pause-hint').before(controls.cloneNode(true));
   }
 
   showMenu(bases: BaseDef[], onFocus: (id: string) => void, onChoose: (id: string) => void): void {
     $('end').hidden = true;
+    $('pause').hidden = true;
     $('hud').hidden = true;
     $('menu').hidden = false;
     const list = $('base-list');
@@ -79,7 +83,22 @@ export class Hud {
 
   startGame(): void {
     $('menu').hidden = true;
+    $('pause').hidden = true;
     $('hud').hidden = false;
+  }
+
+  /** Menú de pausa. Reiniciar y salir piden un segundo clic para no perder la partida sin querer. */
+  showPause(actions: { resume: () => void; restart: () => void; menu: () => void }): void {
+    $('pause').hidden = false;
+    $('banner').classList.remove('show');
+    $<HTMLButtonElement>('pause-resume').onclick = actions.resume;
+    confirmButton($<HTMLButtonElement>('pause-restart'), 'Reiniciar partida', actions.restart);
+    confirmButton($<HTMLButtonElement>('pause-menu'), 'Salir al menú', actions.menu);
+    $('pause-resume').focus();
+  }
+
+  hidePause(): void {
+    $('pause').hidden = true;
   }
 
   showEnd(won: boolean, wave: number, kills: number, onRestart: () => void): void {
@@ -195,6 +214,20 @@ export class Hud {
     this.last.set(k, value);
     $(id).style[prop] = value;
   }
+}
+
+/** Botón que pide confirmación: el primer clic cambia el texto y el segundo ejecuta la acción. */
+function confirmButton(btn: HTMLButtonElement, label: string, action: () => void): void {
+  btn.textContent = label;
+  btn.classList.remove('confirm');
+  btn.onclick = () => {
+    if (btn.classList.contains('confirm')) {
+      action();
+      return;
+    }
+    btn.classList.add('confirm');
+    btn.textContent = '¿Seguro? Se pierde la partida';
+  };
 }
 
 function li(text: string, cls: string): HTMLLIElement {

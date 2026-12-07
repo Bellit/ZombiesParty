@@ -26,7 +26,7 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 ## Mapa
 - Fijo, diseñado a mano (con Tiled).
 - Ambientación: **pueblo pequeño** (gasolinera, supermercado, comisaría, iglesia, casas…).
-- Tamaño mediano (unas 4–6 pantallas), con la cámara siguiendo al jugador. En 60 s no da tiempo a recorrerlo todo.
+- Tamaño mediano (unas 4–6 pantallas), con la cámara siguiendo al jugador. En 90 s no da tiempo a recorrerlo todo.
 - Cada base tiene **ventajas y desventajas** (muros más fuertes, cercanía a ciertos recursos, número de entradas…).
 
 ## Estilo visual
@@ -48,7 +48,7 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 - Mapa pequeño del pueblo con 2 bases para elegir.
 - Movimiento isométrico, disparo con munición limitada y ataque cuerpo a cuerpo.
 - Zombie básico y oleadas cada vez más difíciles.
-- Pausa de 60 s entre oleadas.
+- Pausa de 90 s entre oleadas.
 - Saqueo de 2 materiales (madera y metal) rompiendo objetos.
 - Construcción y reparación de muros y barricadas en la cuadrícula.
 - Gráficos provisionales.

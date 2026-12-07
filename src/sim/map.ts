@@ -84,7 +84,7 @@ export function buildTownMap(): MapDef {
     { x0: 0, y0: 38, x1: W - 1, y1: 40 },
     { x0: 38, y0: 0, x1: 40, y1: H - 1 },
     { x0: 0, y0: 62, x1: 37, y1: 63 }, // calle de las casas
-    { x0: 60, y0: 41, x1: 61, y1: H - 1 }, // calle del taller
+    { x0: 63, y0: 41, x1: 64, y1: H - 1 }, // calle del taller (al este de la comisaría)
     { x0: 41, y0: 20, x1: W - 1, y1: 21 }, // calle del súper
     { x0: 14, y0: 31, x1: 16, y1: 37 }, // entrada a la gasolinera
   ];
@@ -138,7 +138,7 @@ export function buildTownMap(): MapDef {
     { r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 4, chests: 1, fence: true },
     { r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 3, fence: true },
     // Taller mecánico.
-    { r: { x0: 65, y0: 68, x1: 74, y1: 75 }, doors: [{ x: 68, y: 68 }, { x: 69, y: 68 }, { x: 70, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1 },
+    { r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1 },
     // Granero junto al bosque.
     { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1 },
   ];
@@ -182,7 +182,7 @@ export function buildTownMap(): MapDef {
       name: 'Comisaría',
       pros: ['Muros de ladrillo de serie', 'Solo tres entradas que tapar'],
       cons: ['Poco espacio dentro del edificio', 'Lejos del bosque (madera)'],
-      zone: { x0: 45, y0: 44, x1: 66, y1: 61 },
+      zone: { x0: 45, y0: 44, x1: 62, y1: 61 },
       spawn: { x: 56.5, y: 53.5 },
     },
   ];
@@ -330,7 +330,7 @@ export function buildTownMap(): MapDef {
     { x: 39.5, y: 0.5 },
     { x: 39.5, y: H - 0.5 },
     { x: 0.5, y: 62.5 },
-    { x: 60.5, y: H - 0.5 },
+    { x: 63.5, y: H - 0.5 },
     { x: W - 0.5, y: 20.5 },
     { x: 1.5, y: 1.5 },
     { x: W - 1.5, y: 1.5 },

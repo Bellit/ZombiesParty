@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, PICKUP_COLOR, PREP_TIME, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -96,6 +96,7 @@ export class GameScene extends Phaser.Scene {
   private buildKind: BuildKind = 'barricade';
   private pendingAction: PlayerInput['action'] = null;
   private pendingSwitch = 0;
+  private paused = false;
   private pendingMelee: 'switch' | 'drop' | null = null;
   private minimap: Minimap | null = null;
   private roofs!: Roofs;
@@ -105,7 +106,7 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  create(): void {
+  create(data?: { baseId?: string }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     this.hud = this.registry.get('hud') as Hud;
     this.resetState();
@@ -134,11 +135,15 @@ export class GameScene extends Phaser.Scene {
     this.hud.onBuildKind = (k) => (this.buildKind = k);
     const bases = this.world.map.bases;
     this.focusBase(bases[0].id, false);
-    this.hud.showMenu(
-      bases,
-      (id) => this.focusBase(id, true),
-      (id) => this.startGame(id),
-    );
+    // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
+    if (data?.baseId) this.startGame(data.baseId);
+    else {
+      this.hud.showMenu(
+        bases,
+        (id) => this.focusBase(id, true),
+        (id) => this.startGame(id),
+      );
+    }
   }
 
   private resetState(): void {
@@ -154,6 +159,9 @@ export class GameScene extends Phaser.Scene {
     this.swings = [];
     this.acc = 0;
     this.buildMode = false;
+    this.paused = false;
+    this.pendingSwitch = 0;
+    this.pendingMelee = null;
     this.buildKind = 'barricade';
     this.pendingAction = null;
     this.ended = false;
@@ -307,7 +315,17 @@ export class GameScene extends Phaser.Scene {
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       if (dy !== 0) this.pendingSwitch = dy > 0 ? 1 : -1;
     });
-    kb.on('keydown-ESC', () => this.toggleBuild(false));
+    // Escape: primero sale del modo construcción; si no, pausa o reanuda.
+    kb.on('keydown-ESC', () => {
+      if (this.buildMode && !this.paused) this.toggleBuild(false);
+      else this.setPaused(!this.paused);
+    });
+    // Si cambias de pestaña o minimizas, la partida se pausa sola.
+    const onHide = () => {
+      if (document.hidden) this.setPaused(true);
+    };
+    document.addEventListener('visibilitychange', onHide);
+    this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onHide));
     const numbers = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
     BUILD_ORDER.forEach((kind, n) => kb.on(`keydown-${numbers[n]}`, () => this.selectBuild(kind)));
 
@@ -321,7 +339,27 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get playing(): boolean {
-    return this.world.phase === 'prep' || this.world.phase === 'wave';
+    return !this.paused && (this.world.phase === 'prep' || this.world.phase === 'wave');
+  }
+
+  private setPaused(on: boolean): void {
+    if (on === this.paused) return;
+    if (on && !this.playing) return; // solo se pausa una partida en marcha
+    this.paused = on;
+    this.acc = 0;
+    this.pendingAction = null;
+    this.pendingSwitch = 0;
+    this.pendingMelee = null;
+    if (!on) {
+      this.hud.hidePause();
+      return;
+    }
+    const baseId = this.world.base!.id;
+    this.hud.showPause({
+      resume: () => this.setPaused(false),
+      restart: () => this.scene.restart({ baseId }),
+      menu: () => this.scene.restart({}),
+    });
   }
 
   private toggleBuild(on = !this.buildMode): void {
@@ -550,7 +588,7 @@ export class GameScene extends Phaser.Scene {
       case 'prepStarted':
         this.hud.banner(
           e.wave === 0 ? 'Prepárate' : `Oleada ${e.wave} superada`,
-          'Tienes 60 s para saquear y fortificar',
+          `Tienes ${PREP_TIME} s para saquear y fortificar`,
         );
         break;
       case 'gameOver':
@@ -566,7 +604,7 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     this.buildMode = false;
     this.time.delayedCall(1200, () =>
-      this.hud.showEnd(won, this.world.wave, this.world.kills, () => this.scene.restart()),
+      this.hud.showEnd(won, this.world.wave, this.world.kills, () => this.scene.restart({})),
     );
   }
 

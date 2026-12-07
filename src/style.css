@@ -78,7 +78,8 @@ kbd {
   background: linear-gradient(to top, rgba(10, 12, 18, 0.88) 0%, rgba(10, 12, 18, 0.25) 55%, transparent 80%);
 }
 
-#end.panel-screen {
+#end.panel-screen,
+#pause.panel-screen {
   align-items: center;
   background: rgba(10, 12, 18, 0.7);
 }
@@ -211,6 +212,32 @@ kbd {
 .btn:hover,
 .btn:focus-visible {
   outline: 3px solid var(--ink);
+}
+
+.btn.secondary {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.btn.confirm {
+  background: #c94a3a;
+  color: var(--ink);
+}
+
+.pause-box {
+  width: min(420px, 100%);
+}
+
+.pause-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 18px;
+}
+
+.pause-hint {
+  margin: 18px 0 0;
+  opacity: 0.8;
 }
 
 /* ---------- Marcador */

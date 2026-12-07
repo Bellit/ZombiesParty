@@ -17,7 +17,7 @@
       <section id="menu" class="panel-screen" aria-labelledby="menu-title">
         <div class="menu-box">
           <p class="logo" id="menu-title">Zombies<span>Party</span></p>
-          <p class="tagline">Elige dónde montar la base. Tendrás 60 segundos entre oleadas para saquear el pueblo y fortificarte.</p>
+          <p class="tagline">Elige dónde montar la base. Tendrás 90 segundos entre oleadas para saquear el pueblo y fortificarte.</p>
           <div id="base-list" class="base-list"></div>
           <details class="controls">
             <summary>Controles</summary>
@@ -28,6 +28,7 @@
               <li><kbd>Espacio</kbd> o <kbd>Clic derecho</kbd> golpe cuerpo a cuerpo (rompe cajas, muebles, vallas y árboles)</li>
               <li><kbd>E</kbd> (mantener) rebuscar en coches, autobuses, motos y cofres</li>
               <li><kbd>B</kbd> modo construcción · <kbd>1</kbd>–<kbd>7</kbd> elegir defensa · <kbd>Clic</kbd> construir, reparar o recargar · <kbd>Clic derecho</kbd> derribar</li>
+              <li><kbd>Esc</kbd> pausa (o salir del modo construcción)</li>
             </ul>
           </details>
         </div>
@@ -64,6 +65,19 @@
       <div id="banner" aria-live="polite"></div>
       <div id="toast" role="status"></div>
       <div id="hurt"></div>
+
+      <!-- Pausa (Escape) -->
+      <section id="pause" class="panel-screen" hidden aria-labelledby="pause-title">
+        <div class="menu-box pause-box">
+          <p class="logo" id="pause-title">Pausa</p>
+          <div class="pause-actions">
+            <button type="button" id="pause-resume" class="btn">Continuar</button>
+            <button type="button" id="pause-restart" class="btn secondary">Reiniciar partida</button>
+            <button type="button" id="pause-menu" class="btn secondary">Salir al menú</button>
+          </div>
+          <p id="pause-hint" class="pause-hint"><kbd>Esc</kbd> para seguir jugando</p>
+        </div>
+      </section>
 
       <!-- Fin de partida -->
       <section id="end" class="panel-screen" hidden aria-labelledby="end-title">
