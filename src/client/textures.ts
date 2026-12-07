@@ -2,27 +2,12 @@ import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
 import { generateDefenseTextures } from './defenses';
+import { make, OUTLINE, px, shade, type G } from './pixel';
 
 /**
  * Gráficos provisionales generados por código. Cada clave de textura se
  * sustituirá más adelante por su sprite definitivo sin tocar la lógica.
  */
-
-type G = Phaser.GameObjects.Graphics;
-
-export const OUTLINE = 0x1a1c2c;
-
-export function shade(color: number, f: number): number {
-  const r = Math.min(255, Math.round(((color >> 16) & 255) * f));
-  const g = Math.min(255, Math.round(((color >> 8) & 255) * f));
-  const b = Math.min(255, Math.round((color & 255) * f));
-  return (r << 16) | (g << 8) | b;
-}
-
-export function px(g: G, x: number, y: number, w: number, h: number, color: number, alpha = 1): void {
-  g.fillStyle(color, alpha);
-  g.fillRect(x, y, w, h);
-}
 
 /** Rombo isométrico píxel a píxel (bordes en escalera 2:1, sin antialias). */
 function diamond(g: G, ox: number, oy: number, w: number, color: number, alpha = 1): void {
@@ -92,13 +77,6 @@ function cube(g: G, fw: number, h: number, s: CubeStyle): void {
   px(g, 0, q, 1, h, o);
   px(g, fw - 1, q, 1, h, o);
   diamondOutline(g, 0, 0, fw, shade(s.top, 1.15));
-}
-
-export function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void): void {
-  const g = scene.add.graphics();
-  draw(g);
-  g.generateTexture(key, w, h);
-  g.destroy();
 }
 
 export interface CubeTexture {

@@ -1,14 +1,13 @@
 import Phaser from 'phaser';
 import { BUILDABLES } from '../sim/constants';
 import { Conn, type BuildKind } from '../sim/types';
-import { make, OUTLINE, px, shade } from './textures';
+import { make, OUTLINE, px, shade, type G } from './pixel';
 
 /**
  * Gráficos provisionales de las defensas construidas. Todas usan una textura
  * de 64 px de ancho (una casilla) para que los tramos unidos encajen.
  */
 
-type G = Phaser.GameObjects.Graphics;
 
 /** Altura máxima (px) de cada defensa: alto de la textura = 32 + H. */
 export const DEFENSE_H: Record<BuildKind, number> = {
