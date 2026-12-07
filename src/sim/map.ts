@@ -19,10 +19,27 @@ export interface BaseDef {
   spawn: Vec;
 }
 
+/** Aspecto de las paredes de cada edificio (solo afecta al dibujo). */
+export const WallStyle = {
+  Brick: 1,
+  Cream: 2,
+  Blue: 3,
+  Police: 4,
+  Stone: 5,
+  Market: 6,
+  Metal: 7,
+  Shop: 8,
+} as const;
+export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
+
 export interface MapDef {
   width: number;
   height: number;
   tiles: Uint8Array;
+  /** Estilo de la pared de cada casilla (0 si no es pared). */
+  wallStyle: Uint8Array;
+  /** Puertas de los edificios (huecos en la pared). */
+  doors: Vec[];
   objects: { x: number; y: number; kind: LootKind }[];
   bases: BaseDef[];
   zombieSpawns: Vec[];
@@ -32,17 +49,24 @@ export interface MapDef {
 interface Building {
   r: Rect;
   doors: Vec[];
+  style: WallStyleId;
   furniture: number;
+  chests?: number;
+  /** Valla de jardín alrededor (a 2 casillas), abierta por el lado de la puerta. */
+  fence?: boolean;
 }
 
 /**
- * Pueblo pequeño (48x48). El mapa está escrito en código de momento;
- * más adelante se diseñará en Tiled y se cargará desde un fichero.
+ * Pueblo de 80x80 casillas. Una cruz de carreteras lo divide en cuatro barrios:
+ * gasolinera y bosque al noroeste, supermercado e iglesia al noreste, casas al
+ * suroeste y comisaría con el taller al sureste. Está escrito en código; más
+ * adelante se diseñará en Tiled y se cargará desde un fichero.
  */
 export function buildTownMap(): MapDef {
-  const W = 48;
-  const H = 48;
+  const W = 80;
+  const H = 80;
   const tiles = new Uint8Array(W * H).fill(Tile.Grass);
+  const wallStyle = new Uint8Array(W * H);
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
   const get = (x: number, y: number) => tiles[y * W + x] as TileId;
   const set = (x: number, y: number, t: TileId) => {
@@ -51,77 +75,94 @@ export function buildTownMap(): MapDef {
   const fill = (r: Rect, t: TileId) => {
     for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
   };
+  const rng = new Rng(1337);
 
-  // Carreteras principales en cruz y calles secundarias.
-  fill({ x0: 0, y0: 22, x1: W - 1, y1: 24 }, Tile.Road);
-  fill({ x0: 22, y0: 0, x1: 24, y1: H - 1 }, Tile.Road);
-  fill({ x0: 11, y0: 18, x1: 13, y1: 21 }, Tile.Road); // hacia la gasolinera
-  fill({ x0: 34, y0: 25, x1: 35, y1: 29 }, Tile.Road); // hacia la comisaría
-  fill({ x0: 25, y0: 17, x1: 33, y1: 18 }, Tile.Road); // aparcamiento del súper
-
-  // Aceras a ambos lados de las carreteras principales.
-  for (let i = 0; i < W; i++) {
-    for (const [x, y] of [
-      [i, 21],
-      [i, 25],
-      [21, i],
-      [25, i],
-    ]) {
-      if (get(x, y) === Tile.Grass) set(x, y, Tile.Sidewalk);
-    }
-  }
-
-  // Explanada de la gasolinera.
-  fill({ x0: 6, y0: 12, x1: 18, y1: 17 }, Tile.Asphalt);
-
-  const buildings: Building[] = [
-    // Tienda de la gasolinera (base A).
-    { r: { x0: 8, y0: 8, x1: 13, y1: 11 }, doors: [{ x: 10, y: 11 }, { x: 11, y: 11 }], furniture: 2 },
-    // Comisaría (base B).
-    {
-      r: { x0: 30, y0: 30, x1: 39, y1: 37 },
-      doors: [
-        { x: 34, y: 30 },
-        { x: 35, y: 30 },
-        { x: 30, y: 34 },
-      ],
-      furniture: 3,
-    },
-    // Supermercado.
-    { r: { x0: 28, y0: 9, x1: 36, y1: 15 }, doors: [{ x: 31, y: 15 }, { x: 32, y: 15 }], furniture: 6 },
-    // Casas.
-    { r: { x0: 4, y0: 28, x1: 9, y1: 32 }, doors: [{ x: 6, y: 28 }], furniture: 3 },
-    { r: { x0: 12, y0: 32, x1: 16, y1: 36 }, doors: [{ x: 14, y: 32 }], furniture: 3 },
-    { r: { x0: 39, y0: 3, x1: 44, y1: 7 }, doors: [{ x: 41, y: 7 }], furniture: 3 },
-    { r: { x0: 4, y0: 39, x1: 10, y1: 44 }, doors: [{ x: 7, y: 39 }], furniture: 4 },
-    // Iglesia.
-    { r: { x0: 39, y0: 13, x1: 45, y1: 19 }, doors: [{ x: 39, y: 16 }], furniture: 5 },
-    // Taller mecánico.
-    { r: { x0: 14, y0: 40, x1: 19, y1: 45 }, doors: [{ x: 16, y: 40 }, { x: 17, y: 40 }], furniture: 0 },
+  // ---- Carreteras: cruz principal y calles de barrio.
+  const roads: Rect[] = [
+    { x0: 0, y0: 38, x1: W - 1, y1: 40 },
+    { x0: 38, y0: 0, x1: 40, y1: H - 1 },
+    { x0: 0, y0: 62, x1: 37, y1: 63 }, // calle de las casas
+    { x0: 60, y0: 41, x1: 61, y1: H - 1 }, // calle del taller
+    { x0: 41, y0: 20, x1: W - 1, y1: 21 }, // calle del súper
+    { x0: 14, y0: 31, x1: 16, y1: 37 }, // entrada a la gasolinera
   ];
-
-  const blocked = new Set<number>(); // casillas que deben quedar libres (puertas y su entorno)
-  for (const b of buildings) {
-    fill(b.r, Tile.Floor);
-    for (let x = b.r.x0; x <= b.r.x1; x++) {
-      set(x, b.r.y0, Tile.Wall);
-      set(x, b.r.y1, Tile.Wall);
-    }
-    for (let y = b.r.y0; y <= b.r.y1; y++) {
-      set(b.r.x0, y, Tile.Wall);
-      set(b.r.x1, y, Tile.Wall);
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      for (const [dx, dy] of [
-        [0, 0],
+  for (const r of roads) fill(r, Tile.Road);
+  // Aceras junto a la carretera.
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (get(x, y) !== Tile.Grass) continue;
+      const nearRoad = [
         [1, 0],
         [-1, 0],
         [0, 1],
         [0, -1],
-      ]) {
-        blocked.add((d.y + dy) * W + d.x + dx);
-      }
+      ].some(([dx, dy]) => inside(x + dx, y + dy) && get(x + dx, y + dy) === Tile.Road);
+      if (nearRoad) set(x, y, Tile.Sidewalk);
+    }
+  }
+
+  // ---- Explanadas de asfalto.
+  fill({ x0: 8, y0: 24, x1: 23, y1: 30 }, Tile.Asphalt); // gasolinera
+  fill({ x0: 47, y0: 14, x1: 63, y1: 19 }, Tile.Asphalt); // aparcamiento del súper
+  fill({ x0: 64, y0: 64, x1: 75, y1: 66 }, Tile.Asphalt); // patio del taller
+
+  const buildings: Building[] = [
+    // Tienda de la gasolinera (base A).
+    { r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 3, chests: 1 },
+    // Comisaría (base B).
+    {
+      r: { x0: 51, y0: 49, x1: 61, y1: 57 },
+      doors: [
+        { x: 55, y: 49 },
+        { x: 56, y: 49 },
+        { x: 51, y: 53 },
+      ],
+      style: WallStyle.Police,
+      furniture: 4,
+      chests: 1,
+    },
+    // Supermercado.
+    { r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 9, chests: 1 },
+    // Iglesia.
+    { r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
+    // Casas del barrio noreste.
+    { r: { x0: 46, y0: 26, x1: 51, y1: 31 }, doors: [{ x: 48, y: 26 }], style: WallStyle.Cream, furniture: 3, fence: true },
+    { r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 3, chests: 1, fence: true },
+    // Casas del suroeste, a los dos lados de su calle.
+    { r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 3, fence: true },
+    { r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 3, chests: 1, fence: true },
+    { r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 4, fence: true },
+    { r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 3, fence: true },
+    { r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 4, chests: 1, fence: true },
+    { r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 3, fence: true },
+    // Taller mecánico.
+    { r: { x0: 65, y0: 68, x1: 74, y1: 75 }, doors: [{ x: 68, y: 68 }, { x: 69, y: 68 }, { x: 70, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1 },
+    // Granero junto al bosque.
+    { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1 },
+  ];
+
+  const blocked = new Set<number>(); // casillas que deben quedar libres (puertas y su entorno)
+  const keepFree = (x: number, y: number) => blocked.add(y * W + x);
+  const doors: Vec[] = [];
+  for (const b of buildings) {
+    fill(b.r, Tile.Floor);
+    const wall = (x: number, y: number) => {
+      set(x, y, Tile.Wall);
+      if (inside(x, y)) wallStyle[y * W + x] = b.style;
+    };
+    for (let x = b.r.x0; x <= b.r.x1; x++) {
+      wall(x, b.r.y0);
+      wall(x, b.r.y1);
+    }
+    for (let y = b.r.y0; y <= b.r.y1; y++) {
+      wall(b.r.x0, y);
+      wall(b.r.x1, y);
+    }
+    for (const d of b.doors) {
+      set(d.x, d.y, Tile.Floor);
+      wallStyle[d.y * W + d.x] = 0;
+      doors.push(d);
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(d.x + dx, d.y + dy);
     }
   }
 
@@ -129,198 +170,185 @@ export function buildTownMap(): MapDef {
     {
       id: 'gasolinera',
       name: 'Gasolinera',
-      pros: ['Cerca de coches y chatarra (metal)', 'Mucho espacio para construir'],
+      pros: ['Cerca de coches y del bosque (madera)', 'Mucho espacio para construir'],
       cons: ['Muy abierta: hay que levantar muchos muros', 'Pocos muros de serie'],
-      zone: { x0: 4, y0: 5, x1: 20, y1: 20 },
-      spawn: { x: 12.5, y: 15.5 },
+      zone: { x0: 6, y0: 15, x1: 26, y1: 34 },
+      spawn: { x: 15.5, y: 27.5 },
     },
     {
       id: 'comisaria',
       name: 'Comisaría',
       pros: ['Muros de ladrillo de serie', 'Solo tres entradas que tapar'],
-      cons: ['Poco espacio dentro del edificio', 'Lejos de la madera'],
-      zone: { x0: 26, y0: 26, x1: 43, y1: 41 },
-      spawn: { x: 34.5, y: 34.5 },
+      cons: ['Poco espacio dentro del edificio', 'Lejos del bosque (madera)'],
+      zone: { x0: 45, y0: 44, x1: 66, y1: 61 },
+      spawn: { x: 56.5, y: 53.5 },
     },
   ];
-  for (const b of bases) blocked.add(Math.floor(b.spawn.y) * W + Math.floor(b.spawn.x));
+  for (const b of bases) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(Math.floor(b.spawn.x) + dx, Math.floor(b.spawn.y) + dy);
+  }
 
   const objects: MapDef['objects'] = [];
   const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind) => {
-    if (!inside(x, y)) return;
+  const place = (x: number, y: number, kind: LootKind): boolean => {
+    if (!inside(x, y)) return false;
     const i = y * W + x;
-    if (taken.has(i) || blocked.has(i) || get(x, y) === Tile.Wall) return;
+    if (taken.has(i) || blocked.has(i) || get(x, y) === Tile.Wall) return false;
     taken.add(i);
     objects.push({ x, y, kind });
+    return true;
   };
+  const onGrass = (x: number, y: number, kind: LootKind) => inside(x, y) && get(x, y) === Tile.Grass && place(x, y, kind);
+  const inBase = (x: number, y: number) =>
+    bases.some((b) => x >= b.zone.x0 - 1 && x <= b.zone.x1 + 1 && y >= b.zone.y0 - 1 && y <= b.zone.y1 + 1);
 
-  // Coches abandonados en las carreteras.
+  // ---- Vallas de jardín: rodean la casa a 2 casillas, abiertas por el lado de la puerta.
+  for (const b of buildings) {
+    if (!b.fence) continue;
+    const f = { x0: b.r.x0 - 2, y0: b.r.y0 - 2, x1: b.r.x1 + 2, y1: b.r.y1 + 2 };
+    const door = b.doors[0];
+    const openN = door.y === b.r.y0;
+    const openS = door.y === b.r.y1;
+    for (let x = f.x0; x <= f.x1; x++) {
+      if (!openN) onFence(x, f.y0);
+      if (!openS) onFence(x, f.y1);
+    }
+    for (let y = f.y0; y <= f.y1; y++) {
+      if (openN && y === f.y0) continue;
+      if (openS && y === f.y1) continue;
+      onFence(f.x0, y);
+      onFence(f.x1, y);
+    }
+  }
+  function onFence(x: number, y: number) {
+    if (!inside(x, y)) return;
+    const t = get(x, y);
+    if (t === Tile.Grass || t === Tile.Sidewalk) place(x, y, 'fence');
+  }
+
+  // ---- Vehículos.
+  // Coches abandonados en las carreteras (sin tapar los cruces).
+  const roadCells: Vec[] = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (get(x, y) !== Tile.Road || inBase(x, y)) continue;
+      const crossing = (x >= 36 && x <= 42 && y >= 36 && y <= 42) || (x >= 58 && x <= 63 && y >= 36 && y <= 42);
+      if (!crossing) roadCells.push({ x, y });
+    }
+  }
+  for (let n = 0; n < 26; ) {
+    const c = rng.pick(roadCells);
+    if (place(c.x, c.y, 'car')) n++;
+  }
+  // Coches en los aparcamientos y en la gasolinera.
   for (const [x, y] of [
-    [4, 23],
-    [15, 22],
-    [29, 24],
-    [41, 23],
-    [23, 4],
-    [24, 13],
-    [22, 34],
-    [23, 43],
-    [27, 17],
-    [31, 18],
-    [8, 16],
-    [16, 13],
+    [49, 15], [52, 15], [55, 17], [58, 15], [61, 17], [50, 18],
+    [9, 25], [20, 29], [22, 25],
+    [65, 65], [67, 65], [73, 65], [67, 71], [70, 73], [72, 70],
   ]) {
     place(x, y, 'car');
   }
-  // Coches y chatarra dentro del taller.
-  place(16, 43, 'car');
-  place(17, 42, 'car');
-  place(15, 44, 'scrap');
-  place(18, 44, 'scrap');
-  place(18, 41, 'scrap');
+  // Autobuses: parada en la carretera principal y uno averiado al oeste.
+  for (const [x, y] of [
+    [44, 39], [47, 39], [24, 39], [39, 70],
+  ]) {
+    place(x, y, 'bus');
+  }
+  for (let n = 0; n < 12; ) {
+    const c = rng.pick(roadCells);
+    if (place(c.x, c.y, 'moto')) n++;
+  }
 
-  // Cajas repartidas por el pueblo.
+  // ---- Cajas, munición y chatarra repartidas.
+  const openCell = (kinds: number[]) => {
+    for (let tries = 0; tries < 200; tries++) {
+      const x = rng.int(1, W - 2);
+      const y = rng.int(1, H - 2);
+      if (!kinds.includes(get(x, y)) || inBase(x, y)) continue;
+      return { x, y };
+    }
+    return null;
+  };
+  const scatter = (kind: LootKind, count: number, kinds: number[]) => {
+    for (let n = 0, guard = 0; n < count && guard < 500; guard++) {
+      const c = openCell(kinds);
+      if (c && place(c.x, c.y, kind)) n++;
+    }
+  };
+  scatter('crate', 34, [Tile.Grass, Tile.Sidewalk]);
+  scatter('ammoBox', 9, [Tile.Grass, Tile.Sidewalk]);
+  scatter('scrap', 14, [Tile.Grass, Tile.Asphalt]);
   for (const [x, y] of [
-    [15, 9],
-    [16, 10],
-    [27, 19],
-    [37, 11],
-    [3, 34],
-    [11, 30],
-    [44, 10],
-    [38, 20],
-    [19, 36],
-    [10, 46],
-    [27, 40],
-    [44, 28],
-    [45, 44],
-    [3, 15],
-    [19, 3],
-    [33, 3],
-    [2, 2],
-    [46, 46],
-    [28, 45],
-    [41, 38],
-  ]) {
-    place(x, y, 'crate');
-  }
-  // Cajas de munición (en cada pausa aparecen más por el pueblo).
-  for (const [x, y] of [
-    [36, 20],
-    [3, 26],
-    [19, 28],
-    [44, 21],
-    [20, 30],
-  ]) {
-    place(x, y, 'ammoBox');
-  }
-  // Chatarra suelta.
-  for (const [x, y] of [
-    [17, 16],
-    [27, 31],
-    [43, 35],
-    [8, 20],
-    [36, 44],
-    [5, 5],
+    [67, 74], [73, 72], [66, 70], [12, 28],
   ]) {
     place(x, y, 'scrap');
   }
 
-  // Autobuses y motos abandonados (se rebuscan: metal, electrónica y gasolina).
-  place(30, 22, 'bus');
-  place(7, 24, 'bus');
-  for (const [x, y] of [
-    [36, 24],
-    [13, 26],
-    [26, 30],
-    [38, 8],
-    [20, 15],
-    [44, 32],
-  ]) {
-    place(x, y, 'moto');
-  }
-
-  // Cofres dentro de edificios (armas y munición).
-  for (const [x, y] of [
-    [43, 15],
-    [34, 11],
-    [42, 4],
-    [15, 43],
-    [8, 42],
-    [5, 31],
-  ]) {
-    place(x, y, 'chest');
-  }
-
-  // Vallas de jardín alrededor de dos casas (abiertas por el lado de la puerta).
-  for (let x = 2; x <= 11; x++) place(x, 34, 'fence');
-  for (let y = 27; y <= 33; y++) {
-    place(2, y, 'fence');
-    place(11, y, 'fence');
-  }
-  for (let x = 37; x <= 46; x++) place(x, 1, 'fence');
-  for (let y = 2; y <= 9; y++) {
-    place(37, y, 'fence');
-    place(46, y, 'fence');
-  }
-
-  // Árboles y arbustos, solo sobre hierba.
-  const green = (x: number, y: number, kind: LootKind) => {
-    if (inside(x, y) && get(x, y) === Tile.Grass) place(x, y, kind);
-  };
-  for (const [x, y] of [
-    [2, 44], [3, 46], [1, 41], [5, 46], [11, 47], [13, 38], [19, 47],
-    [27, 2], [29, 5], [31, 2], [34, 6], [26, 7], [36, 3],
-    [46, 25], [44, 26], [47, 38], [45, 40], [40, 46], [32, 46],
-    [1, 18], [2, 9], [16, 2], [10, 3], [19, 7],
-    [28, 27], [27, 37], [42, 44],
-  ]) {
-    green(x, y, 'tree');
-  }
-  for (const [x, y] of [
-    [4, 45], [12, 46], [30, 3], [33, 4], [45, 27], [46, 39], [3, 19],
-    [18, 5], [27, 35], [38, 45], [20, 26], [1, 30], [43, 12], [9, 37],
-  ]) {
-    green(x, y, 'bush');
-  }
-
-  // Muebles en el interior de los edificios (posiciones fijas por semilla).
-  const rng = new Rng(1337);
+  // ---- Muebles y cofres dentro de los edificios.
   for (const b of buildings) {
-    let placed = 0;
-    let tries = 0;
-    while (placed < b.furniture && tries++ < 60) {
-      const x = rng.int(b.r.x0 + 1, b.r.x1 - 1);
-      const y = rng.int(b.r.y0 + 1, b.r.y1 - 1);
-      const before = objects.length;
-      place(x, y, 'furniture');
-      if (objects.length > before) placed++;
-    }
+    const fillInside = (kind: LootKind, count: number) => {
+      let placed = 0;
+      let tries = 0;
+      while (placed < count && tries++ < 80) {
+        const x = rng.int(b.r.x0 + 1, b.r.x1 - 1);
+        const y = rng.int(b.r.y0 + 1, b.r.y1 - 1);
+        if (place(x, y, kind)) placed++;
+      }
+    };
+    fillInside('chest', b.chests ?? 0);
+    fillInside('furniture', b.furniture);
   }
 
+  // ---- Naturaleza: bosque al noroeste y al sureste, árboles sueltos y arbustos.
+  const forest = (r: Rect, density: number) => {
+    for (let y = r.y0; y <= r.y1; y++) {
+      for (let x = r.x0; x <= r.x1; x++) {
+        if (rng.next() < density) onGrass(x, y, rng.next() < 0.8 ? 'tree' : 'bush');
+      }
+    }
+  };
+  forest({ x0: 1, y0: 1, x1: 22, y1: 12 }, 0.32);
+  forest({ x0: 1, y0: 13, x1: 6, y1: 30 }, 0.25);
+  forest({ x0: 66, y0: 44, x1: 78, y1: 60 }, 0.3);
+  forest({ x0: 44, y0: 66, x1: 58, y1: 78 }, 0.22);
+  scatter('tree', 30, [Tile.Grass]);
+  scatter('bush', 30, [Tile.Grass]);
+
+  // ---- Zombies: entran por los extremos de las carreteras y por las esquinas.
   const zombieSpawns: Vec[] = [
-    { x: 0.5, y: 23.5 },
-    { x: W - 0.5, y: 23.5 },
-    { x: 23.5, y: 0.5 },
-    { x: 23.5, y: H - 0.5 },
+    { x: 0.5, y: 39.5 },
+    { x: W - 0.5, y: 39.5 },
+    { x: 39.5, y: 0.5 },
+    { x: 39.5, y: H - 0.5 },
+    { x: 0.5, y: 62.5 },
+    { x: 60.5, y: H - 0.5 },
+    { x: W - 0.5, y: 20.5 },
     { x: 1.5, y: 1.5 },
     { x: W - 1.5, y: 1.5 },
     { x: 1.5, y: H - 1.5 },
     { x: W - 1.5, y: H - 1.5 },
+    { x: 30.5, y: 0.5 },
+    { x: 0.5, y: 45.5 },
   ];
 
   const wanderSpots: Vec[] = [
-    { x: 32.5, y: 20.5 },
-    { x: 44.5, y: 25.5 },
-    { x: 9.5, y: 26.5 },
-    { x: 20.5, y: 38.5 },
-    { x: 37.5, y: 7.5 },
-    { x: 6.5, y: 46.5 },
-    { x: 27.5, y: 44.5 },
-    { x: 18.5, y: 4.5 },
-    { x: 42.5, y: 41.5 },
-    { x: 2.5, y: 37.5 },
+    { x: 54.5, y: 23.5 },
+    { x: 72.5, y: 36.5 },
+    { x: 44.5, y: 34.5 },
+    { x: 12.5, y: 45.5 },
+    { x: 24.5, y: 60.5 },
+    { x: 10.5, y: 65.5 },
+    { x: 30.5, y: 76.5 },
+    { x: 50.5, y: 72.5 },
+    { x: 70.5, y: 62.5 },
+    { x: 76.5, y: 12.5 },
+    { x: 62.5, y: 2.5 },
+    { x: 33.5, y: 14.5 },
+    { x: 30.5, y: 30.5 },
+    { x: 45.5, y: 2.5 },
+    { x: 2.5, y: 77.5 },
+    { x: 76.5, y: 77.5 },
   ];
 
-  return { width: W, height: H, tiles, objects, bases, zombieSpawns, wanderSpots };
+  return { width: W, height: H, tiles, wallStyle, doors, objects, bases, zombieSpawns, wanderSpots };
 }

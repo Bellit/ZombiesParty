@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
 import { generateDefenseTextures } from './defenses';
+import { generateProps } from './props';
+import { generateWalls } from './walls';
 import { make, OUTLINE, px, shade, type G } from './pixel';
 
 /**
@@ -429,6 +431,8 @@ export function generateTextures(scene: Phaser.Scene): void {
   });
 
   generateDefenseTextures(scene);
+  generateProps(scene);
+  generateWalls(scene);
 
   // Partícula de 1 px que se escala.
   make(scene, 'px', 2, 2, (g) => px(g, 0, 0, 2, 2, 0xffffff));

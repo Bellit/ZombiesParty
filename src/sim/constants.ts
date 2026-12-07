@@ -45,6 +45,8 @@ export const ZOMBIE = {
 
 export const WAVES = {
   baseCount: 5,
+  /** Solo entran zombies por los puntos a esta distancia de la base como mucho. */
+  maxSpawnDistance: 48,
   countPerWave: 3,
   spawnInterval: 1.0,
   minSpawnInterval: 0.3,

@@ -15,6 +15,8 @@ import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
+import { PROP_H, propLook } from './props';
+import { Face, type FaceId, wallKey, wallOrigin } from './walls';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -204,15 +206,33 @@ export class GameScene extends Phaser.Scene {
   }
 
   private createWalls(): void {
-    const t = CUBES.wall;
-    const o = cubeOrigin(t);
-    for (let y = 0; y < this.world.height; y++) {
-      for (let x = 0; x < this.world.width; x++) {
-        if (this.world.tileAt(x, y) !== Tile.Wall) continue;
+    const o = wallOrigin();
+    const w = this.world;
+    const isWall = (x: number, y: number) => w.inBounds(x, y) && w.tileAt(x, y) === Tile.Wall;
+    // Cara que mira a (nx, ny): interior si da a un suelo de edificio, ventana cada dos casillas de un tramo recto.
+    const face = (x: number, y: number, nx: number, ny: number, along: [number, number], k: number): FaceId => {
+      if (!w.inBounds(nx, ny) || isWall(nx, ny)) return Face.Plain;
+      if (w.tileAt(nx, ny) === Tile.Floor) return Face.Inside;
+      const straight = isWall(x - along[0], y - along[1]) && isWall(x + along[0], y + along[1]);
+      return straight && k % 2 === 1 ? Face.Window : Face.Plain;
+    };
+    for (let y = 0; y < w.height; y++) {
+      for (let x = 0; x < w.width; x++) {
+        if (!isWall(x, y)) continue;
+        const key = wallKey(
+          w.map.wallStyle[w.idx(x, y)],
+          face(x, y, x, y + 1, [1, 0], x),
+          face(x, y, x + 1, y, [0, 1], y),
+        );
         const s = toScreen(x + 0.5, y + 0.5);
-        const img = this.add.image(s.x, s.y, t.key).setOrigin(o.x, o.y).setDepth(depthOf(x + 0.5, y + 0.5));
+        const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(depthOf(x + 0.5, y + 0.5));
         this.wallImages.push(img);
       }
+    }
+    // Felpudos en las puertas.
+    for (const d of w.map.doors) {
+      const s = toScreen(d.x, d.y);
+      this.add.image(s.x, s.y, 'doormat').setOrigin(0.5, 0).setDepth(-690);
     }
   }
 
@@ -645,9 +665,24 @@ export class GameScene extends Phaser.Scene {
       const o = fenceOrigin();
       return { key: fenceKey(this.fenceMask(cx, cy)), ox: o.x, oy: o.y };
     }
+    const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy));
+    if (prop) return prop;
     const t = CUBES[kind as LootKind];
     const o = cubeOrigin(t);
     return { key: t.key, ox: o.x, oy: o.y };
+  }
+
+  /** Los vehículos se orientan según la carretera: true si va en el eje x del mundo. */
+  private vehicleAxis(cx: number, cy: number): boolean | undefined {
+    const road = (x: number, y: number) => {
+      if (!this.world.inBounds(x, y)) return 0;
+      const t = this.world.tileAt(x, y);
+      return t === Tile.Road || t === Tile.Asphalt ? 1 : 0;
+    };
+    const ex = road(cx - 1, cy) + road(cx + 1, cy) + road(cx - 2, cy) + road(cx + 2, cy);
+    const ey = road(cx, cy - 1) + road(cx, cy + 1) + road(cx, cy - 2) + road(cx, cy + 2);
+    if (ex === ey) return undefined;
+    return ex > ey;
   }
 
   /** Vecinos que también son valla (para unir los tramos). */
@@ -666,7 +701,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private objectHeight(kind: ObjectKind): number {
-    return kind in BUILDABLES ? DEFENSE_H[kind as BuildKind] : CUBES[kind as LootKind].h;
+    if (kind in BUILDABLES) return DEFENSE_H[kind as BuildKind];
+    return PROP_H[kind as LootKind] ?? CUBES[kind as LootKind].h;
   }
 
   private makeActor(texture: string, withGun: boolean): ActorView {

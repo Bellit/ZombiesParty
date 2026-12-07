@@ -36,6 +36,7 @@ import {
   type PickupState,
   type PlayerInput,
   type PlayerState,
+  type Vec,
   type ZombieState,
 } from './types';
 
@@ -154,6 +155,13 @@ export class World {
     this.updatePhase(dt);
   }
 
+  /** Entradas de la oleada: las que no quedan demasiado lejos de la base (el mapa es grande). */
+  private waveSpawns(): Vec[] {
+    const b = this.base!.spawn;
+    const near = this.map.zombieSpawns.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= WAVES.maxSpawnDistance);
+    return near.length > 0 ? near : this.map.zombieSpawns;
+  }
+
   private startPrep(): void {
     this.phase = 'prep';
     this.timer = PREP_TIME;
@@ -259,7 +267,7 @@ export class World {
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) {
         this.spawnTimer = Math.max(WAVES.minSpawnInterval, WAVES.spawnInterval - this.wave * 0.04);
-        const s = this.rng.pick(this.map.zombieSpawns);
+        const s = this.rng.pick(this.waveSpawns());
         this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), true);
         this.toSpawn--;
       }

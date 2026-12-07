@@ -1,7 +1,8 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import { BUILDABLES } from '../sim/constants';
 import { Conn, type BuildKind } from '../sim/types';
-import { make, OUTLINE, px, shade, type G } from './pixel';
+import { IsoPainter as Painter, type Colors } from './iso-paint';
+import { make, OUTLINE, px, type G } from './pixel';
 
 /**
  * Gráficos provisionales de las defensas construidas. Todas usan una textura
@@ -47,59 +48,6 @@ export function defenseKey(kind: BuildKind, mask: number, open = false): string 
     }
     default:
       return `def_${kind}`;
-  }
-}
-
-interface Colors {
-  top: number;
-  left: number;
-  right: number;
-}
-
-/**
- * Prisma isométrico dentro de una casilla: (u, v) en 0..1, altura h en px.
- * Se dibujan solo las caras visibles: arriba, sur (izquierda) y este (derecha).
- */
-class Painter {
-  constructor(
-    readonly g: G,
-    readonly H: number,
-  ) {}
-
-  p(u: number, v: number, z: number): Phaser.Math.Vector2 {
-    return new Phaser.Math.Vector2(32 + (u - v) * 32, this.H + (u + v) * 16 - z);
-  }
-
-  prism(u0: number, v0: number, u1: number, v1: number, h: number, c: Colors, z0 = 0): void {
-    const { g } = this;
-    const zt = z0 + h;
-    g.fillStyle(c.right, 1);
-    g.fillPoints([this.p(u1, v0, z0), this.p(u1, v1, z0), this.p(u1, v1, zt), this.p(u1, v0, zt)], true);
-    g.fillStyle(c.left, 1);
-    g.fillPoints([this.p(u0, v1, z0), this.p(u1, v1, z0), this.p(u1, v1, zt), this.p(u0, v1, zt)], true);
-    g.fillStyle(c.top, 1);
-    g.fillPoints([this.p(u0, v0, zt), this.p(u1, v0, zt), this.p(u1, v1, zt), this.p(u0, v1, zt)], true);
-    // Bordes: claro arriba, oscuro abajo.
-    g.lineStyle(1, shade(c.top, 1.18), 1);
-    g.lineBetween(this.p(u0, v1, zt).x, this.p(u0, v1, zt).y, this.p(u1, v1, zt).x, this.p(u1, v1, zt).y);
-    g.lineBetween(this.p(u1, v0, zt).x, this.p(u1, v0, zt).y, this.p(u1, v1, zt).x, this.p(u1, v1, zt).y);
-    g.lineStyle(1, OUTLINE, 0.9);
-    g.lineBetween(this.p(u0, v1, z0).x, this.p(u0, v1, z0).y, this.p(u1, v1, z0).x, this.p(u1, v1, z0).y);
-    g.lineBetween(this.p(u1, v0, z0).x, this.p(u1, v0, z0).y, this.p(u1, v1, z0).x, this.p(u1, v1, z0).y);
-  }
-
-  /** Línea horizontal sobre las caras sur y este de un prisma, a la altura z. */
-  stripe(u0: number, v0: number, u1: number, v1: number, z: number, left: number, right: number): void {
-    const { g } = this;
-    g.lineStyle(1, left, 1);
-    g.lineBetween(this.p(u0, v1, z).x, this.p(u0, v1, z).y, this.p(u1, v1, z).x, this.p(u1, v1, z).y);
-    g.lineStyle(1, right, 1);
-    g.lineBetween(this.p(u1, v0, z).x, this.p(u1, v0, z).y, this.p(u1, v1, z).x, this.p(u1, v1, z).y);
-  }
-
-  dot(u: number, v: number, z: number, color: number, size = 2): void {
-    const q = this.p(u, v, z);
-    px(this.g, Math.round(q.x), Math.round(q.y), size, size, color);
   }
 }
 

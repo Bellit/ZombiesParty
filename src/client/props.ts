@@ -1,0 +1,308 @@
+import Phaser from 'phaser';
+import { Rng } from '../sim/rng';
+import type { LootKind } from '../sim/types';
+import { propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
+import { make, OUTLINE, shade, type G } from './pixel';
+
+/**
+ * Dibujos de los objetos del mapa (vehículos, cajas, muebles, cofres...). Cada
+ * uno tiene variantes de color y, los vehículos, de orientación. El cliente
+ * elige la variante según la casilla, así que siempre se ve igual.
+ */
+
+/** Altura máxima (px) de cada objeto: decide el tamaño de la textura. */
+export const PROP_H: Partial<Record<LootKind, number>> = {
+  car: 22,
+  bus: 34,
+  moto: 16,
+  crate: 22,
+  furniture: 26,
+  scrap: 16,
+  chest: 20,
+  ammoBox: 16,
+};
+
+const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
+const MOTO_COLORS = [0x3a6fb0, 0xc8463c, 0x2a2a2a];
+const FURNITURE_TYPES = ['cabinet', 'sofa', 'table', 'shelf'] as const;
+const SOFA_COLORS = [0x8a4a5a, 0x4a6a8a, 0x6a8a4a];
+
+const GLASS: Colors = { top: 0x5a7fa8, left: 0x2b3a55, right: 0x22304a };
+const TYRE: Colors = { top: 0x3a3a40, left: 0x26262b, right: 0x1c1c20 };
+
+/**
+ * Convierte coordenadas de vehículo (a: a lo largo, b: a lo ancho) a (u, v)
+ * según la orientación. alongU: el vehículo va en el eje u (de noroeste a sureste en pantalla).
+ */
+function axis(alongU: boolean) {
+  return (a0: number, b0: number, a1: number, b1: number): [number, number, number, number] =>
+    alongU ? [a0, b0, a1, b1] : [b0, a0, b1, a1];
+}
+
+function drawCar(g: G, color: number, alongU: boolean): void {
+  const P = propPainter(g, PROP_H.car!);
+  const R = axis(alongU);
+  const body = tones(color);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.05, 0.2, 1.05, 0.8);
+  P.shadow(su0, sv0, su1, sv1);
+  // Ruedas del lado lejano, carrocería, ruedas del lado cercano.
+  box(0.1, 0.2, 0.28, 0.3, 7, TYRE);
+  box(0.72, 0.2, 0.9, 0.3, 7, TYRE);
+  box(-0.05, 0.23, 1.05, 0.77, 9, body, 3);
+  box(0.1, 0.7, 0.28, 0.8, 7, TYRE);
+  box(0.72, 0.7, 0.9, 0.8, 7, TYRE);
+  // Cabina: lunas oscuras con techo del color del coche.
+  box(0.27, 0.27, 0.7, 0.73, 7, { top: body.top, left: GLASS.left, right: GLASS.right }, 12);
+  // Montantes de las puertas.
+  if (alongU) {
+    P.line([0.48, 0.73, 12], [0.48, 0.73, 19], body.left);
+    P.east(0.7, 0.27, 0.73, 12, 13, body.right);
+  } else {
+    P.line([0.73, 0.48, 12], [0.73, 0.48, 19], body.right);
+  }
+  // Faros delante (el extremo que se ve) y una franja en el lateral.
+  if (alongU) {
+    P.dot(1.05, 0.3, 9, 0xfff1b0);
+    P.dot(1.05, 0.66, 9, 0xfff1b0);
+    P.line([-0.05, 0.77, 7], [1.05, 0.77, 7], shade(color, 0.7));
+  } else {
+    P.dot(0.3, 1.05, 9, 0xfff1b0);
+    P.dot(0.66, 1.05, 9, 0xfff1b0);
+    P.line([0.77, -0.05, 7], [0.77, 1.05, 7], shade(color, 0.6));
+  }
+}
+
+function drawBus(g: G, alongU: boolean): void {
+  const H = PROP_H.bus!;
+  const P = propPainter(g, H);
+  const R = axis(alongU);
+  const yellow = tones(0xe8b830);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.4, 0.12, 1.4, 0.88);
+  P.shadow(su0, sv0, su1, sv1);
+  box(-0.2, 0.13, 0.05, 0.22, 9, TYRE);
+  box(0.95, 0.13, 1.2, 0.22, 9, TYRE);
+  box(-0.4, 0.15, 1.4, 0.85, 28, yellow, 4);
+  box(-0.2, 0.78, 0.05, 0.87, 9, TYRE);
+  box(0.95, 0.78, 1.2, 0.87, 9, TYRE);
+  // Banda de ventanillas en las dos caras visibles, con montantes.
+  const winLo = 18;
+  const winHi = 28;
+  if (alongU) {
+    for (let a = -0.32; a < 1.3; a += 0.24) P.south(0.85, a, a + 0.19, winLo, winHi, GLASS.left);
+    P.east(1.4, 0.2, 0.8, winLo - 2, winHi + 1, GLASS.right);
+    P.line([-0.4, 0.85, 13], [1.4, 0.85, 13], OUTLINE);
+    P.south(0.85, 1.12, 1.3, 5, 16, shade(0xe8b830, 0.6)); // puerta
+    P.dot(1.4, 0.24, 10, 0xfff1b0);
+    P.dot(1.4, 0.72, 10, 0xfff1b0);
+  } else {
+    for (let a = -0.32; a < 1.3; a += 0.24) P.east(0.85, a, a + 0.19, winLo, winHi, GLASS.right);
+    P.south(1.4, 0.2, 0.8, winLo - 2, winHi + 1, GLASS.left);
+    P.line([0.85, -0.4, 13], [0.85, 1.4, 13], OUTLINE);
+    P.east(0.85, 1.12, 1.3, 5, 16, shade(0xe8b830, 0.5));
+    P.dot(0.24, 1.4, 10, 0xfff1b0);
+    P.dot(0.72, 1.4, 10, 0xfff1b0);
+  }
+  // Rótulo en el techo.
+  const [ru0, rv0, ru1, rv1] = R(0.1, 0.35, 0.9, 0.65);
+  P.prism(ru0, rv0, ru1, rv1, 1, tones(0xf2d060), H - 2, false);
+}
+
+function drawMoto(g: G, color: number, alongU: boolean): void {
+  const P = propPainter(g, PROP_H.moto!);
+  const R = axis(alongU);
+  const c = tones(color);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, col: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, col, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(0.1, 0.38, 0.9, 0.62);
+  P.shadow(su0, sv0, su1, sv1);
+  box(0.12, 0.45, 0.32, 0.55, 9, TYRE);
+  box(0.25, 0.44, 0.75, 0.56, 4, tones(0x5a5f6b), 5); // chasis
+  box(0.48, 0.42, 0.72, 0.58, 4, c, 9); // depósito
+  box(0.28, 0.43, 0.5, 0.57, 2, tones(0x2a2a2a), 10); // asiento
+  box(0.68, 0.45, 0.88, 0.55, 9, TYRE);
+  // Manillar.
+  const [hu, hv] = alongU ? [0.78, 0.5] : [0.5, 0.78];
+  P.line([hu, hv, 9], [hu, hv, 16], OUTLINE, 2);
+  if (alongU) P.line([0.78, 0.36, 16], [0.78, 0.64, 16], OUTLINE, 2);
+  else P.line([0.36, 0.78, 16], [0.64, 0.78, 16], OUTLINE, 2);
+  P.dot(alongU ? 0.9 : 0.5, alongU ? 0.5 : 0.9, 12, 0xfff1b0);
+}
+
+function drawCrate(g: G): void {
+  const P = propPainter(g, PROP_H.crate!);
+  const wood = { top: 0xd2a668, left: 0xb0834a, right: 0x8f6638 };
+  P.shadow(0.18, 0.18, 0.86, 0.86);
+  P.prism(0.2, 0.2, 0.8, 0.8, 20, wood);
+  // Tablas horizontales y cruz de refuerzo en las dos caras.
+  for (const z of [7, 14]) P.stripe(0.2, 0.2, 0.8, 0.8, z, 0x7a5430, 0x654423);
+  P.line([0.2, 0.8, 1], [0.8, 0.8, 19], 0x8a6234, 2);
+  P.line([0.8, 0.2, 1], [0.8, 0.8, 19], 0x6e4a26, 2);
+  // Marco de la tapa.
+  P.line([0.25, 0.25, 20], [0.75, 0.25, 20], 0xa87943);
+  P.line([0.25, 0.25, 20], [0.25, 0.75, 20], 0xa87943);
+}
+
+function drawAmmoBox(g: G): void {
+  const P = propPainter(g, PROP_H.ammoBox!);
+  const olive = { top: 0x8a9752, left: 0x6b773f, right: 0x535d31 };
+  P.shadow(0.2, 0.28, 0.86, 0.8);
+  P.prism(0.22, 0.3, 0.8, 0.72, 13, olive);
+  P.prism(0.2, 0.28, 0.82, 0.74, 3, tones(0x5f6b3a), 13);
+  P.south(0.72, 0.3, 0.72, 5, 8, 0xe6c84a);
+  P.east(0.8, 0.34, 0.68, 5, 8, 0xc9ad3c);
+  P.dot(0.48, 0.5, 17, 0xe6c84a, 3);
+  P.dot(0.6, 0.45, 17, 0xb07a3a, 2);
+}
+
+function drawScrap(g: G, seed: number): void {
+  const P = propPainter(g, PROP_H.scrap!);
+  const rng = new Rng(seed);
+  P.shadow(0.12, 0.12, 0.9, 0.9, 0.18);
+  const rust = [0x8d5a3a, 0x9aa3ae, 0x6c6e73, 0xb0603a, 0x7d8794];
+  // Montón de chapas y una rueda vieja.
+  const pieces: [number, number, number, number, number, number][] = [];
+  for (let i = 0; i < 7; i++) {
+    const u = rng.range(0.15, 0.65);
+    const v = rng.range(0.15, 0.65);
+    pieces.push([u, v, u + rng.range(0.15, 0.3), v + rng.range(0.1, 0.25), rng.int(3, 7), rng.int(0, 6)]);
+  }
+  pieces.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
+  for (const [u0, v0, u1, v1, h, z0] of pieces) P.prism(u0, v0, u1, v1, h, tones(rng.pick(rust)), z0);
+  P.prism(0.55, 0.6, 0.8, 0.85, 4, TYRE, 0);
+  P.dot(0.66, 0.72, 5, 0x5a5f6b, 3);
+}
+
+function drawChest(g: G): void {
+  const P = propPainter(g, PROP_H.chest!);
+  const wood = { top: 0xa8743f, left: 0x8a5a30, right: 0x6e4524 };
+  const band = 0x5a5f6b;
+  P.shadow(0.18, 0.26, 0.86, 0.82);
+  P.prism(0.2, 0.3, 0.8, 0.74, 11, wood);
+  // Tapa algo más ancha.
+  P.prism(0.18, 0.28, 0.82, 0.76, 6, { top: 0xb88450, left: 0x96643a, right: 0x7a4f2a }, 11);
+  for (const u of [0.3, 0.68]) P.south(0.76, u, u + 0.06, 0, 17, band);
+  P.east(0.82, 0.38, 0.43, 0, 17, shade(band, 0.8));
+  P.east(0.82, 0.62, 0.67, 0, 17, shade(band, 0.8));
+  // Cerradura dorada.
+  P.south(0.76, 0.46, 0.54, 8, 14, 0xe6c84a);
+  P.dot(0.5, 0.76, 10, 0x6e4a26, 1);
+}
+
+function drawFurniture(g: G, type: (typeof FURNITURE_TYPES)[number], tint: number): void {
+  const P = propPainter(g, PROP_H.furniture!);
+  const dark = { top: 0x8a5a3a, left: 0x6f452b, right: 0x5a3722 };
+  P.shadow(0.15, 0.15, 0.88, 0.88, 0.18);
+  switch (type) {
+    case 'cabinet':
+      P.prism(0.22, 0.22, 0.8, 0.78, 24, dark);
+      P.stripe(0.22, 0.22, 0.8, 0.78, 12, 0x4a2d1b, 0x3e2616);
+      P.line([0.51, 0.78, 0], [0.51, 0.78, 24], 0x4a2d1b);
+      P.dot(0.45, 0.78, 18, 0xd4b06a);
+      P.dot(0.57, 0.78, 18, 0xd4b06a);
+      P.dot(0.8, 0.5, 6, 0xb8954f);
+      break;
+    case 'sofa': {
+      const c = tones(tint);
+      P.prism(0.15, 0.25, 0.85, 0.75, 9, c);
+      P.prism(0.15, 0.25, 0.85, 0.4, 9, tones(shade(tint, 0.9)), 9); // respaldo
+      P.prism(0.15, 0.4, 0.27, 0.75, 4, c, 9); // brazos
+      P.prism(0.73, 0.4, 0.85, 0.75, 4, c, 9);
+      P.line([0.5, 0.75, 9], [0.5, 0.4, 9], shade(tint, 0.7));
+      break;
+    }
+    case 'table':
+      for (const [u, v] of [
+        [0.2, 0.2],
+        [0.72, 0.2],
+        [0.2, 0.72],
+        [0.72, 0.72],
+      ]) {
+        P.prism(u, v, u + 0.08, v + 0.08, 12, dark);
+      }
+      P.prism(0.15, 0.15, 0.85, 0.85, 3, { top: 0xb08050, left: 0x8f6440, right: 0x744f32 }, 12);
+      P.prism(0.42, 0.4, 0.55, 0.52, 4, tones(0xd8dde3), 15); // jarrón
+      break;
+    case 'shelf':
+      P.prism(0.25, 0.3, 0.8, 0.62, 26, dark);
+      for (const z of [8, 16]) {
+        P.south(0.62, 0.28, 0.77, z, z + 6, 0x3e2616);
+        for (let i = 0; i < 4; i++) P.south(0.62, 0.3 + i * 0.11, 0.37 + i * 0.11, z, z + 5, [0xc8463c, 0x3a6fb0, 0xe6c84a, 0x4e8a4a][(i + z) % 4]);
+      }
+      break;
+  }
+}
+
+export interface PropLook {
+  key: string;
+  ox: number;
+  oy: number;
+}
+
+function look(kind: LootKind, key: string): PropLook {
+  const o = propOrigin(PROP_H[kind]!);
+  return { key, ox: o.x, oy: o.y };
+}
+
+function hash(cx: number, cy: number): number {
+  let h = (cx * 73856093) ^ (cy * 19349663);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  return (h ^ (h >>> 15)) >>> 0;
+}
+
+/**
+ * Textura de un objeto del mapa en (cx, cy). alongU indica si un vehículo va
+ * en el eje u; si no se sabe, se decide por la casilla.
+ */
+export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean): PropLook | null {
+  const h = hash(cx, cy);
+  const dir = alongU ?? (h & 1) === 0;
+  switch (kind) {
+    case 'car':
+      return look(kind, `prop_car_${(h >>> 7) % CAR_COLORS.length}_${dir ? 'u' : 'v'}`);
+    case 'bus':
+      return look(kind, `prop_bus_${dir ? 'u' : 'v'}`);
+    case 'moto':
+      return look(kind, `prop_moto_${(h >>> 7) % MOTO_COLORS.length}_${dir ? 'u' : 'v'}`);
+    case 'crate':
+    case 'ammoBox':
+    case 'chest':
+      return look(kind, `prop_${kind}`);
+    case 'scrap':
+      return look(kind, `prop_scrap_${h % 3}`);
+    case 'furniture':
+      return look(kind, `prop_furniture_${h % FURNITURE_TYPES.length}_${(h >>> 3) % SOFA_COLORS.length}`);
+    default:
+      return null;
+  }
+}
+
+export function generateProps(scene: Phaser.Scene): void {
+  const sized = (kind: LootKind, key: string, draw: (g: G) => void) => {
+    const s = propSize(PROP_H[kind]!);
+    make(scene, key, s.w, s.h, draw);
+  };
+  for (const dir of [true, false]) {
+    const d = dir ? 'u' : 'v';
+    CAR_COLORS.forEach((c, i) => sized('car', `prop_car_${i}_${d}`, (g) => drawCar(g, c, dir)));
+    MOTO_COLORS.forEach((c, i) => sized('moto', `prop_moto_${i}_${d}`, (g) => drawMoto(g, c, dir)));
+    sized('bus', `prop_bus_${d}`, (g) => drawBus(g, dir));
+  }
+  sized('crate', 'prop_crate', drawCrate);
+  sized('ammoBox', 'prop_ammoBox', drawAmmoBox);
+  sized('chest', 'prop_chest', drawChest);
+  for (let i = 0; i < 3; i++) sized('scrap', `prop_scrap_${i}`, (g) => drawScrap(g, 100 + i * 17));
+  FURNITURE_TYPES.forEach((t, i) =>
+    SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),
+  );
+}
+
