@@ -18,6 +18,7 @@ export const DEFENSE_H: Record<BuildKind, number> = {
   spikes: 10,
   turret: 34,
   fireTrap: 8,
+  workbench: 24,
 };
 
 /** Altura de las vallas de las casas (objeto del mapa, no defensa). */
@@ -186,6 +187,27 @@ function drawFireTrap(g: G): void {
   }
 }
 
+/** Banco de trabajo: tablero de madera con patas, un tornillo de banco y herramientas. */
+function drawWorkbench(g: G): void {
+  const P = new Painter(g, DEFENSE_H.workbench);
+  const legs = { top: 0x7a5232, left: 0x5f3f26, right: 0x4a301d };
+  for (const [u, v] of [
+    [0.16, 0.24],
+    [0.76, 0.24],
+    [0.16, 0.68],
+    [0.76, 0.68],
+  ]) {
+    P.prism(u, v, u + 0.08, v + 0.08, 14, legs);
+  }
+  P.prism(0.16, 0.5, 0.84, 0.54, 3, legs, 4); // travesaño
+  P.prism(0.12, 0.2, 0.88, 0.8, 4, { top: 0xc89a5c, left: 0xa87943, right: 0x8a6234 }, 14);
+  // Tornillo de banco gris y herramientas encima.
+  P.prism(0.66, 0.24, 0.84, 0.4, 6, { top: 0x8a909c, left: 0x6c727b, right: 0x5a5f68 }, 18);
+  P.line([0.25, 0.4, 18], [0.5, 0.55, 18], 0x3a3f47, 2); // llave
+  P.prism(0.3, 0.6, 0.42, 0.7, 3, { top: 0xd94c4c, left: 0xa83a3a, right: 0x8a2e2e }, 18); // martillo
+  P.line([0.36, 0.65, 19], [0.6, 0.72, 19], 0x8a5a3a, 2);
+}
+
 function drawTurretBase(g: G): void {
   const P = new Painter(g, DEFENSE_H.turret);
   // Anillo de sacos terreros: dos hileras.
@@ -214,6 +236,7 @@ export function generateDefenseTextures(scene: Phaser.Scene): void {
   }
   make(scene, defenseKey('spikes', 0), 64, 32 + DEFENSE_H.spikes, drawSpikes);
   make(scene, defenseKey('fireTrap', 0), 64, 32 + DEFENSE_H.fireTrap, drawFireTrap);
+  make(scene, defenseKey('workbench', 0), 64, 32 + DEFENSE_H.workbench, drawWorkbench);
   for (let mask = 0; mask < 16; mask++) make(scene, fenceKey(mask), 64, 32 + FENCE_H, (g) => drawFence(g, mask));
   make(scene, defenseKey('turret', 0), 64, 32 + DEFENSE_H.turret, drawTurretBase);
   // Cabeza giratoria de la torreta (apunta a la derecha; se rota en el juego).

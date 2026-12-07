@@ -40,6 +40,8 @@ export interface MapDef {
   wallStyle: Uint8Array;
   /** Puertas de los edificios (huecos en la pared). */
   doors: Vec[];
+  /** Edificios: rectángulo (paredes incluidas), estilo y puertas. Para los tejados. */
+  buildings: { r: Rect; style: WallStyleId; doors: Vec[] }[];
   objects: { x: number; y: number; kind: LootKind }[];
   bases: BaseDef[];
   zombieSpawns: Vec[];
@@ -357,5 +359,16 @@ export function buildTownMap(): MapDef {
     { x: 76.5, y: 77.5 },
   ];
 
-  return { width: W, height: H, tiles, wallStyle, doors, objects, bases, zombieSpawns, wanderSpots };
+  return {
+    width: W,
+    height: H,
+    tiles,
+    wallStyle,
+    doors,
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors })),
+    objects,
+    bases,
+    zombieSpawns,
+    wanderSpots,
+  };
 }

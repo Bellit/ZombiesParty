@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -18,6 +18,7 @@ import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
 import { Face, type FaceId, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
+import { Roofs } from './roofs';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -95,7 +96,9 @@ export class GameScene extends Phaser.Scene {
   private buildKind: BuildKind = 'barricade';
   private pendingAction: PlayerInput['action'] = null;
   private pendingSwitch = 0;
+  private pendingMelee: 'switch' | 'drop' | null = null;
   private minimap: Minimap | null = null;
+  private roofs!: Roofs;
   private ended = false;
 
   constructor() {
@@ -112,6 +115,7 @@ export class GameScene extends Phaser.Scene {
     this.drawGround();
     this.createZones();
     this.createWalls();
+    this.roofs = new Roofs(this, this.world.map);
     this.syncObjects();
 
     this.bars = this.add.graphics().setDepth(FX_DEPTH + 2);
@@ -298,6 +302,8 @@ export class GameScene extends Phaser.Scene {
 
     kb.on('keydown-B', () => this.toggleBuild());
     kb.on('keydown-Q', () => (this.pendingSwitch = 1));
+    kb.on('keydown-F', () => (this.pendingMelee = 'switch'));
+    kb.on('keydown-G', () => (this.pendingMelee = 'drop'));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       if (dy !== 0) this.pendingSwitch = dy > 0 ? 1 : -1;
     });
@@ -366,6 +372,8 @@ export class GameScene extends Phaser.Scene {
     const pointer = this.input.activePointer;
     const action = this.pendingAction;
     this.pendingAction = null;
+    const meleeAction = this.pendingMelee;
+    this.pendingMelee = null;
     return {
       moveX: mx,
       moveY: my,
@@ -375,6 +383,8 @@ export class GameScene extends Phaser.Scene {
       melee: k.SPACE.isDown || (!this.buildMode && pointer.rightButtonDown()),
       search: k.E.isDown,
       switchGun: this.takeSwitch(),
+      switchMelee: meleeAction === 'switch',
+      dropMelee: meleeAction === 'drop',
       action,
     };
   }
@@ -477,8 +487,7 @@ export class GameScene extends Phaser.Scene {
       case 'pickup': {
         if (e.playerId !== this.localId) break;
         const s = toScreen(e.x, e.y);
-        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', fuel: '#f06a5c', ammo: '#e6c84a', blueprint: '#8fbaff', weapon: '#ffffff' }[e.kind];
-        this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
+        this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, PICKUP_COLOR[e.kind]);
         break;
       }
       case 'searched': {
@@ -497,6 +506,12 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
+      case 'weaponBroken':
+        if (e.playerId === this.localId) this.hud.banner(`¡Se ha roto: ${MELEE[e.weapon].label.toLowerCase()}!`, 'Repara tus armas en el banco de trabajo');
+        break;
+      case 'weaponsRepaired':
+        if (e.playerId === this.localId) this.hud.toast('Armas reparadas');
+        break;
       case 'blueprintFound': {
         const def = BUILDABLES[e.kind];
         this.hud.banner('¡Plano encontrado!', `Ya puedes construir: ${def.label.toLowerCase()} (tecla ${def.key})`);
@@ -594,6 +609,8 @@ export class GameScene extends Phaser.Scene {
     this.drawBars();
     this.updateGhost();
     this.fadeOccluders();
+    const me = this.world.players.get(this.localId);
+    if (me) this.roofs.update(me.x, me.y, dt);
     const target = this.world.phase === 'wave' ? 0.45 : 0;
     this.night.fillAlpha += (target - this.night.fillAlpha) * Math.min(1, dt * 1.5);
   }

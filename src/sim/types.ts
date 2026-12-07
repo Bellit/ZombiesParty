@@ -18,7 +18,9 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 
 /** parts = piezas electrónicas (para torretas); fuel = gasolina (trampas de fuego). */
 export type Resource = 'wood' | 'metal' | 'parts' | 'fuel';
-export type PickupKind = Resource | 'ammo' | 'blueprint' | 'weapon';
+/** Munición: ammo = balas de pistola, shells = cartuchos, rifleAmmo = balas de rifle. */
+export type AmmoKind = 'ammo' | 'shells' | 'rifleAmmo';
+export type PickupKind = Resource | AmmoKind | 'blueprint' | 'weapon';
 export type GunId = 'pistol' | 'shotgun' | 'rifle';
 export type MeleeId = 'bat' | 'axe' | 'machete';
 export type WeaponId = GunId | MeleeId;
@@ -36,7 +38,7 @@ export type LootKind =
   | 'moto'
   | 'chest'
   | 'pump';
-export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap';
+export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 
 /** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
@@ -58,6 +60,12 @@ export interface CellObject {
 /** Bits de conexión con las casillas vecinas (para muros que se unen). */
 export const Conn = { N: 1, E: 2, S: 4, W: 8 } as const;
 
+/** Un arma cuerpo a cuerpo concreta, con su desgaste (usos que le quedan). */
+export interface MeleeItem {
+  weapon: MeleeId;
+  dur: number;
+}
+
 export interface PlayerState {
   id: string;
   x: number;
@@ -66,13 +74,15 @@ export interface PlayerState {
   maxHp: number;
   aimX: number;
   aimY: number;
-  ammo: number;
+  /** Munición de cada arma de fuego. */
+  ammo: Record<GunId, number>;
   inventory: Record<Resource, number>;
   /** Armas de fuego que tiene y la que lleva en la mano. */
   guns: GunId[];
   gun: GunId;
-  /** Arma cuerpo a cuerpo (solo una; la nueva sustituye a la anterior). */
-  melee: MeleeId;
+  /** Armas cuerpo a cuerpo que lleva (el bate siempre) y la que tiene en la mano. */
+  melees: MeleeItem[];
+  meleeSlot: number;
   fireCd: number;
   meleeCd: number;
   alive: boolean;
@@ -108,6 +118,10 @@ export interface PickupState {
   build?: BuildKind;
   /** Arma, si es un arma. */
   weapon?: WeaponId;
+  /** Desgaste que le queda a un arma cuerpo a cuerpo soltada. */
+  dur?: number;
+  /** Segundos durante los que nadie la recoge (al soltarla). */
+  delay?: number;
   amount: number;
   x: number;
   y: number;
@@ -135,6 +149,10 @@ export interface PlayerInput {
   search: boolean;
   /** Cambiar de arma de fuego: +1 siguiente, -1 anterior (acción de un solo tick). */
   switchGun?: number;
+  /** Cambiar de arma cuerpo a cuerpo (acción de un solo tick). */
+  switchMelee?: boolean;
+  /** Soltar el arma cuerpo a cuerpo de la mano (acción de un solo tick). */
+  dropMelee?: boolean;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
 }
@@ -151,6 +169,8 @@ export type GameEvent =
   | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
   | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
   | { type: 'weaponFound'; playerId: string; weapon: WeaponId }
+  | { type: 'weaponBroken'; playerId: string; weapon: MeleeId }
+  | { type: 'weaponsRepaired'; playerId: string }
   | { type: 'searched'; playerId: string; cx: number; cy: number; kind: LootKind }
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }

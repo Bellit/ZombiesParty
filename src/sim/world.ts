@@ -1,5 +1,7 @@
 import {
-  AMMO_PICKUP,
+  AMMO,
+  AMMO_GUN,
+  isAmmo,
   BUILDABLES,
   FINAL_WAVE,
   LOOT,
@@ -35,6 +37,7 @@ import {
   type GameEvent,
   type GunId,
   type MeleeId,
+  type MeleeItem,
   type WeaponId,
   type Resource,
   type LootKind,
@@ -120,11 +123,12 @@ export class World {
       maxHp: PLAYER.hp,
       aimX: s.x + 1,
       aimY: s.y,
-      ammo: PLAYER.startAmmo,
+      ammo: { pistol: AMMO.pistol.start, shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
       inventory: { wood: 4, metal: 0, parts: 0, fuel: 0 },
       guns: ['pistol'],
       gun: 'pistol',
-      melee: 'bat',
+      melees: [{ weapon: 'bat', dur: 0 }],
+      meleeSlot: 0,
       fireCd: 0,
       meleeCd: 0,
       alive: true,
@@ -320,14 +324,24 @@ export class World {
       p.gun = owned[(k + input.switchGun + owned.length) % owned.length];
       p.fireCd = Math.max(p.fireCd, 0.2);
     }
+    if (input.switchMelee && p.melees.length > 1) {
+      p.meleeSlot = (p.meleeSlot + 1) % p.melees.length;
+      p.meleeCd = Math.max(p.meleeCd, 0.2);
+    }
+    if (input.dropMelee) this.dropMelee(p);
     if (input.action) {
       this.applyAction(p, input.action);
     } else if (input.shoot && p.fireCd === 0) {
-      if (p.ammo > 0) {
+      if (p.ammo[p.gun] > 0) {
         this.shoot(p);
       } else {
         p.fireCd = 0.6;
-        this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Sin munición: usa el cuerpo a cuerpo (espacio)' });
+        const other = p.guns.some((g) => g !== p.gun && p.ammo[g] > 0);
+        this.events.push({
+          type: 'actionFailed',
+          playerId: p.id,
+          reason: other ? 'Sin munición: cambia de arma (Q)' : 'Sin munición: usa el cuerpo a cuerpo (espacio)',
+        });
       }
     }
     if (input.melee && p.meleeCd === 0) this.melee(p);
@@ -404,7 +418,7 @@ export class World {
     if (this.rng.next() >= CHEST_WEAPON_CHANCE) return;
     const options: WeaponId[] = [
       ...GUN_ORDER.filter((g) => !p.guns.includes(g)),
-      ...(Object.keys(MELEE) as MeleeId[]).filter((m) => m !== 'bat' && m !== p.melee),
+      ...(Object.keys(MELEE) as MeleeId[]).filter((m) => !p.melees.some((it) => it.weapon === m)),
     ];
     if (options.length === 0) return;
     this.dropPickup('weapon', 1, x, y, undefined, this.rng.pick(options));
@@ -415,7 +429,7 @@ export class World {
       if (this.rng.next() > drop.chance) continue;
       const n = this.rng.int(drop.min, drop.max);
       for (let k = 0; k < n; k++) {
-        const amount = drop.kind === 'ammo' ? AMMO_PICKUP : 1;
+        const amount = isAmmo(drop.kind) ? AMMO[AMMO_GUN[drop.kind]].amount : 1;
         this.dropPickup(drop.kind, amount, x, y);
       }
     }
@@ -432,7 +446,7 @@ export class World {
   private shoot(p: PlayerState): void {
     const gun = GUNS[p.gun];
     p.fireCd = gun.cooldown;
-    p.ammo--;
+    p.ammo[p.gun]--;
     const base = this.aimDir(p);
     for (let n = 0; n < gun.pellets; n++) this.fireBullet(p, gun, Math.atan2(base.dy, base.dx));
   }
@@ -494,11 +508,18 @@ export class World {
     });
   }
 
+  /** Arma cuerpo a cuerpo que lleva en la mano. */
+  heldMelee(p: PlayerState): MeleeItem {
+    return p.melees[p.meleeSlot] ?? p.melees[0];
+  }
+
   private melee(p: PlayerState): void {
-    const m = MELEE[p.melee];
+    const item = this.heldMelee(p);
+    const m = MELEE[item.weapon];
     p.meleeCd = m.cooldown;
     const { dx, dy } = this.aimDir(p);
-    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, angle: Math.atan2(dy, dx), weapon: p.melee });
+    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, angle: Math.atan2(dy, dx), weapon: item.weapon });
+    let hit = false;
     const minDot = Math.cos(m.arc / 2);
     for (const z of this.zombies) {
       const zx = z.x - p.x;
@@ -507,6 +528,7 @@ export class World {
       if (d > m.range + ZOMBIE.radius) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
       this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
+      hit = true;
     }
     // Golpear lo que haya justo delante (cajas, coches, muebles...).
     for (const reach of [0.55, 0.95]) {
@@ -517,10 +539,43 @@ export class World {
       const o = this.objects.get(i);
       if (o && !o.built) {
         this.damageObject(i, m.damage * m.objects);
+        hit = true;
         break;
       }
       if (this.tileAt(cx, cy) === Tile.Wall) break;
     }
+    if (hit) this.wearMelee(p, item);
+  }
+
+  /** Cada golpe que acierta desgasta el arma; al llegar a 0 se rompe y vuelves al bate. */
+  private wearMelee(p: PlayerState, item: MeleeItem): void {
+    if (MELEE[item.weapon].durability === 0) return;
+    item.dur--;
+    if (item.dur > 0) return;
+    p.melees.splice(p.melees.indexOf(item), 1);
+    p.meleeSlot = 0;
+    this.events.push({ type: 'weaponBroken', playerId: p.id, weapon: item.weapon });
+  }
+
+  /** Suelta delante el arma de la mano para que la coja otro (el bate no se suelta). */
+  private dropMelee(p: PlayerState): void {
+    const item = this.heldMelee(p);
+    if (item.weapon === 'bat') {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'El bate no se suelta' });
+      return;
+    }
+    p.melees.splice(p.melees.indexOf(item), 1);
+    p.meleeSlot = 0;
+    const { dx, dy } = this.aimDir(p);
+    this.dropPickup('weapon', 1, p.x + dx * 0.9, p.y + dy * 0.9, undefined, item.weapon, item.dur);
+  }
+
+  /** ¿Hay armas cuerpo a cuerpo gastadas y material para repararlas? */
+  private repairableMelees(p: PlayerState): MeleeItem[] {
+    return p.melees.filter((it) => {
+      const m = MELEE[it.weapon];
+      return m.durability > 0 && it.dur < m.durability;
+    });
   }
 
   /** Comprueba si el jugador puede construir o reparar en esa casilla. */
@@ -543,9 +598,18 @@ export class World {
       const canRepair = damaged && p.inventory[def.repairWith] >= 1;
       // Las torretas también se recargan con la munición del jugador y las trampas con gasolina.
       const canReload =
-        (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo > 0) ||
+        (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo.pistol > 0) ||
         (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && p.inventory.fuel > 0);
-      if (canRepair || canReload) return { ok: true, repair: true };
+      const worn = existing.kind === 'workbench' ? this.repairableMelees(p) : [];
+      const canFix = worn.some((it) => p.inventory[MELEE[it.weapon].repairWith] >= 1);
+      if (canRepair || canReload || canFix) return { ok: true, repair: true };
+      if (existing.kind === 'workbench' && !damaged) {
+        return {
+          ok: false,
+          repair: true,
+          reason: worn.length === 0 ? 'Tus armas están en buen estado' : `Falta ${RESOURCE_LABEL[MELEE[worn[0].weapon].repairWith]}`,
+        };
+      }
       if (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && !damaged) {
         return { ok: false, repair: true, reason: 'Te falta gasolina para cargarla' };
       }
@@ -600,15 +664,27 @@ export class World {
         p.inventory[def.repairWith] -= 1;
         o.hp = Math.min(o.maxHp, o.hp + o.maxHp * REPAIR_FRACTION);
       }
-      if (o.kind === 'turret' && p.ammo > 0) {
-        const n = Math.min(TURRET.reload, TURRET.maxAmmo - (o.ammo ?? 0), p.ammo);
+      if (o.kind === 'turret' && p.ammo.pistol > 0) {
+        const n = Math.min(TURRET.reload, TURRET.maxAmmo - (o.ammo ?? 0), p.ammo.pistol);
         o.ammo = (o.ammo ?? 0) + n;
-        p.ammo -= n;
+        p.ammo.pistol -= n;
       }
       if (o.kind === 'fireTrap' && p.inventory.fuel > 0) {
         const n = Math.min(FIRE_TRAP.refill, FIRE_TRAP.maxCharges - (o.ammo ?? 0), p.inventory.fuel);
         o.ammo = (o.ammo ?? 0) + n;
         p.inventory.fuel -= n;
+      }
+      if (o.kind === 'workbench') {
+        // Cada arma gastada se repara entera por 1 de su material.
+        let fixed = false;
+        for (const it of this.repairableMelees(p)) {
+          const m = MELEE[it.weapon];
+          if (p.inventory[m.repairWith] < 1) continue;
+          p.inventory[m.repairWith]--;
+          it.dur = m.durability;
+          fixed = true;
+        }
+        if (fixed) this.events.push({ type: 'weaponsRepaired', playerId: p.id });
       }
       this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy });
     } else {
@@ -642,7 +718,7 @@ export class World {
     for (const [r, n] of Object.entries(BUILDABLES[kind].cost) as [Resource, number][]) {
       p.inventory[r] += fraction >= 1 ? n : Math.floor(n * fraction);
     }
-    if (o.ammo) p.ammo = Math.min(PLAYER.maxAmmo, p.ammo + o.ammo);
+    if (kind === 'turret' && o.ammo) p.ammo.pistol = Math.min(AMMO.pistol.max, p.ammo.pistol + o.ammo);
     this.objects.delete(i);
     this.flowTimer = 0;
     this.events.push({ type: 'demolished', cx, cy, kind });
@@ -1008,12 +1084,23 @@ export class World {
     this.dropPickup('blueprint', 1, x, y, this.rng.pick(options));
   }
 
-  private dropPickup(kind: PickupKind, amount: number, x: number, y: number, build?: BuildKind, weapon?: WeaponId): void {
+  private dropPickup(
+    kind: PickupKind,
+    amount: number,
+    x: number,
+    y: number,
+    build?: BuildKind,
+    weapon?: WeaponId,
+    dur?: number,
+  ): void {
     const p: PickupState = {
       id: this.nextId++,
       kind,
       build,
       weapon,
+      dur,
+      // Un arma soltada tarda en poder recogerse, para que no vuelva a tu mano.
+      delay: dur !== undefined ? 1.5 : undefined,
       amount,
       x: x + this.rng.range(-0.45, 0.45),
       y: y + this.rng.range(-0.45, 0.45),
@@ -1025,29 +1112,14 @@ export class World {
 
   private updatePickups(dt: number): void {
     this.pickups = this.pickups.filter((k) => {
+      if (k.delay) {
+        k.delay = Math.max(0, k.delay - dt);
+        return true;
+      }
       const { p, d } = this.nearestPlayer(k.x, k.y);
       if (!p) return true;
       if (d < PLAYER.pickupRadius) {
-        if (k.kind === 'weapon') {
-          const w = k.weapon!;
-          if (w in GUNS) {
-            const g = w as GunId;
-            if (!p.guns.includes(g)) p.guns.push(g);
-            p.gun = g;
-          } else {
-            p.melee = w as MeleeId;
-          }
-          this.events.push({ type: 'weaponFound', playerId: p.id, weapon: w });
-          return false;
-        }
-        if (k.kind === 'blueprint') {
-          this.unlocked.add(k.build!);
-          this.events.push({ type: 'blueprintFound', playerId: p.id, kind: k.build! });
-          return false;
-        }
-        if (k.kind === 'ammo') p.ammo = Math.min(PLAYER.maxAmmo, p.ammo + k.amount);
-        else p.inventory[k.kind] += k.amount;
-        this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y });
+        this.collect(p, k);
         return false;
       }
       if (d < PLAYER.magnetRadius) {
@@ -1057,6 +1129,35 @@ export class World {
       }
       return true;
     });
+  }
+
+  private collect(p: PlayerState, k: PickupState): void {
+    if (k.kind === 'weapon') {
+      const w = k.weapon!;
+      if (w in GUNS) {
+        const g = w as GunId;
+        if (!p.guns.includes(g)) p.guns.push(g);
+        p.gun = g;
+      } else {
+        const weapon = w as MeleeId;
+        p.melees.push({ weapon, dur: k.dur ?? MELEE[weapon].durability });
+        p.meleeSlot = p.melees.length - 1;
+      }
+      this.events.push({ type: 'weaponFound', playerId: p.id, weapon: w });
+      return;
+    }
+    if (k.kind === 'blueprint') {
+      this.unlocked.add(k.build!);
+      this.events.push({ type: 'blueprintFound', playerId: p.id, kind: k.build! });
+      return;
+    }
+    if (isAmmo(k.kind)) {
+      const gun = AMMO_GUN[k.kind];
+      p.ammo[gun] = Math.min(AMMO[gun].max, p.ammo[gun] + k.amount);
+    } else {
+      p.inventory[k.kind] += k.amount;
+    }
+    this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y });
   }
 
   // ------------------------------------------------------------- utilidades

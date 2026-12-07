@@ -449,6 +449,25 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 3, 7, 8, 1, 0xa8b46a);
   });
 
+  // Cartuchos rojos con culote dorado.
+  make(scene, 'pk_shells', 14, 12, (g) => {
+    px(g, 0, 1, 14, 11, OUTLINE);
+    for (let i = 0; i < 3; i++) {
+      px(g, 1 + i * 4, 2, 3, 6, 0xe07a5a);
+      px(g, 1 + i * 4, 8, 3, 3, 0xc9a03a);
+    }
+  });
+  // Peine de balas de rifle, largas y finas.
+  make(scene, 'pk_rifleAmmo', 14, 14, (g) => {
+    px(g, 0, 9, 14, 5, OUTLINE);
+    px(g, 1, 10, 12, 3, 0x5a5f6b);
+    for (let i = 0; i < 4; i++) {
+      px(g, 1 + i * 3, 0, 2, 10, OUTLINE);
+      px(g, 1 + i * 3, 1, 2, 8, 0xd8c07a);
+      px(g, 1 + i * 3, 1, 2, 2, 0xb07a3a);
+    }
+  });
+
   make(scene, 'pk_parts', 14, 12, (g) => {
     px(g, 0, 1, 14, 11, OUTLINE);
     px(g, 1, 2, 12, 9, 0x2f8a4a);

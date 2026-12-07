@@ -316,6 +316,14 @@ kbd {
   background: linear-gradient(90deg, #e6c84a 30%, #5f6b3a 30% 45%, #e6c84a 45% 70%, #5f6b3a 70%);
 }
 
+.ico.shells {
+  background: linear-gradient(90deg, #e07a5a 35%, #c9a03a 35% 50%, #e07a5a 50% 85%, #c9a03a 85%);
+}
+
+.ico.rifleAmmo {
+  background: linear-gradient(90deg, #d8c07a 20%, #3a3f47 20% 30%, #d8c07a 30% 50%, #3a3f47 50% 60%, #d8c07a 60%);
+}
+
 .ico.wood {
   background: linear-gradient(#c89a5c 50%, #a87943 50%);
 }

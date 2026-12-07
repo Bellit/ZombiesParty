@@ -1,9 +1,18 @@
-import { BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
+import { AMMO, BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
-import type { BuildKind, Resource } from '../sim/types';
+import type { BuildKind, MeleeItem, PlayerState, Resource } from '../sim/types';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+
+/** «Escopeta (Q) · Hacha 64 % (F)»: arma de fuego y cuerpo a cuerpo de la mano, con su desgaste. */
+function weaponLabel(p: PlayerState, held: MeleeItem): string {
+  const gun = `${GUNS[p.gun].label}${p.guns.length > 1 ? ' (Q)' : ''}`;
+  const m = MELEE[held.weapon];
+  const wear = m.durability > 0 ? ` ${Math.ceil((held.dur / m.durability) * 100)} %` : '';
+  const more = p.melees.length > 1 ? ' (F)' : '';
+  return `${gun} · ${m.label}${wear}${more}`;
+}
 
 /** Interfaz en HTML por encima del lienzo: más nítida y accesible que dibujarla en Phaser. */
 export class Hud {
@@ -86,13 +95,19 @@ export class Hud {
     if (!p) return;
     this.set('hp-text', `${Math.ceil(p.hp)} / ${p.maxHp}`);
     this.style('hp-fill', 'transform', `scaleX(${p.hp / p.maxHp})`);
-    this.set('ammo', String(p.ammo));
+    // Munición del arma que llevas; el icono cambia con el tipo.
+    this.set('ammo', String(p.ammo[p.gun]));
+    const icon = AMMO[p.gun].pickup;
+    if (this.last.get('ammo-ico') !== icon) {
+      this.last.set('ammo-ico', icon);
+      $('ammo-ico').className = `ico ${icon}`;
+    }
     this.set('wood', String(p.inventory.wood));
     this.set('metal', String(p.inventory.metal));
     this.set('parts', String(p.inventory.parts));
     this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
-    this.set('weapon', `${GUNS[p.gun].label}${p.guns.length > 1 ? ' (Q)' : ''} · ${MELEE[p.melee].label}`);
+    this.set('weapon', weaponLabel(p, world.heldMelee(p)));
 
     const label = $('phase-label');
     if (world.phase === 'prep') {

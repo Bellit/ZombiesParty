@@ -1,17 +1,15 @@
-import type { BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource } from './types';
+import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource } from './types';
 
 /** Paso fijo de la simulación (60 Hz). */
 export const TICK = 1 / 60;
 /** Duración de la pausa entre oleadas, en segundos. */
-export const PREP_TIME = 60;
+export const PREP_TIME = 90;
 export const FINAL_WAVE = 20;
 
 export const PLAYER = {
   speed: 4,
   radius: 0.3,
   hp: 100,
-  startAmmo: 60,
-  maxAmmo: 240,
   fireCooldown: 0.16,
   bulletDamage: 22,
   bulletSpread: 0.05,
@@ -55,12 +53,16 @@ export interface MeleeDef {
   knockback: number;
   /** Multiplicador de daño contra objetos (el hacha tala árboles y rompe cajas antes). */
   objects: number;
+  /** Golpes que aguanta antes de romperse (0 = no se rompe). */
+  durability: number;
+  /** Material con el que se repara en el banco de trabajo. */
+  repairWith: Resource;
 }
 
 export const MELEE: Record<MeleeId, MeleeDef> = {
-  bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1 },
-  axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2 },
-  machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2 },
+  bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1, durability: 0, repairWith: 'wood' },
+  axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2, durability: 70, repairWith: 'metal' },
+  machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2, durability: 110, repairWith: 'metal' },
 };
 
 /** Probabilidad de que un cofre tenga un arma que aún no tienes. */
@@ -195,9 +197,22 @@ export const BUILDABLES: Record<BuildKind, BuildDef> = {
     repairWith: 'metal',
     hint: 'Arde al pisarla. Clic para cargarla con gasolina',
   },
+  workbench: {
+    label: 'Banco de trabajo',
+    key: '7',
+    cost: { wood: 4, metal: 2 },
+    hp: 150,
+    inset: 0.12,
+    connects: false,
+    blocksPlayers: true,
+    blocksZombies: true,
+    flowCost: 8,
+    repairWith: 'wood',
+    hint: 'Clic para reparar tus armas cuerpo a cuerpo',
+  },
 };
 
-export const BUILD_ORDER: BuildKind[] = ['barricade', 'metalWall', 'door', 'spikes', 'turret', 'fireTrap'];
+export const BUILD_ORDER: BuildKind[] = ['barricade', 'metalWall', 'door', 'spikes', 'turret', 'fireTrap', 'workbench'];
 
 export const SPIKES = {
   /** Daño a cada zombie cada `interval` segundos mientras está encima. */
@@ -235,7 +250,19 @@ export const FIRE_TRAP = {
 /** Reparar cuesta 1 unidad del material y cura este porcentaje de la vida máxima. */
 export const REPAIR_FRACTION = 0.35;
 
-export const AMMO_PICKUP = 12;
+/** Munición de cada arma: tipo de objeto que la da, cuánto da cada uno, inicial y máxima. */
+export const AMMO: Record<GunId, { pickup: AmmoKind; amount: number; start: number; max: number }> = {
+  pistol: { pickup: 'ammo', amount: 12, start: 60, max: 240 },
+  shotgun: { pickup: 'shells', amount: 6, start: 0, max: 48 },
+  rifle: { pickup: 'rifleAmmo', amount: 4, start: 0, max: 32 },
+};
+
+/** Arma a la que va cada tipo de munición. */
+export const AMMO_GUN: Record<AmmoKind, GunId> = { ammo: 'pistol', shells: 'shotgun', rifleAmmo: 'rifle' };
+
+export function isAmmo(kind: PickupKind): kind is AmmoKind {
+  return kind in AMMO_GUN;
+}
 
 /**
  * Planos: al empezar solo se construye la barricada; el resto se desbloquea al
@@ -245,6 +272,7 @@ export const AMMO_PICKUP = 12;
  */
 export const BLUEPRINTS: Partial<Record<BuildKind, { minWave: number }>> = {
   metalWall: { minWave: 1 },
+  workbench: { minWave: 1 },
   spikes: { minWave: 1 },
   door: { minWave: 3 },
   fireTrap: { minWave: 4 },
@@ -297,7 +325,11 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
   ammoBox: {
     hp: 30,
     label: 'caja de munición',
-    drops: [{ kind: 'ammo', min: 2, max: 3, chance: 1 }],
+    drops: [
+      { kind: 'ammo', min: 2, max: 3, chance: 1 },
+      { kind: 'shells', min: 1, max: 1, chance: 0.5 },
+      { kind: 'rifleAmmo', min: 1, max: 1, chance: 0.3 },
+    ],
   },
   tree: {
     hp: 110,
@@ -357,7 +389,9 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
     search: 2,
     label: 'cofre',
     drops: [
-      { kind: 'ammo', min: 3, max: 4, chance: 1 },
+      { kind: 'ammo', min: 2, max: 3, chance: 1 },
+      { kind: 'shells', min: 1, max: 2, chance: 0.7 },
+      { kind: 'rifleAmmo', min: 1, max: 2, chance: 0.5 },
       { kind: 'parts', min: 1, max: 1, chance: 0.3 },
     ],
   },
@@ -383,9 +417,24 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
   metal: 'metal',
   parts: 'electrónica',
   fuel: 'gasolina',
-  ammo: 'munición',
+  ammo: 'balas',
+  shells: 'cartuchos',
+  rifleAmmo: 'balas de rifle',
   blueprint: 'plano',
   weapon: 'arma',
+};
+
+/** Color de cada recogible en los textos flotantes y el marcador. */
+export const PICKUP_COLOR: Record<PickupKind, string> = {
+  wood: '#e0bd85',
+  metal: '#c8d0da',
+  parts: '#7fd99a',
+  fuel: '#f06a5c',
+  ammo: '#e6c84a',
+  shells: '#e07a5a',
+  rifleAmmo: '#d8c07a',
+  blueprint: '#8fbaff',
+  weapon: '#ffffff',
 };
 
 /** Texto del coste: «3 madera + 2 metal». */

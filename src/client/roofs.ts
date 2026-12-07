@@ -1,0 +1,175 @@
+import Phaser from 'phaser';
+import { WallStyle, type MapDef, type WallStyleId } from '../sim/map';
+import { depthOf, toScreen } from './iso';
+import { OUTLINE, shade } from './pixel';
+import { WALL_H } from './walls';
+
+/**
+ * Tejados de los edificios. Las casas, la iglesia, el granero y la tienda llevan
+ * tejado a cuatro aguas; los edificios grandes, azotea plana con pretil. Un
+ * tejado se vuelve transparente cuando estás dentro o cerca de una de sus
+ * puertas, y semitransparente si estás detrás del edificio.
+ */
+
+interface RoofStyle {
+  color: number;
+  flat: boolean;
+}
+
+const ROOF: Record<WallStyleId, RoofStyle> = {
+  [WallStyle.Brick]: { color: 0xa8483a, flat: false },
+  [WallStyle.Cream]: { color: 0x7a4e36, flat: false },
+  [WallStyle.Blue]: { color: 0x4a5a6e, flat: false },
+  [WallStyle.Police]: { color: 0x8a8f98, flat: true },
+  [WallStyle.Stone]: { color: 0x5a5f6b, flat: false },
+  [WallStyle.Market]: { color: 0xb8b4ac, flat: true },
+  [WallStyle.Metal]: { color: 0x7d8794, flat: true },
+  [WallStyle.Shop]: { color: 0x2f6a3e, flat: false },
+};
+
+type P3 = [number, number, number];
+
+interface Roof {
+  g: Phaser.GameObjects.Graphics;
+  /** Rectángulo exterior del edificio en casillas: x0..x1, y0..y1 (borde incluido). */
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  doors: { x: number; y: number }[];
+}
+
+export class Roofs {
+  private readonly roofs: Roof[] = [];
+
+  constructor(scene: Phaser.Scene, map: MapDef) {
+    for (const b of map.buildings) {
+      const g = scene.add.graphics();
+      // Encima de todas las paredes del edificio, por debajo de lo que está más al sur.
+      g.setDepth(depthOf(b.r.x1 + 1, b.r.y1 + 1) + 5);
+      const style = ROOF[b.style];
+      if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color);
+      else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color);
+      this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors });
+    }
+  }
+
+  update(px: number, py: number, dt: number): void {
+    const playerDepth = depthOf(px, py);
+    for (const r of this.roofs) {
+      const inside = px > r.x0 - 0.3 && px < r.x1 + 1.3 && py > r.y0 - 0.3 && py < r.y1 + 1.3;
+      const atDoor = r.doors.some((d) => Math.hypot(d.x + 0.5 - px, d.y + 0.5 - py) < 2.5);
+      // Detrás del edificio: el jugador queda tapado por el tejado.
+      const behind = !inside && playerDepth < r.g.depth && px > r.x0 - 3 && py > r.y0 - 3 && px < r.x1 + 2 && py < r.y1 + 2;
+      const target = inside || atDoor ? 0 : behind ? 0.45 : 1;
+      const a = r.g.alpha + (target - r.g.alpha) * Math.min(1, dt * 10);
+      r.g.setAlpha(a);
+      r.g.setVisible(a > 0.02);
+    }
+  }
+}
+
+function pt(x: number, y: number, z: number): Phaser.Math.Vector2 {
+  const s = toScreen(x, y);
+  return new Phaser.Math.Vector2(s.x, s.y - z);
+}
+
+function face(g: Phaser.GameObjects.Graphics, pts: P3[], color: number): void {
+  g.fillStyle(color, 1);
+  g.fillPoints(
+    pts.map(([x, y, z]) => pt(x, y, z)),
+    true,
+  );
+}
+
+function edge(g: Phaser.GameObjects.Graphics, a: P3, b: P3, color: number, width = 1): void {
+  const pa = pt(...a);
+  const pb = pt(...b);
+  g.lineStyle(width, color, 1);
+  g.lineBetween(pa.x, pa.y, pb.x, pb.y);
+}
+
+/** Tejado a cuatro aguas con alero, tejas en las caras que se ven y cumbrera. */
+function drawHip(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number): void {
+  const e = 0.25; // alero
+  const ax0 = x0 - e;
+  const ay0 = y0 - e;
+  const ax1 = x1 + e;
+  const ay1 = y1 + e;
+  const z = WALL_H;
+  const w = ax1 - ax0;
+  const d = ay1 - ay0;
+  const alongX = w >= d;
+  const half = (alongX ? d : w) / 2;
+  const rise = Math.min(34, half * 14);
+  const zr = z + rise;
+  // Cumbrera: a lo largo del lado largo.
+  const r0: P3 = alongX ? [ax0 + half, ay0 + half, zr] : [ax0 + half, ay0 + half, zr];
+  const r1: P3 = alongX ? [ax1 - half, ay0 + half, zr] : [ax0 + half, ay1 - half, zr];
+  const nw: P3 = [ax0, ay0, z];
+  const ne: P3 = [ax1, ay0, z];
+  const se: P3 = [ax1, ay1, z];
+  const sw: P3 = [ax0, ay1, z];
+  const dark = shade(color, 0.72);
+  const mid = shade(color, 0.86);
+  const light = shade(color, 1.08);
+  // De atrás adelante: norte, oeste, este, sur.
+  if (alongX) {
+    face(g, [nw, ne, r1, r0], light);
+    face(g, [nw, r0, sw], mid);
+    face(g, [ne, se, r1], dark);
+    face(g, [sw, se, r1, r0], color);
+  } else {
+    face(g, [nw, ne, r0], light);
+    face(g, [nw, r0, r1, sw], mid);
+    face(g, [ne, se, r1, r0], dark);
+    face(g, [sw, se, r1], color);
+  }
+  // Hileras de tejas: líneas paralelas al alero en las caras sur y este.
+  const rows = 5;
+  for (let i = 1; i < rows; i++) {
+    const t = i / rows;
+    const lerp = (a: P3, b: P3): P3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    if (alongX) {
+      edge(g, lerp(sw, r0), lerp(se, r1), shade(color, 0.85));
+      edge(g, lerp(ne, r1), lerp(se, r1), shade(dark, 0.85));
+    } else {
+      edge(g, lerp(sw, r1), lerp(se, r1), shade(color, 0.85));
+      edge(g, lerp(ne, r0), lerp(se, r1), shade(dark, 0.85));
+    }
+  }
+  edge(g, r0, r1, shade(color, 1.25), 2);
+  edge(g, sw, se, OUTLINE);
+  edge(g, ne, se, OUTLINE);
+  edge(g, se, r1, shade(color, 1.15));
+}
+
+/** Azotea plana con pretil, rejilla de ventilación y bordes marcados. */
+function drawFlat(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number): void {
+  const z = WALL_H;
+  const p = 0.3; // grosor del pretil
+  const top = z + 5;
+  // Pretil exterior y suelo de la azotea un poco más bajo.
+  face(g, [[x0, y0, top], [x1, y0, top], [x1, y1, top], [x0, y1, top]], shade(color, 1.1));
+  face(g, [[x0 + p, y0 + p, z], [x1 - p, y0 + p, z], [x1 - p, y1 - p, z], [x0 + p, y1 - p, z]], shade(color, 0.82));
+  // Caras interiores del pretil que se ven (norte y oeste).
+  face(g, [[x0 + p, y0 + p, z], [x1 - p, y0 + p, z], [x1 - p, y0 + p, top], [x0 + p, y0 + p, top]], shade(color, 0.95));
+  face(g, [[x0 + p, y0 + p, z], [x0 + p, y1 - p, z], [x0 + p, y1 - p, top], [x0 + p, y0 + p, top]], shade(color, 0.9));
+  // Caras exteriores del pretil (sur y este) sobre las paredes.
+  face(g, [[x0, y1, z], [x1, y1, z], [x1, y1, top], [x0, y1, top]], shade(color, 0.92));
+  face(g, [[x1, y0, z], [x1, y1, z], [x1, y1, top], [x1, y0, top]], shade(color, 0.75));
+  // Unidad de ventilación.
+  const cx = (x0 + x1) / 2;
+  const cy = (y0 + y1) / 2;
+  const box = (u0: number, v0: number, u1: number, v1: number, h: number, c: number) => {
+    face(g, [[u1, v0, z], [u1, v1, z], [u1, v1, z + h], [u1, v0, z + h]], shade(c, 0.75));
+    face(g, [[u0, v1, z], [u1, v1, z], [u1, v1, z + h], [u0, v1, z + h]], c);
+    face(g, [[u0, v0, z + h], [u1, v0, z + h], [u1, v1, z + h], [u0, v1, z + h]], shade(c, 1.15));
+  };
+  box(cx - 1, cy - 0.8, cx + 0.6, cy + 0.6, 10, 0x9aa3ae);
+  box(cx + 1.2, cy - 1.6, cx + 1.8, cy - 1, 8, 0x6c727b);
+  edge(g, [x0, y1, top], [x1, y1, top], shade(color, 1.25));
+  edge(g, [x1, y0, top], [x1, y1, top], shade(color, 1.25));
+  edge(g, [x0, y1, z], [x1, y1, z], OUTLINE);
+  edge(g, [x1, y0, z], [x1, y1, z], OUTLINE);
+}
