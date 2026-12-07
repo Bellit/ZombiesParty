@@ -67,9 +67,7 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 11. **Bases nuevas** (supermercado, iglesia, granero): en el hito 4.
 12. **Tejados** en los edificios, que se vuelven transparentes al entrar o al acercarte a la puerta.
 
-### Por decidir más adelante
-- ¿El bate de serie también se desgasta o es el arma de emergencia que nunca se rompe? (Propuesta: no se rompe.)
-- ¿Qué cuesta reparar en el banco? (Propuesta: madera para el bate, metal para el hacha y el machete.)
+El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la duda 13.
 
 ## Tercera hora de trabajo (7-12-2026)
 
@@ -77,7 +75,7 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 - **Pausa de 90 s** entre oleadas.
 - **Munición por tipo.** Las cajas de munición y los cofres dan balas, cartuchos y balas de rifle, cada uno con su icono. El marcador muestra la munición del arma que llevas. Las torretas se recargan con balas de pistola. Si te quedas sin munición y tienes otra arma con balas, el aviso te dice que cambies con Q.
 - **Varias armas cuerpo a cuerpo.** Te quedas con todas las que encuentres y cambias con **F**. Cada golpe que acierta las desgasta: el hacha aguanta 70 golpes y el machete 110. El bate no se rompe nunca. El marcador muestra el estado («Hacha 64 %») y avisa cuando está a punto de romperse. Si se rompe, vuelves al bate. Con **G** la sueltas delante para un compañero; tarda 1,5 s en poder recogerse para que no vuelva a tu mano.
-- **Banco de trabajo** (tecla 7; 4 madera + 2 metal; su plano puede salir desde la oleada 1). Haz clic sobre él en el modo construcción y repara del todo cada arma gastada por 1 de metal.
+- **Banco de trabajo** (tecla 7; 4 madera + 2 metal; su plano puede salir desde la oleada 1). Haz clic sobre él en el modo construcción y repara del todo cada arma gastada por 1 de metal y 1 de electrónica (decisión 13).
 - **Tejados.** Las casas, la iglesia, el granero y la tienda tienen tejado a cuatro aguas con tejas; la comisaría, el súper y el taller, azotea con pretil y ventilación. Desaparecen al entrar o al acercarte a una puerta, y se aclaran si estás detrás del edificio.
 - **Barra de construcción** más compacta: con 7 defensas ocupaba tres filas.
 - **Limpieza del código:**
@@ -87,10 +85,10 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
   - Finales de línea unificados en git.
 - **Arreglo:** al derribar una trampa de fuego, sus cargas de gasolina se devolvían como balas.
 
-### Para decidir
-13. **Coste de reparar armas.** Ahora cuesta 1 de metal por arma, y la repara entera. ¿Te parece barato?
-14. **Tejado de las bases.** La comisaría tiene azotea: desde fuera no ves lo que pasa dentro. Cuando estás dentro desaparece. ¿Prefieres que las bases no tengan tejado?
-15. **Munición de las armas nuevas.** La escopeta trae 8 cartuchos y el rifle 6 balas al encontrarlas, para que se puedan probar al momento. ¿Te parece bien?
+### Decisiones (repasadas el 7-12-2026)
+13. **Reparar un arma** en el banco cuesta **1 de metal y 1 de electrónica** y la deja nueva. Hecho.
+14. **Tejado de las bases:** se queda como en cualquier edificio (se quita al entrar o al acercarte a la puerta).
+15. **Munición de las armas nuevas:** se queda así (8 cartuchos con la escopeta, 6 balas con el rifle).
 
 ## Ideas para más adelante
 

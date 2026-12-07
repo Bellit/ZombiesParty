@@ -46,14 +46,14 @@ export interface MeleeDef {
   objects: number;
   /** Golpes que aguanta antes de romperse (0 = no se rompe). */
   durability: number;
-  /** Material con el que se repara en el banco de trabajo. */
-  repairWith: Resource;
+  /** Lo que cuesta dejarla nueva en el banco de trabajo. */
+  repairCost: Partial<Record<Resource, number>>;
 }
 
 export const MELEE: Record<MeleeId, MeleeDef> = {
-  bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1, durability: 0, repairWith: 'wood' },
-  axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2, durability: 70, repairWith: 'metal' },
-  machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2, durability: 110, repairWith: 'metal' },
+  bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1, durability: 0, repairCost: {} },
+  axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2, durability: 70, repairCost: { metal: 1, parts: 1 } },
+  machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2, durability: 110, repairCost: { metal: 1, parts: 1 } },
 };
 
 /** Probabilidad de que un cofre tenga un arma que aún no tienes. */
@@ -427,6 +427,11 @@ export const PICKUP_COLOR: Record<PickupKind, string> = {
   blueprint: '#8fbaff',
   weapon: '#ffffff',
 };
+
+/** ¿Le llega el inventario para pagar ese coste? */
+export function canAfford(inv: Record<Resource, number>, cost: Partial<Record<Resource, number>>): boolean {
+  return (Object.entries(cost) as [Resource, number][]).every(([r, n]) => inv[r] >= n);
+}
 
 /** Texto del coste: «3 madera + 2 metal». */
 export function costLabel(cost: Partial<Record<Resource, number>>): string {

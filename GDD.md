@@ -73,7 +73,7 @@ El núcleo de la base como condición de derrota queda para más adelante (de mo
 ## Hito 2b — Armas y edificios (hecho)
 - [x] Munición por tipo: balas, cartuchos y balas de rifle.
 - [x] Varias armas cuerpo a cuerpo con desgaste (F cambia, G suelta); el bate no se rompe.
-- [x] Banco de trabajo (plano desde la oleada 1) para reparar las armas.
+- [x] Banco de trabajo (plano desde la oleada 1) para reparar las armas: 1 de metal y 1 de electrónica por arma.
 - [x] Pausa de 90 s.
 - [x] Tejados que se vuelven transparentes al entrar o al acercarte a la puerta.
 

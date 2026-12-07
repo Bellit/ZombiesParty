@@ -23,6 +23,8 @@ import {
   GUN_ORDER,
   GUNS,
   MELEE,
+  canAfford,
+  costLabel,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -599,13 +601,13 @@ export class World {
         (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo.pistol > 0) ||
         (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && p.inventory.fuel > 0);
       const worn = existing.kind === 'workbench' ? this.repairableMelees(p) : [];
-      const canFix = worn.some((it) => p.inventory[MELEE[it.weapon].repairWith] >= 1);
+      const canFix = worn.some((it) => canAfford(p.inventory, MELEE[it.weapon].repairCost));
       if (canRepair || canReload || canFix) return { ok: true, repair: true };
       if (existing.kind === 'workbench' && !damaged) {
         return {
           ok: false,
           repair: true,
-          reason: worn.length === 0 ? 'Tus armas están en buen estado' : `Falta ${RESOURCE_LABEL[MELEE[worn[0].weapon].repairWith]}`,
+          reason: worn.length === 0 ? 'Tus armas están en buen estado' : `Reparar cuesta ${costLabel(MELEE[worn[0].weapon].repairCost)}`,
         };
       }
       if (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && !damaged) {
@@ -673,12 +675,12 @@ export class World {
         p.inventory.fuel -= n;
       }
       if (o.kind === 'workbench') {
-        // Cada arma gastada se repara entera por 1 de su material.
+        // Cada arma gastada se repara entera pagando su coste.
         let fixed = false;
         for (const it of this.repairableMelees(p)) {
           const m = MELEE[it.weapon];
-          if (p.inventory[m.repairWith] < 1) continue;
-          p.inventory[m.repairWith]--;
+          if (!canAfford(p.inventory, m.repairCost)) continue;
+          for (const [r, n] of Object.entries(m.repairCost) as [Resource, number][]) p.inventory[r] -= n;
           it.dur = m.durability;
           fixed = true;
         }

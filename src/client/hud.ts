@@ -1,6 +1,6 @@
-import { AMMO, BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
+import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
-import type { BuildKind, MeleeItem, PlayerState, Resource } from '../sim/types';
+import type { BuildKind, MeleeItem, PlayerState } from '../sim/types';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -136,9 +136,7 @@ export class Hud {
       const kind = btn.dataset.kind as BuildKind;
       btn.setAttribute('aria-pressed', String(kind === buildKind));
       // Se puede elegir aunque falte material (para ver dónde iría); solo se atenúa.
-      const affordable = (Object.entries(BUILDABLES[kind].cost) as [Resource, number][]).every(
-        ([r, n]) => p.inventory[r] >= n,
-      );
+      const affordable = canAfford(p.inventory, BUILDABLES[kind].cost);
       const locked = !world.unlocked.has(kind);
       btn.classList.toggle('short', !affordable && !locked);
       if (btn.classList.contains('locked') !== locked) {
