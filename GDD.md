@@ -12,8 +12,8 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 | Control | WASD para moverse + ratón para apuntar y disparar (el mando, más adelante) |
 | Combate | Armas de fuego con munición limitada + arma cuerpo a cuerpo sin coste |
 | Defensas | Colocación libre en una cuadrícula isométrica dentro de la zona de la base |
-| Tipos de defensa | Muros/barricadas, torretas automáticas, trampas y puertas (los jugadores pasan, los zombies no) |
-| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (coches, cajas, muebles) |
+| Tipos de defensa | Muros/barricadas, torretas automáticas, trampas y puertas (los jugadores pasan, los zombies no). Las defensas son más estrechas que la casilla: el arma cuerpo a cuerpo alcanza a los zombies del otro lado, pero ellos no alcanzan al jugador |
+| Materiales | Se consiguen rompiendo y saqueando objetos del mapa (coches, cajas, muebles, cajas de munición). En cada pausa reaparece parte del botín lejos de la base y aparecen cajas de munición nuevas |
 | Tipos de material | Madera, metal, munición, piezas electrónicas (torretas) y combustible (trampas de fuego, generador) |
 | Exterior en la pausa | Algunos zombies errantes; hay riesgo, pero no son la oleada |
 | Si no vuelves a tiempo | La oleada empieza igual y tienes que volver luchando |

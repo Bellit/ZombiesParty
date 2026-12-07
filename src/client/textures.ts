@@ -116,8 +116,10 @@ export const CUBES: Record<string, CubeTexture> = {
   furniture: { key: 'obj_furniture', fw: 48, h: 24 },
   car: { key: 'obj_car', fw: 60, h: 18 },
   scrap: { key: 'obj_scrap', fw: 44, h: 12 },
-  barricade: { key: 'obj_barricade', fw: 60, h: 26 },
-  metalWall: { key: 'obj_metalWall', fw: 64, h: 38 },
+  ammoBox: { key: 'obj_ammoBox', fw: 36, h: 18 },
+  // Las defensas ocupan ~60-70 % de la casilla, igual que su colisión.
+  barricade: { key: 'obj_barricade', fw: 40, h: 26 },
+  metalWall: { key: 'obj_metalWall', fw: 44, h: 38 },
 };
 
 export const GROUND_KEYS = {
@@ -231,28 +233,51 @@ export function generateTextures(scene: Phaser.Scene): void {
       px(g, rng.int(6, 36), rng.int(4, 16), rng.int(2, 5), rng.int(1, 3), rng.pick([0xb0603a, 0xa3a5aa, 0x6c4a3a]));
     }
   });
-  make(scene, CUBES.barricade.key, 60, 30 + CUBES.barricade.h, (g) => {
-    cube(g, 60, CUBES.barricade.h, { top: 0xd9b07a, left: 0xb98a52, right: 0x9a6e3e });
-    for (let row = 6; row < CUBES.barricade.h; row += 7) {
-      for (let x = 1; x < 30; x++) px(g, x, 15 + Math.floor(x / 2) + row, 1, 1, 0x7a5430);
-      for (let x = 30; x < 59; x++) px(g, x, 29 - Math.floor((x - 30) / 2) + row, 1, 1, 0x654423);
-    }
-    for (const [x, y] of [
-      [8, 24],
-      [20, 30],
-      [40, 30],
-      [52, 24],
-    ]) {
-      px(g, x, y, 2, 2, 0x3a3a3a); // clavos
-    }
-  });
-  make(scene, CUBES.metalWall.key, 64, 32 + CUBES.metalWall.h, (g) => {
-    cube(g, 64, CUBES.metalWall.h, { top: 0xa9b2bd, left: 0x7d8794, right: 0x636c78 });
-    for (let row = 4; row < CUBES.metalWall.h; row += 10) {
-      for (let x = 4; x < 30; x += 7) px(g, x, 16 + Math.floor(x / 2) + row, 2, 2, 0xc8d0da);
-      for (let x = 36; x < 62; x += 7) px(g, x, 31 - Math.floor((x - 32) / 2) + row, 2, 2, 0x9aa3ae);
-    }
-  });
+  {
+    // Barricada: más estrecha que la casilla (ver inset en BUILDABLES).
+    const { fw, h } = CUBES.barricade;
+    const hw = fw / 2;
+    const q = fw / 4;
+    make(scene, CUBES.barricade.key, fw, hw + h, (g) => {
+      cube(g, fw, h, { top: 0xd9b07a, left: 0xb98a52, right: 0x9a6e3e });
+      for (let row = 6; row < h; row += 7) {
+        for (let x = 1; x < hw; x++) px(g, x, q + Math.floor(x / 2) + row, 1, 1, 0x7a5430);
+        for (let x = hw; x < fw - 1; x++) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + row, 1, 1, 0x654423);
+      }
+      for (const x of [6, 14, 26, 34]) {
+        const y = x < hw ? q + Math.floor(x / 2) + 3 : hw - 1 - Math.floor((x - hw) / 2) + 3;
+        px(g, x, y, 2, 2, 0x3a3a3a); // clavos
+        px(g, x, y + 7, 2, 2, 0x3a3a3a);
+      }
+    });
+  }
+  {
+    const { fw, h } = CUBES.metalWall;
+    const hw = fw / 2;
+    const q = fw / 4;
+    make(scene, CUBES.metalWall.key, fw, hw + h, (g) => {
+      cube(g, fw, h, { top: 0xa9b2bd, left: 0x7d8794, right: 0x636c78 });
+      for (let row = 4; row < h; row += 10) {
+        for (let x = 3; x < hw - 2; x += 6) px(g, x, q + Math.floor(x / 2) + row, 2, 2, 0xc8d0da);
+        for (let x = hw + 3; x < fw - 2; x += 6) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + row, 2, 2, 0x9aa3ae);
+      }
+    });
+  }
+  {
+    // Caja de munición militar.
+    const { fw, h } = CUBES.ammoBox;
+    const hw = fw / 2;
+    make(scene, CUBES.ammoBox.key, fw, hw + h, (g) => {
+      cube(g, fw, h, { top: 0x7d8a4a, left: 0x5f6b3a, right: 0x4b552e });
+      // Franja amarilla y balas en la tapa.
+      for (let x = 2; x < hw; x++) px(g, x, fw / 4 + Math.floor(x / 2) + 7, 1, 3, 0xe6c84a);
+      for (let x = hw; x < fw - 2; x++) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + 7, 1, 3, 0xc9ad3c);
+      for (let i = 0; i < 3; i++) {
+        px(g, hw - 7 + i * 5, hw / 2 - 2, 3, 3, 0xe6c84a);
+        px(g, hw - 7 + i * 5, hw / 2 - 2, 3, 1, 0xb07a3a);
+      }
+    });
+  }
 
   // ---- Personajes (dos fotogramas de andar cada uno)
   for (let f = 0; f < 2; f++) {

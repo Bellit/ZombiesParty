@@ -3,6 +3,7 @@ import {
   BUILDABLES,
   FINAL_WAVE,
   LOOT,
+  LOOT_RESPAWN,
   PLAYER,
   PREP_TIME,
   REPAIR_FRACTION,
@@ -17,6 +18,7 @@ import {
   Tile,
   type ActionCheck,
   type BuildAction,
+  type BuildKind,
   type CellObject,
   type GameEvent,
   type LootKind,
@@ -73,10 +75,7 @@ export class World {
     this.tiles = map.tiles.slice();
     this.rng = new Rng(seed);
     this.flow = new FlowField(this.width, this.height);
-    for (const o of map.objects) {
-      const hp = LOOT[o.kind].hp;
-      this.objects.set(this.idx(o.x, o.y), { kind: o.kind, hp, maxHp: hp, built: false });
-    }
+    for (const o of map.objects) this.placeLoot(o.x, o.y, o.kind);
   }
 
   // ---------------------------------------------------------------- partida
@@ -154,7 +153,58 @@ export class World {
       const s = spots.splice(Math.floor(this.rng.next() * spots.length), 1)[0];
       this.spawnZombie(s.x + this.rng.range(-0.4, 0.4), s.y + this.rng.range(-0.4, 0.4), false);
     }
+    if (this.wave > 0) this.respawnLoot();
     this.events.push({ type: 'prepStarted', wave: this.wave });
+  }
+
+  /** Repone parte del botín del pueblo, lejos de la base, para que siempre haya algo que saquear. */
+  private respawnLoot(): void {
+    const base = this.base!.spawn;
+    const farFromBase = (x: number, y: number) =>
+      Math.hypot(x + 0.5 - base.x, y + 0.5 - base.y) >= LOOT_RESPAWN.minDistFromBase;
+
+    const free = this.map.objects.filter(
+      (o) => !this.objects.has(this.idx(o.x, o.y)) && farFromBase(o.x, o.y) && !this.occupied(o.x, o.y),
+    );
+    const count = Math.min(LOOT_RESPAWN.max, LOOT_RESPAWN.base + LOOT_RESPAWN.perWave * this.wave);
+    for (let n = 0; n < count && free.length > 0; n++) {
+      const o = free.splice(Math.floor(this.rng.next() * free.length), 1)[0];
+      this.placeLoot(o.x, o.y, o.kind);
+    }
+
+    // Cajas de munición en sitios nuevos, en campo abierto para no tapar puertas.
+    let boxes = 0;
+    for (let tries = 0; tries < 200 && boxes < LOOT_RESPAWN.ammoBoxes; tries++) {
+      const x = this.rng.int(1, this.width - 2);
+      const y = this.rng.int(1, this.height - 2);
+      if (!farFromBase(x, y) || this.objects.has(this.idx(x, y)) || this.occupied(x, y)) continue;
+      const t = this.tileAt(x, y);
+      if (t !== Tile.Grass && t !== Tile.Sidewalk) continue;
+      let open = true;
+      for (let dy = -1; dy <= 1 && open; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (this.tileAt(x + dx, y + dy) === Tile.Wall) open = false;
+        }
+      }
+      if (!open) continue;
+      this.placeLoot(x, y, 'ammoBox');
+      boxes++;
+    }
+    this.flowTimer = 0;
+  }
+
+  private placeLoot(x: number, y: number, kind: LootKind): void {
+    const hp = LOOT[kind].hp;
+    this.objects.set(this.idx(x, y), { kind, hp, maxHp: hp, built: false });
+  }
+
+  /** Hay algún jugador o zombie (o un objeto recogible) en esa casilla. */
+  private occupied(cx: number, cy: number): boolean {
+    const hit = (e: Circle, r: number) => e.x + r > cx && e.x - r < cx + 1 && e.y + r > cy && e.y - r < cy + 1;
+    for (const p of this.players.values()) if (p.alive && hit(p, PLAYER.radius)) return true;
+    for (const z of this.zombies) if (hit(z, ZOMBIE.radius)) return true;
+    for (const k of this.pickups) if (hit(k, 0.2)) return true;
+    return false;
   }
 
   private startWave(): void {
@@ -679,6 +729,12 @@ export class World {
     return this.tiles[i] === Tile.Wall || this.objects.has(i);
   }
 
+  /** Margen libre a cada lado de lo que ocupa la casilla (0 = casilla entera). */
+  insetAt(cx: number, cy: number): number {
+    const o = this.objects.get(this.idx(cx, cy));
+    return o?.built ? BUILDABLES[o.kind as BuildKind].inset : 0;
+  }
+
   private lineOfSight(x0: number, y0: number, x1: number, y1: number): boolean {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.ceil(d / 0.25);
@@ -699,8 +755,14 @@ export class World {
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
           if (!this.isSolid(cx, cy)) continue;
-          const px = Math.max(cx, Math.min(e.x, cx + 1));
-          const py = Math.max(cy, Math.min(e.y, cy + 1));
+          // Las defensas no llenan la casilla entera: son más estrechas.
+          const ins = this.inBounds(cx, cy) ? this.insetAt(cx, cy) : 0;
+          const bx0 = cx + ins;
+          const bx1 = cx + 1 - ins;
+          const by0 = cy + ins;
+          const by1 = cy + 1 - ins;
+          const px = Math.max(bx0, Math.min(e.x, bx1));
+          const py = Math.max(by0, Math.min(e.y, by1));
           const dx = e.x - px;
           const dy = e.y - py;
           const d2 = dx * dx + dy * dy;
@@ -710,16 +772,16 @@ export class World {
             e.x += (dx / d) * (r - d);
             e.y += (dy / d) * (r - d);
           } else {
-            // El centro está dentro de la casilla: salir por el lado más cercano.
-            const left = e.x - cx;
-            const right = cx + 1 - e.x;
-            const top = e.y - cy;
-            const bottom = cy + 1 - e.y;
+            // El centro está dentro del bloque: salir por el lado más cercano.
+            const left = e.x - bx0;
+            const right = bx1 - e.x;
+            const top = e.y - by0;
+            const bottom = by1 - e.y;
             const m = Math.min(left, right, top, bottom);
-            if (m === left) e.x = cx - r;
-            else if (m === right) e.x = cx + 1 + r;
-            else if (m === top) e.y = cy - r;
-            else e.y = cy + 1 + r;
+            if (m === left) e.x = bx0 - r;
+            else if (m === right) e.x = bx1 + r;
+            else if (m === top) e.y = by0 - r;
+            else e.y = by1 + r;
           }
         }
       }

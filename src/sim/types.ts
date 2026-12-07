@@ -18,7 +18,7 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 
 export type Resource = 'wood' | 'metal';
 export type PickupKind = Resource | 'ammo';
-export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap';
+export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap' | 'ammoBox';
 export type BuildKind = 'barricade' | 'metalWall';
 export type ObjectKind = LootKind | BuildKind;
 

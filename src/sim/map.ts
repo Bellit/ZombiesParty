@@ -131,15 +131,15 @@ export function buildTownMap(): MapDef {
       name: 'Gasolinera',
       pros: ['Cerca de coches y chatarra (metal)', 'Mucho espacio para construir'],
       cons: ['Muy abierta: hay que levantar muchos muros', 'Pocos muros de serie'],
-      zone: { x0: 6, y0: 7, x1: 18, y1: 18 },
+      zone: { x0: 4, y0: 5, x1: 20, y1: 20 },
       spawn: { x: 12.5, y: 15.5 },
     },
     {
       id: 'comisaria',
       name: 'Comisaría',
       pros: ['Muros de ladrillo de serie', 'Solo tres entradas que tapar'],
-      cons: ['Poco espacio dentro', 'Lejos de la madera'],
-      zone: { x0: 29, y0: 29, x1: 40, y1: 38 },
+      cons: ['Poco espacio dentro del edificio', 'Lejos de la madera'],
+      zone: { x0: 26, y0: 26, x1: 43, y1: 41 },
       spawn: { x: 34.5, y: 34.5 },
     },
   ];
@@ -203,6 +203,16 @@ export function buildTownMap(): MapDef {
     [41, 38],
   ]) {
     place(x, y, 'crate');
+  }
+  // Cajas de munición (en cada pausa aparecen más por el pueblo).
+  for (const [x, y] of [
+    [36, 20],
+    [3, 26],
+    [19, 28],
+    [44, 21],
+    [20, 30],
+  ]) {
+    place(x, y, 'ammoBox');
   }
   // Chatarra suelta.
   for (const [x, y] of [
