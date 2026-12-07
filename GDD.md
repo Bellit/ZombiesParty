@@ -52,8 +52,19 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 - Construcción y reparación de muros y barricadas en la cuadrícula.
 - Gráficos provisionales.
 
+Estado: hecho.
+
+## Hito 2 — Defensas y materiales (en curso)
+- [x] Defensas que se unen con las vecinas y son estrechas (el bate alcanza a través de ellas).
+- [x] Puerta (pasan los jugadores, no los zombies), pinchos y torreta automática recargable.
+- [x] Material «electrónica» (para torretas). Botín que reaparece y cajas de munición.
+- [ ] Núcleo de la base como condición de derrota.
+- [ ] Combustible y trampas de fuego.
+- [ ] Derribar defensas propias.
+
+Las dudas abiertas están en [REVISAR.md](REVISAR.md).
+
 ## Hitos siguientes (orientativo)
-2. Núcleo de la base, torretas, puertas y trampas, y los 5 materiales.
 3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.
 4. Mapa completo con 4–5 bases diferenciadas, menús y desbloqueos.
 5. Multijugador con Colyseus y salas con código.

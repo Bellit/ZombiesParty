@@ -8,6 +8,8 @@ import {
   PREP_TIME,
   REPAIR_FRACTION,
   RESOURCE_LABEL,
+  SPIKES,
+  TURRET,
   WAVES,
   ZOMBIE,
 } from './constants';
@@ -20,7 +22,9 @@ import {
   type BuildAction,
   type BuildKind,
   type CellObject,
+  Conn,
   type GameEvent,
+  type Resource,
   type LootKind,
   type Phase,
   type PickupKind,
@@ -98,7 +102,7 @@ export class World {
       aimX: s.x + 1,
       aimY: s.y,
       ammo: PLAYER.startAmmo,
-      inventory: { wood: 4, metal: 0 },
+      inventory: { wood: 4, metal: 0, parts: 0 },
       fireCd: 0,
       meleeCd: 0,
       alive: true,
@@ -130,6 +134,7 @@ export class World {
     }
 
     this.updateZombies(dt);
+    this.updateTurrets(dt);
     this.separate();
     this.zombies = this.zombies.filter((z) => z.hp > 0);
     this.updatePickups(dt);
@@ -267,7 +272,7 @@ export class World {
     p.moving = len > 0.01;
     p.x += mx * PLAYER.speed * dt;
     p.y += my * PLAYER.speed * dt;
-    this.resolveCollision(p, PLAYER.radius);
+    this.resolveCollision(p, PLAYER.radius, 'player');
 
     p.aimX = input.aimX;
     p.aimY = input.aimY;
@@ -390,11 +395,18 @@ export class World {
     const existing = this.objects.get(this.idx(a.cx, a.cy));
 
     if (existing?.built) {
-      const def = BUILDABLES[existing.kind as keyof typeof BUILDABLES];
-      if (existing.hp >= existing.maxHp) return { ok: false, repair: true, reason: 'No necesita reparación' };
+      const def = BUILDABLES[existing.kind as BuildKind];
       if (dist > PLAYER.buildRange) return { ok: false, repair: true, reason: 'Demasiado lejos' };
-      if (p.inventory[def.resource] < 1) return { ok: false, repair: true, reason: `Falta ${RESOURCE_LABEL[def.resource]}` };
-      return { ok: true, repair: true };
+      const damaged = existing.hp < existing.maxHp;
+      const canRepair = damaged && p.inventory[def.repairWith] >= 1;
+      // Las torretas también se recargan con la munición del jugador.
+      const canReload = existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo > 0;
+      if (canRepair || canReload) return { ok: true, repair: true };
+      if (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && !damaged) {
+        return { ok: false, repair: true, reason: 'No te queda munición para recargarla' };
+      }
+      if (!damaged) return { ok: false, repair: true, reason: 'No necesita reparación' };
+      return { ok: false, repair: true, reason: `Falta ${RESOURCE_LABEL[def.repairWith]}` };
     }
 
     const def = BUILDABLES[a.kind];
@@ -413,9 +425,10 @@ export class World {
     for (const zb of this.zombies) {
       if (overlaps(zb, ZOMBIE.radius)) return { ok: false, repair: false, reason: 'Hay un zombie en medio' };
     }
-    if (p.inventory[def.resource] < def.cost) {
-      return { ok: false, repair: false, reason: `Faltan ${def.cost - p.inventory[def.resource]} de ${RESOURCE_LABEL[def.resource]}` };
-    }
+    const missing = (Object.entries(def.cost) as [Resource, number][])
+      .filter(([r, n]) => p.inventory[r] < n)
+      .map(([r, n]) => `${n - p.inventory[r]} de ${RESOURCE_LABEL[r]}`);
+    if (missing.length > 0) return { ok: false, repair: false, reason: `Faltan ${missing.join(' y ')}` };
     return { ok: true, repair: false };
   }
 
@@ -428,14 +441,27 @@ export class World {
     const i = this.idx(a.cx, a.cy);
     if (check.repair) {
       const o = this.objects.get(i)!;
-      const def = BUILDABLES[o.kind as keyof typeof BUILDABLES];
-      p.inventory[def.resource] -= 1;
-      o.hp = Math.min(o.maxHp, o.hp + o.maxHp * REPAIR_FRACTION);
+      const def = BUILDABLES[o.kind as BuildKind];
+      if (o.hp < o.maxHp && p.inventory[def.repairWith] >= 1) {
+        p.inventory[def.repairWith] -= 1;
+        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * REPAIR_FRACTION);
+      }
+      if (o.kind === 'turret' && p.ammo > 0) {
+        const n = Math.min(TURRET.reload, TURRET.maxAmmo - (o.ammo ?? 0), p.ammo);
+        o.ammo = (o.ammo ?? 0) + n;
+        p.ammo -= n;
+      }
       this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy });
     } else {
       const def = BUILDABLES[a.kind];
-      p.inventory[def.resource] -= def.cost;
-      this.objects.set(i, { kind: a.kind, hp: def.hp, maxHp: def.hp, built: true });
+      for (const [r, n] of Object.entries(def.cost) as [Resource, number][]) p.inventory[r] -= n;
+      const o: CellObject = { kind: a.kind, hp: def.hp, maxHp: def.hp, built: true };
+      if (a.kind === 'turret') {
+        o.ammo = TURRET.startAmmo;
+        o.aim = Math.PI / 4;
+        o.cd = 0;
+      }
+      this.objects.set(i, o);
       this.flowTimer = 0; // los zombies recalculan su camino
       this.events.push({ type: 'built', cx: a.cx, cy: a.cy, kind: a.kind });
     }
@@ -461,6 +487,7 @@ export class World {
       aggro: fromWave,
       hurtTimer: 0,
       attacking: false,
+      trapCd: 0,
     });
   }
 
@@ -474,7 +501,7 @@ export class World {
       if (this.tiles[i] === Tile.Wall) return Infinity;
       const o = this.objects.get(i);
       if (!o) return 1;
-      return o.built ? 8 : Infinity;
+      return o.built ? BUILDABLES[o.kind as BuildKind].flowCost : Infinity;
     });
   }
 
@@ -498,6 +525,8 @@ export class World {
       z.attackCd = Math.max(0, z.attackCd - dt);
       z.hurtTimer = Math.max(0, z.hurtTimer - dt);
       z.attacking = false;
+      const slow = this.applySpikes(z, dt) ? SPIKES.slow : 1;
+      if (z.hp <= 0) continue;
       const { p, d } = this.nearestPlayer(z.x, z.y);
 
       if (!z.aggro && p && d < ZOMBIE.aggroRadius) z.aggro = true;
@@ -542,7 +571,7 @@ export class World {
             const nx = cx + dx;
             const ny = cy + dy;
             if (!this.inBounds(nx, ny)) continue;
-            if (dx !== 0 && dy !== 0 && (this.isSolid(nx, cy) || this.isSolid(cx, ny))) continue;
+            if (dx !== 0 && dy !== 0 && (this.blocks(nx, cy, 'zombie') || this.blocks(cx, ny, 'zombie'))) continue;
             const nd = dist[this.idx(nx, ny)];
             if (nd < best) {
               best = nd;
@@ -555,17 +584,15 @@ export class World {
           tx = bx + 0.5;
           ty = by + 0.5;
           const o = this.objects.get(this.idx(bx, by));
-          if (o?.built) wallCell = this.idx(bx, by);
+          if (o?.built && BUILDABLES[o.kind as BuildKind].blocksZombies) wallCell = this.idx(bx, by);
         }
       }
 
       if (wallCell >= 0) {
         const wx = wallCell % this.width;
         const wy = (wallCell - wx) / this.width;
-        const near =
-          Math.abs(z.x - (wx + 0.5)) < 0.5 + ZOMBIE.radius + 0.12 &&
-          Math.abs(z.y - (wy + 0.5)) < 0.5 + ZOMBIE.radius + 0.12;
-        if (near) {
+        // Golpea cuando está pegado a la pieza real (las defensas no llenan la casilla).
+        if (this.distToCell(wx, wy, z.x, z.y) < ZOMBIE.radius + 0.08) {
           z.vx = 0;
           z.vy = 0;
           z.attacking = true;
@@ -580,12 +607,82 @@ export class World {
       const mx = tx - z.x;
       const my = ty - z.y;
       const m = Math.hypot(mx, my) || 1;
-      z.vx = (mx / m) * z.speed;
-      z.vy = (my / m) * z.speed;
+      z.vx = (mx / m) * z.speed * slow;
+      z.vy = (my / m) * z.speed * slow;
       z.x += z.vx * dt;
       z.y += z.vy * dt;
       this.resolveCollision(z, ZOMBIE.radius);
     }
+  }
+
+  /** Daña al zombie si pisa unos pinchos. Devuelve true si está encima. */
+  private applySpikes(z: ZombieState, dt: number): boolean {
+    z.trapCd = Math.max(0, z.trapCd - dt);
+    const i = this.idx(Math.floor(z.x), Math.floor(z.y));
+    const o = this.objects.get(i);
+    if (o?.kind !== 'spikes') return false;
+    if (z.trapCd === 0) {
+      z.trapCd = SPIKES.interval;
+      this.damageZombie(z, SPIKES.damage, 0, 0);
+      this.damageObject(i, SPIKES.wear);
+    }
+    return true;
+  }
+
+  // -------------------------------------------------------------- torretas
+
+  private updateTurrets(dt: number): void {
+    for (const [i, o] of this.objects) {
+      if (o.kind !== 'turret') continue;
+      o.cd = Math.max(0, (o.cd ?? 0) - dt);
+      const cx = i % this.width;
+      const cy = (i - cx) / this.width;
+      const tx = cx + 0.5;
+      const ty = cy + 0.5;
+      let target: ZombieState | null = null;
+      let best = TURRET.range;
+      for (const z of this.zombies) {
+        if (z.hp <= 0) continue;
+        const d = Math.hypot(z.x - tx, z.y - ty);
+        // Dispara por encima de las defensas, pero no a través de edificios ni objetos.
+        if (d < best && this.clearShot(tx, ty, z.x, z.y)) {
+          best = d;
+          target = z;
+        }
+      }
+      if (!target) continue;
+      o.aim = Math.atan2(target.y - ty, target.x - tx);
+      if (o.cd > 0 || (o.ammo ?? 0) <= 0) continue;
+      o.cd = TURRET.cooldown;
+      o.ammo = (o.ammo ?? 0) - 1;
+      const dx = Math.cos(o.aim);
+      const dy = Math.sin(o.aim);
+      this.events.push({
+        type: 'shot',
+        playerId: 'turret',
+        x0: tx + dx * 0.35,
+        y0: ty + dy * 0.35,
+        x1: target.x,
+        y1: target.y,
+        hit: true,
+      });
+      this.damageZombie(target, TURRET.damage, dx * 0.08, dy * 0.08);
+    }
+  }
+
+  /** Línea de tiro que solo cortan los muros de edificios y los objetos saqueables. */
+  private clearShot(x0: number, y0: number, x1: number, y1: number): boolean {
+    const d = Math.hypot(x1 - x0, y1 - y0);
+    const steps = Math.ceil(d / 0.25);
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      const cx = Math.floor(x0 + (x1 - x0) * t);
+      const cy = Math.floor(y0 + (y1 - y0) * t);
+      if (this.tileAt(cx, cy) === Tile.Wall) return false;
+      const o = this.objects.get(this.idx(cx, cy));
+      if (o && !o.built) return false;
+    }
+    return true;
   }
 
   private hurtPlayer(p: PlayerState, dmg: number): void {
@@ -723,16 +820,78 @@ export class World {
     return this.tiles[this.idx(cx, cy)];
   }
 
-  isSolid(cx: number, cy: number): boolean {
+  /** ¿La casilla frena a este tipo de entidad? (Algo ocupa al menos parte de ella.) */
+  blocks(cx: number, cy: number, mover: Mover): boolean {
     if (!this.inBounds(cx, cy)) return true;
     const i = this.idx(cx, cy);
-    return this.tiles[i] === Tile.Wall || this.objects.has(i);
+    if (this.tiles[i] === Tile.Wall) return true;
+    const o = this.objects.get(i);
+    if (!o) return false;
+    if (!o.built) return true;
+    const def = BUILDABLES[o.kind as BuildKind];
+    return mover === 'player' ? def.blocksPlayers : def.blocksZombies;
   }
 
-  /** Margen libre a cada lado de lo que ocupa la casilla (0 = casilla entera). */
-  insetAt(cx: number, cy: number): number {
+  /** ¿Una defensa en (cx, cy) se uniría con lo que hay en esta casilla vecina? */
+  private connectsTo(cx: number, cy: number): boolean {
+    if (!this.inBounds(cx, cy)) return false;
+    if (this.tileAt(cx, cy) === Tile.Wall) return true;
     const o = this.objects.get(this.idx(cx, cy));
-    return o?.built ? BUILDABLES[o.kind as BuildKind].inset : 0;
+    return !!o?.built && BUILDABLES[o.kind as BuildKind].connects;
+  }
+
+  /**
+   * Con qué vecinos se une la defensa de esta casilla (bits de Conn).
+   * Se usa igual para la colisión y para el dibujo, así lo que ves es lo que choca.
+   * Con `asKind` se calcula para una defensa que aún no existe (vista previa).
+   */
+  connections(cx: number, cy: number, asKind?: BuildKind): number {
+    const kind = asKind ?? (this.objects.get(this.idx(cx, cy))?.kind as BuildKind | undefined);
+    if (!kind || !BUILDABLES[kind]?.connects) return 0;
+    let m = 0;
+    if (this.connectsTo(cx, cy - 1)) m |= Conn.N;
+    if (this.connectsTo(cx + 1, cy)) m |= Conn.E;
+    if (this.connectsTo(cx, cy + 1)) m |= Conn.S;
+    if (this.connectsTo(cx - 1, cy)) m |= Conn.W;
+    return m;
+  }
+
+  /** Las puertas se orientan según sus vecinos: a lo largo de x salvo que solo haya vecinos en y. */
+  doorAxis(mask: number): 'x' | 'y' {
+    const alongX = (mask & (Conn.E | Conn.W)) !== 0;
+    const alongY = (mask & (Conn.N | Conn.S)) !== 0;
+    return alongY && !alongX ? 'y' : 'x';
+  }
+
+  /** Cajas (en coordenadas de la casilla, 0..1) que ocupa lo que hay en ella. */
+  private cellBoxes(cx: number, cy: number): Box[] {
+    if (!this.inBounds(cx, cy)) return FULL;
+    const o = this.objects.get(this.idx(cx, cy));
+    if (!o?.built) return FULL;
+    const def = BUILDABLES[o.kind as BuildKind];
+    const a = def.inset;
+    const b = 1 - a;
+    if (o.kind === 'door') {
+      return this.doorAxis(this.connections(cx, cy)) === 'x' ? [[0, a, 1, b]] : [[a, 0, b, 1]];
+    }
+    const boxes: Box[] = [[a, a, b, b]];
+    const m = this.connections(cx, cy);
+    if (m & Conn.N) boxes.push([a, 0, b, a]);
+    if (m & Conn.S) boxes.push([a, b, b, 1]);
+    if (m & Conn.W) boxes.push([0, a, a, b]);
+    if (m & Conn.E) boxes.push([b, a, 1, b]);
+    return boxes;
+  }
+
+  /** Distancia de un punto a lo que ocupa la casilla. */
+  private distToCell(cx: number, cy: number, x: number, y: number): number {
+    let best = Infinity;
+    for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy)) {
+      const px = Math.max(cx + u0, Math.min(x, cx + u1));
+      const py = Math.max(cy + v0, Math.min(y, cy + v1));
+      best = Math.min(best, Math.hypot(x - px, y - py));
+    }
+    return best;
   }
 
   private lineOfSight(x0: number, y0: number, x1: number, y1: number): boolean {
@@ -740,13 +899,13 @@ export class World {
     const steps = Math.ceil(d / 0.25);
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
-      if (this.isSolid(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t))) return false;
+      if (this.blocks(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t), 'zombie')) return false;
     }
     return true;
   }
 
-  /** Saca un círculo de las casillas sólidas y lo mantiene dentro del mapa. */
-  private resolveCollision(e: Circle, r: number): void {
+  /** Saca un círculo de lo que le bloquea y lo mantiene dentro del mapa. */
+  private resolveCollision(e: Circle, r: number, mover: Mover = 'zombie'): void {
     for (let iter = 0; iter < 2; iter++) {
       const x0 = Math.floor(e.x - r);
       const x1 = Math.floor(e.x + r);
@@ -754,34 +913,9 @@ export class World {
       const y1 = Math.floor(e.y + r);
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-          if (!this.isSolid(cx, cy)) continue;
-          // Las defensas no llenan la casilla entera: son más estrechas.
-          const ins = this.inBounds(cx, cy) ? this.insetAt(cx, cy) : 0;
-          const bx0 = cx + ins;
-          const bx1 = cx + 1 - ins;
-          const by0 = cy + ins;
-          const by1 = cy + 1 - ins;
-          const px = Math.max(bx0, Math.min(e.x, bx1));
-          const py = Math.max(by0, Math.min(e.y, by1));
-          const dx = e.x - px;
-          const dy = e.y - py;
-          const d2 = dx * dx + dy * dy;
-          if (d2 >= r * r) continue;
-          if (d2 > 1e-8) {
-            const d = Math.sqrt(d2);
-            e.x += (dx / d) * (r - d);
-            e.y += (dy / d) * (r - d);
-          } else {
-            // El centro está dentro del bloque: salir por el lado más cercano.
-            const left = e.x - bx0;
-            const right = bx1 - e.x;
-            const top = e.y - by0;
-            const bottom = by1 - e.y;
-            const m = Math.min(left, right, top, bottom);
-            if (m === left) e.x = bx0 - r;
-            else if (m === right) e.x = bx1 + r;
-            else if (m === top) e.y = by0 - r;
-            else e.y = by1 + r;
+          if (!this.blocks(cx, cy, mover)) continue;
+          for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy)) {
+            pushOut(e, r, cx + u0, cy + v0, cx + u1, cy + v1);
           }
         }
       }
@@ -789,4 +923,35 @@ export class World {
     e.x = Math.max(r, Math.min(this.width - r, e.x));
     e.y = Math.max(r, Math.min(this.height - r, e.y));
   }
+}
+
+type Mover = 'player' | 'zombie';
+/** [x0, y0, x1, y1] dentro de la casilla. */
+type Box = [number, number, number, number];
+const FULL: Box[] = [[0, 0, 1, 1]];
+
+/** Empuja un círculo fuera de una caja alineada con los ejes. */
+function pushOut(e: Circle, r: number, bx0: number, by0: number, bx1: number, by1: number): void {
+  const px = Math.max(bx0, Math.min(e.x, bx1));
+  const py = Math.max(by0, Math.min(e.y, by1));
+  const dx = e.x - px;
+  const dy = e.y - py;
+  const d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return;
+  if (d2 > 1e-8) {
+    const d = Math.sqrt(d2);
+    e.x += (dx / d) * (r - d);
+    e.y += (dy / d) * (r - d);
+    return;
+  }
+  // El centro está dentro de la caja: salir por el lado más cercano.
+  const left = e.x - bx0;
+  const right = bx1 - e.x;
+  const top = e.y - by0;
+  const bottom = by1 - e.y;
+  const m = Math.min(left, right, top, bottom);
+  if (m === left) e.x = bx0 - r;
+  else if (m === right) e.x = bx1 + r;
+  else if (m === top) e.y = by0 - r;
+  else e.y = by1 + r;
 }

@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
+import type { LootKind } from '../sim/types';
+import { generateDefenseTextures } from './defenses';
 
 /**
  * Gráficos provisionales generados por código. Cada clave de textura se
@@ -8,16 +10,16 @@ import { Rng } from '../sim/rng';
 
 type G = Phaser.GameObjects.Graphics;
 
-const OUTLINE = 0x1a1c2c;
+export const OUTLINE = 0x1a1c2c;
 
-function shade(color: number, f: number): number {
+export function shade(color: number, f: number): number {
   const r = Math.min(255, Math.round(((color >> 16) & 255) * f));
   const g = Math.min(255, Math.round(((color >> 8) & 255) * f));
   const b = Math.min(255, Math.round((color & 255) * f));
   return (r << 16) | (g << 8) | b;
 }
 
-function px(g: G, x: number, y: number, w: number, h: number, color: number, alpha = 1): void {
+export function px(g: G, x: number, y: number, w: number, h: number, color: number, alpha = 1): void {
   g.fillStyle(color, alpha);
   g.fillRect(x, y, w, h);
 }
@@ -92,7 +94,7 @@ function cube(g: G, fw: number, h: number, s: CubeStyle): void {
   diamondOutline(g, 0, 0, fw, shade(s.top, 1.15));
 }
 
-function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void): void {
+export function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void): void {
   const g = scene.add.graphics();
   draw(g);
   g.generateTexture(key, w, h);
@@ -110,16 +112,13 @@ export function cubeOrigin(t: CubeTexture): { x: number; y: number } {
   return { x: 0.5, y: (t.h + t.fw / 4) / (t.fw / 2 + t.h) };
 }
 
-export const CUBES: Record<string, CubeTexture> = {
+export const CUBES: Record<LootKind | 'wall', CubeTexture> = {
   wall: { key: 'obj_wall', fw: 64, h: 44 },
   crate: { key: 'obj_crate', fw: 40, h: 22 },
   furniture: { key: 'obj_furniture', fw: 48, h: 24 },
   car: { key: 'obj_car', fw: 60, h: 18 },
   scrap: { key: 'obj_scrap', fw: 44, h: 12 },
   ammoBox: { key: 'obj_ammoBox', fw: 36, h: 18 },
-  // Las defensas ocupan ~60-70 % de la casilla, igual que su colisión.
-  barricade: { key: 'obj_barricade', fw: 40, h: 26 },
-  metalWall: { key: 'obj_metalWall', fw: 44, h: 38 },
 };
 
 export const GROUND_KEYS = {
@@ -234,36 +233,6 @@ export function generateTextures(scene: Phaser.Scene): void {
     }
   });
   {
-    // Barricada: más estrecha que la casilla (ver inset en BUILDABLES).
-    const { fw, h } = CUBES.barricade;
-    const hw = fw / 2;
-    const q = fw / 4;
-    make(scene, CUBES.barricade.key, fw, hw + h, (g) => {
-      cube(g, fw, h, { top: 0xd9b07a, left: 0xb98a52, right: 0x9a6e3e });
-      for (let row = 6; row < h; row += 7) {
-        for (let x = 1; x < hw; x++) px(g, x, q + Math.floor(x / 2) + row, 1, 1, 0x7a5430);
-        for (let x = hw; x < fw - 1; x++) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + row, 1, 1, 0x654423);
-      }
-      for (const x of [6, 14, 26, 34]) {
-        const y = x < hw ? q + Math.floor(x / 2) + 3 : hw - 1 - Math.floor((x - hw) / 2) + 3;
-        px(g, x, y, 2, 2, 0x3a3a3a); // clavos
-        px(g, x, y + 7, 2, 2, 0x3a3a3a);
-      }
-    });
-  }
-  {
-    const { fw, h } = CUBES.metalWall;
-    const hw = fw / 2;
-    const q = fw / 4;
-    make(scene, CUBES.metalWall.key, fw, hw + h, (g) => {
-      cube(g, fw, h, { top: 0xa9b2bd, left: 0x7d8794, right: 0x636c78 });
-      for (let row = 4; row < h; row += 10) {
-        for (let x = 3; x < hw - 2; x += 6) px(g, x, q + Math.floor(x / 2) + row, 2, 2, 0xc8d0da);
-        for (let x = hw + 3; x < fw - 2; x += 6) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + row, 2, 2, 0x9aa3ae);
-      }
-    });
-  }
-  {
     // Caja de munición militar.
     const { fw, h } = CUBES.ammoBox;
     const hw = fw / 2;
@@ -331,6 +300,18 @@ export function generateTextures(scene: Phaser.Scene): void {
     }
     px(g, 3, 7, 8, 1, 0xa8b46a);
   });
+
+  make(scene, 'pk_parts', 14, 12, (g) => {
+    px(g, 0, 1, 14, 11, OUTLINE);
+    px(g, 1, 2, 12, 9, 0x2f8a4a);
+    px(g, 3, 4, 4, 3, 0x1f1f24);
+    px(g, 8, 6, 3, 3, 0x1f1f24);
+    px(g, 2, 8, 9, 1, 0xd9b44a);
+    px(g, 7, 3, 1, 4, 0xd9b44a);
+    px(g, 11, 3, 1, 1, 0xd94c4c);
+  });
+
+  generateDefenseTextures(scene);
 
   // Partícula de 1 px que se escala.
   make(scene, 'px', 2, 2, (g) => px(g, 0, 0, 2, 2, 0xffffff));

@@ -1,8 +1,17 @@
 import Phaser from 'phaser';
-import { RESOURCE_LABEL, TICK } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
-import { Tile, type BuildKind, type CellObject, type GameEvent, type PlayerInput } from '../sim/types';
+import {
+  Tile,
+  type BuildKind,
+  type CellObject,
+  type GameEvent,
+  type LootKind,
+  type ObjectKind,
+  type PlayerInput,
+} from '../sim/types';
 import { World } from '../sim/world';
+import { defenseKey, DEFENSE_H, defenseOrigin } from './defenses';
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
@@ -22,6 +31,8 @@ interface ObjectView {
   kind: CellObject['kind'];
   baseX: number;
   shake: number;
+  /** Cabeza giratoria de las torretas. */
+  head?: Phaser.GameObjects.Image;
 }
 
 interface Tracer {
@@ -93,7 +104,7 @@ export class GameScene extends Phaser.Scene {
     this.bars = this.add.graphics().setDepth(FX_DEPTH + 2);
     this.fx = this.add.graphics().setDepth(FX_DEPTH + 1);
     this.ghost = this.add.image(0, 0, 'tile_ghost').setOrigin(0.5, 0).setDepth(-800).setVisible(false);
-    this.ghostPreview = this.add.image(0, 0, CUBES.barricade.key).setAlpha(0.55).setVisible(false);
+    this.ghostPreview = this.add.image(0, 0, defenseKey('barricade', 0)).setAlpha(0.55).setVisible(false);
     this.night = this.add
       .rectangle(0, 0, this.scale.width, this.scale.height, 0x0b1030, 0)
       .setOrigin(0)
@@ -248,8 +259,8 @@ export class GameScene extends Phaser.Scene {
 
     kb.on('keydown-B', () => this.toggleBuild());
     kb.on('keydown-ESC', () => this.toggleBuild(false));
-    kb.on('keydown-ONE', () => this.selectBuild('barricade'));
-    kb.on('keydown-TWO', () => this.selectBuild('metalWall'));
+    const numbers = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+    BUILD_ORDER.forEach((kind, n) => kb.on(`keydown-${numbers[n]}`, () => this.selectBuild(kind)));
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.buildMode || !p.leftButtonDown() || !this.playing) return;
@@ -393,7 +404,7 @@ export class GameScene extends Phaser.Scene {
       case 'pickup': {
         if (e.playerId !== this.localId) break;
         const s = toScreen(e.x, e.y);
-        const color = e.kind === 'wood' ? '#e0bd85' : e.kind === 'metal' ? '#c8d0da' : '#e6c84a';
+        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', ammo: '#e6c84a' }[e.kind];
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
         break;
       }
@@ -439,7 +450,9 @@ export class GameScene extends Phaser.Scene {
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
-    return kind === 'car' || kind === 'scrap' || kind === 'metalWall' ? this.emitters.metal : this.emitters.wood;
+    return kind === 'car' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret'
+      ? this.emitters.metal
+      : this.emitters.wood;
   }
 
   private addSplat(x: number, y: number): void {
@@ -484,16 +497,32 @@ export class GameScene extends Phaser.Scene {
     for (const [i, o] of this.world.objects) {
       seen.add(i);
       let v = this.objectViews.get(i);
+      const cx = i % this.world.width;
+      const cy = (i - cx) / this.world.width;
+      const look = this.objectLook(o.kind, cx, cy);
       if (!v || v.kind !== o.kind) {
-        v?.img.destroy();
-        const t = CUBES[o.kind];
-        const cx = i % this.world.width;
-        const cy = (i - cx) / this.world.width;
+        this.destroyObjectView(v);
         const s = toScreen(cx + 0.5, cy + 0.5);
-        const org = cubeOrigin(t);
-        const img = this.add.image(s.x, s.y, t.key).setOrigin(org.x, org.y).setDepth(depthOf(cx + 0.5, cy + 0.5));
+        const img = this.add.image(s.x, s.y, look.key).setOrigin(look.ox, look.oy);
+        // Los pinchos van a ras de suelo: siempre por debajo de quien los pisa.
+        img.setDepth(o.kind === 'spikes' ? -650 : depthOf(cx + 0.5, cy + 0.5));
         v = { img, kind: o.kind, baseX: s.x, shake: 0 };
+        if (o.kind === 'turret') {
+          v.head = this.add
+            .image(s.x, s.y - DEFENSE_H.turret + 2, 'turret_head')
+            .setOrigin(8 / 26, 0.5)
+            .setDepth(img.depth + 0.2);
+        }
         this.objectViews.set(i, v);
+      }
+      // Los muros cambian de forma al unirse con vecinos nuevos y las puertas se abren.
+      if (v.img.texture.key !== look.key) v.img.setTexture(look.key);
+      if (v.head && o.aim !== undefined) {
+        // Ángulo del mundo a la pantalla isométrica.
+        const dx = Math.cos(o.aim);
+        const dy = Math.sin(o.aim);
+        const a = Math.atan2((dx + dy) * (TILE_H / 2), (dx - dy) * (TILE_W / 2));
+        v.head.setRotation(a).setFlipY(Math.cos(a) < 0);
       }
       v.shake = Math.max(0, v.shake - dt);
       v.img.x = v.baseX + (v.shake > 0 ? Math.sin(v.shake * 90) * 1.5 : 0);
@@ -506,10 +535,41 @@ export class GameScene extends Phaser.Scene {
     }
     for (const [i, v] of this.objectViews) {
       if (!seen.has(i)) {
-        v.img.destroy();
+        this.destroyObjectView(v);
         this.objectViews.delete(i);
       }
     }
+  }
+
+  private destroyObjectView(v: ObjectView | undefined): void {
+    v?.img.destroy();
+    v?.head?.destroy();
+  }
+
+  /** Textura y origen de un objeto en una casilla (las defensas dependen de sus vecinos). */
+  private objectLook(kind: ObjectKind, cx: number, cy: number): { key: string; ox: number; oy: number } {
+    if (kind in BUILDABLES) {
+      const k = kind as BuildKind;
+      const mask = this.world.connections(cx, cy, k);
+      const open = k === 'door' && this.someoneIn(cx, cy);
+      const o = defenseOrigin(k);
+      return { key: defenseKey(k, mask, open), ox: o.x, oy: o.y };
+    }
+    const t = CUBES[kind as LootKind];
+    const o = cubeOrigin(t);
+    return { key: t.key, ox: o.x, oy: o.y };
+  }
+
+  /** Algún jugador está cruzando esta casilla (para abrir las puertas). */
+  private someoneIn(cx: number, cy: number): boolean {
+    for (const p of this.world.players.values()) {
+      if (p.alive && p.x > cx - 0.35 && p.x < cx + 1.35 && p.y > cy - 0.35 && p.y < cy + 1.35) return true;
+    }
+    return false;
+  }
+
+  private objectHeight(kind: ObjectKind): number {
+    return kind in BUILDABLES ? DEFENSE_H[kind as BuildKind] : CUBES[kind as LootKind].h;
   }
 
   private makeActor(texture: string, withGun: boolean): ActorView {
@@ -653,7 +713,18 @@ export class GameScene extends Phaser.Scene {
       const cx = i % this.world.width;
       const cy = (i - cx) / this.world.width;
       const s = toScreen(cx + 0.5, cy + 0.5);
-      bar(s.x, s.y - CUBES[o.kind].h - 22, 30, o.hp / o.maxHp, o.built ? 0xe6c84a : 0xb9b4a6);
+      bar(s.x, s.y - this.objectHeight(o.kind) - 22, 30, o.hp / o.maxHp, o.built ? 0x8fc46a : 0xb9b4a6);
+    }
+    // Munición de las torretas, siempre visible (amarilla; roja si está vacía).
+    for (const [i, o] of this.world.objects) {
+      if (o.kind !== 'turret') continue;
+      const cx = i % this.world.width;
+      const cy = (i - cx) / this.world.width;
+      const s = toScreen(cx + 0.5, cy + 0.5);
+      const f = (o.ammo ?? 0) / TURRET.maxAmmo;
+      const y = s.y - DEFENSE_H.turret - 16;
+      if (f > 0) bar(s.x, y, 30, f, 0xe6c84a);
+      else bar(s.x, y, 30, 1, 0xd94c4c);
     }
   }
 
@@ -673,13 +744,12 @@ export class GameScene extends Phaser.Scene {
       this.ghostPreview.setVisible(false);
       return;
     }
-    const t = CUBES[this.buildKind];
-    const org = cubeOrigin(t);
+    const look = this.objectLook(this.buildKind, c.x, c.y);
     const s = toScreen(c.x + 0.5, c.y + 0.5);
     this.ghostPreview
       .setVisible(true)
-      .setTexture(t.key)
-      .setOrigin(org.x, org.y)
+      .setTexture(look.key)
+      .setOrigin(look.ox, look.oy)
       .setPosition(s.x, s.y)
       .setDepth(depthOf(c.x + 0.5, c.y + 0.5) + 0.1)
       .setTint(check.ok ? 0xffffff : 0xff8080);
@@ -703,7 +773,7 @@ export class GameScene extends Phaser.Scene {
       img.setAlpha(hides ? 0.4 : 1);
     };
     for (const img of this.wallImages) fade(img, true);
-    for (const v of this.objectViews.values()) fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade');
+    for (const v of this.objectViews.values()) fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade' || v.kind === 'door');
     if (!this.buildMode) this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.25);
   }
 }

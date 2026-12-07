@@ -331,7 +331,7 @@ kbd {
   flex-wrap: wrap;
   gap: 10px;
   justify-content: center;
-  width: min(640px, 96vw);
+  width: min(860px, 96vw);
 }
 
 .build-opt {
@@ -436,4 +436,21 @@ kbd {
   #hurt {
     transition: none;
   }
+}
+
+#build-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+}
+
+.build-opt.short {
+  opacity: 0.55;
+}
+
+.ico.parts {
+  background: linear-gradient(90deg, #2f8a4a 40%, #1f1f24 40% 60%, #2f8a4a 60%);
+  box-shadow: inset 0 -3px 0 #d9b44a;
 }

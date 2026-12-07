@@ -1,6 +1,6 @@
-import { BUILDABLES, FINAL_WAVE, PREP_TIME } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, costLabel, FINAL_WAVE, PREP_TIME } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
-import type { BuildKind } from '../sim/types';
+import type { BuildKind, Resource } from '../sim/types';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -14,8 +14,25 @@ export class Hud {
   onBuildKind: (kind: BuildKind) => void = () => {};
 
   constructor() {
-    for (const btn of document.querySelectorAll<HTMLButtonElement>('.build-opt')) {
-      btn.addEventListener('click', () => this.onBuildKind(btn.dataset.kind as BuildKind));
+    // Un botón por cada defensa, en el orden de sus teclas.
+    const opts = $('build-opts');
+    for (const kind of BUILD_ORDER) {
+      const def = BUILDABLES[kind];
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'build-opt';
+      btn.dataset.kind = kind;
+      btn.title = def.hint;
+      const key = document.createElement('kbd');
+      key.textContent = def.key;
+      const cost = document.createElement('small');
+      cost.textContent = costLabel(def.cost);
+      btn.append(key, ` ${def.label} `, cost);
+      btn.addEventListener('click', () => {
+        this.onBuildKind(kind);
+        btn.blur();
+      });
+      opts.append(btn);
     }
   }
 
@@ -72,6 +89,7 @@ export class Hud {
     this.set('ammo', String(p.ammo));
     this.set('wood', String(p.inventory.wood));
     this.set('metal', String(p.inventory.metal));
+    this.set('parts', String(p.inventory.parts));
     this.set('kills', `☠ ${world.kills}`);
 
     const label = $('phase-label');
@@ -91,7 +109,11 @@ export class Hud {
     for (const btn of document.querySelectorAll<HTMLButtonElement>('.build-opt')) {
       const kind = btn.dataset.kind as BuildKind;
       btn.setAttribute('aria-pressed', String(kind === buildKind));
-      btn.disabled = p.inventory[BUILDABLES[kind].resource] < BUILDABLES[kind].cost;
+      // Se puede elegir aunque falte material (para ver dónde iría); solo se atenúa.
+      const affordable = (Object.entries(BUILDABLES[kind].cost) as [Resource, number][]).every(
+        ([r, n]) => p.inventory[r] >= n,
+      );
+      btn.classList.toggle('short', !affordable);
     }
 
     this.tick('banner', 'bannerTimer', dt);

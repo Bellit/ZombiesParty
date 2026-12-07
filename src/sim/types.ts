@@ -16,10 +16,11 @@ export const Tile = {
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
-export type Resource = 'wood' | 'metal';
+/** parts = piezas electrónicas (para torretas). */
+export type Resource = 'wood' | 'metal' | 'parts';
 export type PickupKind = Resource | 'ammo';
 export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap' | 'ammoBox';
-export type BuildKind = 'barricade' | 'metalWall';
+export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret';
 export type ObjectKind = LootKind | BuildKind;
 
 /** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
@@ -28,7 +29,14 @@ export interface CellObject {
   hp: number;
   maxHp: number;
   built: boolean;
+  /** Torretas: munición cargada, ángulo del cañón y enfriamiento. */
+  ammo?: number;
+  aim?: number;
+  cd?: number;
 }
+
+/** Bits de conexión con las casillas vecinas (para muros que se unen). */
+export const Conn = { N: 1, E: 2, S: 4, W: 8 } as const;
 
 export interface PlayerState {
   id: string;
@@ -62,6 +70,8 @@ export interface ZombieState {
   aggro: boolean;
   hurtTimer: number;
   attacking: boolean;
+  /** Tiempo hasta el siguiente pinchazo si está sobre unos pinchos. */
+  trapCd: number;
 }
 
 export interface PickupState {
