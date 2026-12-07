@@ -15,7 +15,7 @@ export const DEFENSE_H: Record<BuildKind, number> = {
   metalWall: 38,
   door: 38,
   spikes: 10,
-  turret: 22,
+  turret: 34,
 };
 
 export function defenseOrigin(kind: BuildKind): { x: number; y: number } {
@@ -181,12 +181,22 @@ function drawSpikes(g: G): void {
   }
 }
 
+/** Altura (px) del eje del cañón de la torreta sobre el suelo. */
+export const TURRET_GUN_Z = 30;
+
 function drawTurretBase(g: G): void {
   const P = new Painter(g, DEFENSE_H.turret);
-  // Sacos terreros y pedestal metálico.
-  P.prism(0.18, 0.18, 0.82, 0.82, 10, { top: 0xb5a57a, left: 0x9a8a60, right: 0x7f714d });
-  P.stripe(0.18, 0.18, 0.82, 0.82, 5, 0x7f714d, 0x6a5e40);
-  P.prism(0.36, 0.36, 0.64, 0.64, 10, { top: 0x5a616b, left: 0x464c55, right: 0x383d45 }, 10);
+  // Anillo de sacos terreros: dos hileras.
+  const bags = { top: 0xc2b083, left: 0xa29066, right: 0x857550 };
+  P.prism(0.08, 0.08, 0.92, 0.92, 14, bags);
+  P.stripe(0.08, 0.08, 0.92, 0.92, 7, 0x7f714d, 0x6a5e40);
+  for (const u of [0.3, 0.52, 0.74]) P.dot(u, 0.92, 4, 0x6a5e40, 1);
+  for (const v of [0.3, 0.52, 0.74]) P.dot(0.92, v, 11, 0x5c5137, 1);
+  // Pedestal metálico con franja de aviso.
+  const steel = { top: 0x6c7581, left: 0x505862, right: 0x3e444d };
+  P.prism(0.32, 0.32, 0.68, 0.68, 14, steel, 14);
+  P.stripe(0.32, 0.32, 0.68, 0.68, 20, 0xe6c84a, 0xc9ab35);
+  P.stripe(0.32, 0.32, 0.68, 0.68, 21, 0x2a2a2a, 0x222222);
 }
 
 export function generateDefenseTextures(scene: Phaser.Scene): void {
@@ -203,12 +213,18 @@ export function generateDefenseTextures(scene: Phaser.Scene): void {
   make(scene, defenseKey('spikes', 0), 64, 32 + DEFENSE_H.spikes, drawSpikes);
   make(scene, defenseKey('turret', 0), 64, 32 + DEFENSE_H.turret, drawTurretBase);
   // Cabeza giratoria de la torreta (apunta a la derecha; se rota en el juego).
-  make(scene, 'turret_head', 26, 12, (g) => {
-    px(g, 0, 1, 16, 10, OUTLINE);
-    px(g, 1, 2, 14, 8, 0x6c7581);
-    px(g, 1, 2, 14, 3, 0x9aa3ae);
-    px(g, 14, 4, 12, 4, OUTLINE);
-    px(g, 15, 5, 10, 2, 0x3a3f47);
-    px(g, 4, 5, 3, 3, 0xd94c4c);
+  make(scene, 'turret_head', 40, 18, (g) => {
+    // Cuerpo con visor, cañón largo con bocacha. El eje de giro está en x = 11.
+    px(g, 0, 1, 22, 16, OUTLINE);
+    px(g, 1, 2, 20, 14, 0x6c7581);
+    px(g, 1, 2, 20, 5, 0xa9b2bd);
+    px(g, 1, 13, 20, 3, 0x4a515b);
+    px(g, 20, 6, 16, 6, OUTLINE);
+    px(g, 21, 7, 14, 4, 0x3a3f47);
+    px(g, 21, 7, 14, 1, 0x6c7581);
+    px(g, 34, 5, 6, 8, OUTLINE);
+    px(g, 35, 6, 4, 6, 0x2a2e34);
+    px(g, 5, 7, 5, 4, 0xd94c4c);
+    px(g, 6, 7, 2, 1, 0xff9a9a);
   });
 }

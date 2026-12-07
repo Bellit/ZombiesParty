@@ -59,8 +59,8 @@ Estado: hecho.
 - [x] Defensas que se unen con las vecinas y son estrechas (el bate alcanza a través de ellas).
 - [x] Puerta (pasan los jugadores, no los zombies), pinchos y torreta automática recargable.
 - [x] Material «electrónica» (para torretas). Botín que reaparece y cajas de munición.
-- [ ] Derribar defensas propias (clic derecho; devuelve todo el material si no está dañada).
-- [ ] Torreta más grande y visible.
+- [x] Derribar defensas propias (clic derecho; devuelve todo el material si no está dañada).
+- [x] Torreta más grande y visible.
 - [ ] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
 - [ ] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
 - [ ] Combustible y trampa de fuego (como plano).

@@ -11,7 +11,7 @@ import {
   type PlayerInput,
 } from '../sim/types';
 import { World } from '../sim/world';
-import { defenseKey, DEFENSE_H, defenseOrigin } from './defenses';
+import { defenseKey, DEFENSE_H, defenseOrigin, TURRET_GUN_Z } from './defenses';
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
@@ -33,9 +33,13 @@ interface ObjectView {
   shake: number;
   /** Cabeza giratoria de las torretas. */
   head?: Phaser.GameObjects.Image;
+  /** Retroceso de la cabeza al disparar (1 → 0). */
+  recoil?: number;
 }
 
 interface Tracer {
+  /** Fogonazo grande (torretas). */
+  flash?: boolean;
   x0: number;
   y0: number;
   x1: number;
@@ -263,9 +267,11 @@ export class GameScene extends Phaser.Scene {
     BUILD_ORDER.forEach((kind, n) => kb.on(`keydown-${numbers[n]}`, () => this.selectBuild(kind)));
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
-      if (!this.buildMode || !p.leftButtonDown() || !this.playing) return;
+      if (!this.buildMode || !this.playing) return;
       const cell = this.cursorCell();
-      this.pendingAction = { cx: cell.x, cy: cell.y, kind: this.buildKind };
+      // Clic derecho en el modo construcción: derribar.
+      if (p.rightButtonDown()) this.pendingAction = { cx: cell.x, cy: cell.y, kind: this.buildKind, demolish: true };
+      else if (p.leftButtonDown()) this.pendingAction = { cx: cell.x, cy: cell.y, kind: this.buildKind };
     });
   }
 
@@ -317,7 +323,7 @@ export class GameScene extends Phaser.Scene {
       aimX: aim.x,
       aimY: aim.y,
       shoot: !this.buildMode && pointer.leftButtonDown(),
-      melee: k.SPACE.isDown || pointer.rightButtonDown(),
+      melee: k.SPACE.isDown || (!this.buildMode && pointer.rightButtonDown()),
       action,
     };
   }
@@ -370,7 +376,19 @@ export class GameScene extends Phaser.Scene {
       case 'shot': {
         const a = toScreen(e.x0, e.y0);
         const b = toScreen(e.x1, e.y1);
-        this.tracers.push({ x0: a.x, y0: a.y - GUN_HEIGHT, x1: b.x, y1: b.y - GUN_HEIGHT, ttl: 0.06 });
+        const turret = e.playerId === 'turret';
+        if (turret) {
+          // Fogonazo en la boca del cañón y retroceso de la cabeza.
+          const v = this.objectViews.get(Math.floor(e.y0) * this.world.width + Math.floor(e.x0));
+          if (v) v.recoil = 1;
+          const ang = Math.atan2(b.y - GUN_HEIGHT - (a.y - TURRET_GUN_Z), b.x - a.x);
+          const mx = a.x + Math.cos(ang) * 18;
+          const my = a.y - TURRET_GUN_Z + Math.sin(ang) * 18;
+          this.tracers.push({ x0: mx, y0: my, x1: b.x, y1: b.y - GUN_HEIGHT, ttl: 0.07, flash: true });
+          this.emitters.spark.explode(4, mx, my);
+        } else {
+          this.tracers.push({ x0: a.x, y0: a.y - GUN_HEIGHT, x1: b.x, y1: b.y - GUN_HEIGHT, ttl: 0.06 });
+        }
         if (e.hit) this.emitters.spark.explode(3, b.x, b.y - GUN_HEIGHT);
         break;
       }
@@ -418,6 +436,12 @@ export class GameScene extends Phaser.Scene {
       case 'repaired': {
         const s = toScreen(e.cx + 0.5, e.cy + 0.5);
         this.emitters.dust.explode(12, s.x, s.y - 4);
+        break;
+      }
+      case 'demolished': {
+        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        this.emitters.dust.explode(16, s.x, s.y - 4);
+        this.emitters[e.kind === 'barricade' || e.kind === 'spikes' ? 'wood' : 'metal'].explode(8, s.x, s.y - 10);
         break;
       }
       case 'actionFailed':
@@ -509,8 +533,8 @@ export class GameScene extends Phaser.Scene {
         v = { img, kind: o.kind, baseX: s.x, shake: 0 };
         if (o.kind === 'turret') {
           v.head = this.add
-            .image(s.x, s.y - DEFENSE_H.turret + 2, 'turret_head')
-            .setOrigin(8 / 26, 0.5)
+            .image(s.x, s.y - TURRET_GUN_Z, 'turret_head')
+            .setOrigin(11 / 40, 0.5)
             .setDepth(img.depth + 0.2);
         }
         this.objectViews.set(i, v);
@@ -523,6 +547,9 @@ export class GameScene extends Phaser.Scene {
         const dy = Math.sin(o.aim);
         const a = Math.atan2((dx + dy) * (TILE_H / 2), (dx - dy) * (TILE_W / 2));
         v.head.setRotation(a).setFlipY(Math.cos(a) < 0);
+        v.recoil = Math.max(0, (v.recoil ?? 0) - dt * 12);
+        const k = (v.recoil ?? 0) * 3;
+        v.head.setPosition(v.baseX - Math.cos(a) * k, v.img.y - TURRET_GUN_Z - Math.sin(a) * k);
       }
       v.shake = Math.max(0, v.shake - dt);
       v.img.x = v.baseX + (v.shake > 0 ? Math.sin(v.shake * 90) * 1.5 : 0);
@@ -679,7 +706,11 @@ export class GameScene extends Phaser.Scene {
       g.lineStyle(2, 0xfff1b0, 0.9);
       g.lineBetween(t.x0, t.y0, t.x1, t.y1);
       g.fillStyle(0xffd860, 1);
-      g.fillCircle(t.x0, t.y0, 4);
+      g.fillCircle(t.x0, t.y0, t.flash ? 7 : 4);
+      if (t.flash) {
+        g.fillStyle(0xffffff, 1);
+        g.fillCircle(t.x0, t.y0, 3);
+      }
     }
     this.swings = this.swings.filter((s) => (s.ttl -= dt) > 0);
     for (const s of this.swings) {

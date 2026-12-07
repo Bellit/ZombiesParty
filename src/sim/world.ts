@@ -394,6 +394,12 @@ export class World {
     const dist = Math.hypot(a.cx + 0.5 - p.x, a.cy + 0.5 - p.y);
     const existing = this.objects.get(this.idx(a.cx, a.cy));
 
+    if (a.demolish) {
+      if (!existing?.built) return { ok: false, repair: false, reason: 'Ahí no hay ninguna defensa tuya' };
+      if (dist > PLAYER.buildRange) return { ok: false, repair: false, reason: 'Demasiado lejos' };
+      return { ok: true, repair: false };
+    }
+
     if (existing?.built) {
       const def = BUILDABLES[existing.kind as BuildKind];
       if (dist > PLAYER.buildRange) return { ok: false, repair: true, reason: 'Demasiado lejos' };
@@ -439,6 +445,10 @@ export class World {
       return;
     }
     const i = this.idx(a.cx, a.cy);
+    if (a.demolish) {
+      this.demolish(p, a.cx, a.cy);
+      return;
+    }
     if (check.repair) {
       const o = this.objects.get(i)!;
       const def = BUILDABLES[o.kind as BuildKind];
@@ -465,6 +475,24 @@ export class World {
       this.flowTimer = 0; // los zombies recalculan su camino
       this.events.push({ type: 'built', cx: a.cx, cy: a.cy, kind: a.kind });
     }
+  }
+
+  /**
+   * Quita una defensa propia. Sin daños devuelve todo el material; dañada, la
+   * parte proporcional a su vida. Una torreta devuelve también sus balas.
+   */
+  private demolish(p: PlayerState, cx: number, cy: number): void {
+    const i = this.idx(cx, cy);
+    const o = this.objects.get(i)!;
+    const kind = o.kind as BuildKind;
+    const fraction = o.hp / o.maxHp;
+    for (const [r, n] of Object.entries(BUILDABLES[kind].cost) as [Resource, number][]) {
+      p.inventory[r] += fraction >= 1 ? n : Math.floor(n * fraction);
+    }
+    if (o.ammo) p.ammo = Math.min(PLAYER.maxAmmo, p.ammo + o.ammo);
+    this.objects.delete(i);
+    this.flowTimer = 0;
+    this.events.push({ type: 'demolished', cx, cy, kind });
   }
 
   // --------------------------------------------------------------- zombies

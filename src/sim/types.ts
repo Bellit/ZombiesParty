@@ -86,6 +86,8 @@ export interface BuildAction {
   cx: number;
   cy: number;
   kind: BuildKind;
+  /** Derribar la defensa propia de esa casilla en lugar de construir. */
+  demolish?: boolean;
 }
 
 /** Lo que cada jugador envía en cada tick. Es lo único que viajará por la red. */
@@ -98,7 +100,7 @@ export interface PlayerInput {
   aimY: number;
   shoot: boolean;
   melee: boolean;
-  /** Construir o reparar (acción de un solo tick). */
+  /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
 }
 
@@ -116,6 +118,7 @@ export type GameEvent =
   | { type: 'playerDied'; playerId: string }
   | { type: 'built'; cx: number; cy: number; kind: BuildKind }
   | { type: 'repaired'; cx: number; cy: number }
+  | { type: 'demolished'; cx: number; cy: number; kind: BuildKind }
   | { type: 'actionFailed'; playerId: string; reason: string }
   | { type: 'waveStarted'; wave: number }
   | { type: 'prepStarted'; wave: number }
