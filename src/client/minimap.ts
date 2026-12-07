@@ -51,8 +51,7 @@ export class Minimap {
     c.fillStyle = '#2f5a28';
     for (const [i, o] of w.objects) {
       if (o.kind !== 'tree') continue;
-      const x = i % w.width;
-      const p = this.pos(x, (i - x) / w.width);
+      const p = this.pos(...w.cellOf(i));
       c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
     }
   }

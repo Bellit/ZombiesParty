@@ -620,8 +620,7 @@ export class GameScene extends Phaser.Scene {
     for (const [i, o] of this.world.objects) {
       seen.add(i);
       let v = this.objectViews.get(i);
-      const cx = i % this.world.width;
-      const cy = (i - cx) / this.world.width;
+      const [cx, cy] = this.world.cellOf(i);
       const look = this.objectLook(o.kind, cx, cy);
       if (!v || v.kind !== o.kind) {
         this.destroyObjectView(v);
@@ -681,8 +680,7 @@ export class GameScene extends Phaser.Scene {
   private syncDepleted(): void {
     for (const [i, d] of this.world.depleted) {
       if (this.depletedViews.has(i) || this.world.objects.has(i)) continue;
-      const cx = i % this.world.width;
-      const cy = (i - cx) / this.world.width;
+      const [cx, cy] = this.world.cellOf(i);
       const s = toScreen(cx + 0.5, cy + 0.5);
       const img = this.add.image(s.x, s.y, d.kind === 'tree' ? 'stump' : 'rubble').setOrigin(0.5, 0.7).setDepth(-660);
       this.depletedViews.set(i, img);
@@ -714,7 +712,7 @@ export class GameScene extends Phaser.Scene {
     }
     const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy));
     if (prop) return prop;
-    const t = CUBES[kind as LootKind];
+    const t = CUBES[kind as LootKind]!;
     const o = cubeOrigin(t);
     return { key: t.key, ox: o.x, oy: o.y };
   }
@@ -749,7 +747,7 @@ export class GameScene extends Phaser.Scene {
 
   private objectHeight(kind: ObjectKind): number {
     if (kind in BUILDABLES) return DEFENSE_H[kind as BuildKind];
-    return PROP_H[kind as LootKind] ?? CUBES[kind as LootKind].h;
+    return PROP_H[kind as LootKind] ?? CUBES[kind as LootKind]?.h ?? 20;
   }
 
   private makeActor(texture: string, withGun: boolean): ActorView {
@@ -904,16 +902,14 @@ export class GameScene extends Phaser.Scene {
     }
     for (const [i, o] of this.world.objects) {
       if (o.hp >= o.maxHp) continue;
-      const cx = i % this.world.width;
-      const cy = (i - cx) / this.world.width;
+      const [cx, cy] = this.world.cellOf(i);
       const s = toScreen(cx + 0.5, cy + 0.5);
       bar(s.x, s.y - this.objectHeight(o.kind) - 22, 30, o.hp / o.maxHp, o.built ? 0x8fc46a : 0xb9b4a6);
     }
     // Munición de las torretas, siempre visible (amarilla; roja si está vacía).
     for (const [i, o] of this.world.objects) {
       if (o.kind !== 'turret') continue;
-      const cx = i % this.world.width;
-      const cy = (i - cx) / this.world.width;
+      const [cx, cy] = this.world.cellOf(i);
       const s = toScreen(cx + 0.5, cy + 0.5);
       const f = (o.ammo ?? 0) / TURRET.maxAmmo;
       const y = s.y - DEFENSE_H.turret - 16;
@@ -923,8 +919,7 @@ export class GameScene extends Phaser.Scene {
     // Cargas de gasolina de las trampas de fuego.
     for (const [i, o] of this.world.objects) {
       if (o.kind !== 'fireTrap') continue;
-      const cx = i % this.world.width;
-      const cy = (i - cx) / this.world.width;
+      const [cx, cy] = this.world.cellOf(i);
       const s = toScreen(cx + 0.5, cy + 0.5);
       const f = (o.ammo ?? 0) / FIRE_TRAP.maxCharges;
       if (f > 0) bar(s.x, s.y - 18, 24, f, 0xf06a5c);
@@ -946,8 +941,7 @@ export class GameScene extends Phaser.Scene {
     const target = this.world.searchTarget(p);
     if (target === null) return;
     const o = this.world.objects.get(target)!;
-    const cx = target % this.world.width;
-    const cy = (target - cx) / this.world.width;
+    const [cx, cy] = this.world.cellOf(target);
     const s = toScreen(cx + 0.5, cy + 0.5);
     this.searchPrompt
       .setText(`E  rebuscar ${LOOT[o.kind as LootKind].label}`)

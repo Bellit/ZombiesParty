@@ -205,8 +205,7 @@ export class World {
 
     for (const [i, d] of this.depleted) {
       if (d.back > this.wave) continue;
-      const cx = i % this.width;
-      const cy = (i - cx) / this.width;
+      const [cx, cy] = this.cellOf(i);
       const o = this.objects.get(i);
       if (o && !o.built && o.kind === d.kind && o.searched) {
         o.searched = false; // vehículo o cofre que se vuelve a llenar
@@ -380,8 +379,7 @@ export class World {
     }
     if (p.search) {
       const o = this.objects.get(p.search.cell);
-      const cx = p.search.cell % this.width;
-      const cy = (p.search.cell - cx) / this.width;
+      const [cx, cy] = this.cellOf(p.search.cell);
       // Se corta si te alejas o si el objeto ya no está.
       if (!o || o.searched || this.distToCell(cx, cy, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
         p.search = null;
@@ -846,8 +844,7 @@ export class World {
       }
 
       if (wallCell >= 0) {
-        const wx = wallCell % this.width;
-        const wy = (wallCell - wx) / this.width;
+        const [wx, wy] = this.cellOf(wallCell);
         // Golpea cuando está pegado a la pieza real (las defensas no llenan la casilla).
         if (this.distToCell(wx, wy, z.x, z.y) < ZOMBIE.radius + 0.08) {
           z.vx = 0;
@@ -892,8 +889,7 @@ export class World {
   private updateFireTraps(dt: number): void {
     for (const [i, o] of this.objects) {
       if (o.kind !== 'fireTrap') continue;
-      const cx = i % this.width;
-      const cy = (i - cx) / this.width;
+      const [cx, cy] = this.cellOf(i);
       const r = FIRE_TRAP.reach;
       const inside = (z: ZombieState) =>
         z.hp > 0 && z.x > cx - r && z.x < cx + 1 + r && z.y > cy - r && z.y < cy + 1 + r;
@@ -922,8 +918,7 @@ export class World {
     for (const [i, o] of this.objects) {
       if (o.kind !== 'turret') continue;
       o.cd = Math.max(0, (o.cd ?? 0) - dt);
-      const cx = i % this.width;
-      const cy = (i - cx) / this.width;
+      const [cx, cy] = this.cellOf(i);
       const tx = cx + 0.5;
       const ty = cy + 0.5;
       let target: ZombieState | null = null;
@@ -1046,8 +1041,7 @@ export class World {
   private damageObject(i: number, dmg: number): void {
     const o = this.objects.get(i);
     if (!o) return;
-    const cx = i % this.width;
-    const cy = (i - cx) / this.width;
+    const [cx, cy] = this.cellOf(i);
     this.events.push({ type: 'objectHit', cx, cy, kind: o.kind });
     // Vehículos y cofres no se rompen: se rebuscan con E.
     if (!o.built && LOOT[o.kind as LootKind].search) return;
@@ -1161,6 +1155,12 @@ export class World {
   }
 
   // ------------------------------------------------------------- utilidades
+
+  /** Casilla (x, y) de un índice. */
+  cellOf(i: number): [number, number] {
+    const cx = i % this.width;
+    return [cx, (i - cx) / this.width];
+  }
 
   idx(cx: number, cy: number): number {
     return cy * this.width + cx;

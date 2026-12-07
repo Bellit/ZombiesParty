@@ -49,38 +49,6 @@ function speckle(g: G, rng: Rng, w: number, count: number, colors: number[], siz
   }
 }
 
-interface CubeStyle {
-  top: number;
-  left: number;
-  right: number;
-  outline?: number;
-}
-
-/**
- * Bloque isométrico: rombo superior de ancho fw y caras laterales de alto h.
- * Tamaño de la textura: fw x (fw/2 + h).
- */
-function cube(g: G, fw: number, h: number, s: CubeStyle): void {
-  const half = fw / 2;
-  const q = fw / 4;
-  for (let x = 0; x < half; x++) {
-    const top = q + Math.floor(x / 2);
-    px(g, x, top, 1, h, s.left);
-  }
-  for (let x = half; x < fw; x++) {
-    const top = half - Math.floor((x - half) / 2) - 1;
-    px(g, x, top, 1, h + 1, s.right);
-  }
-  diamond(g, 0, 0, fw, s.top);
-  const o = s.outline ?? OUTLINE;
-  // Contorno exterior para que lea bien sobre el suelo.
-  for (let x = 0; x < half; x++) px(g, x, q + Math.floor(x / 2) + h, 1, 1, o);
-  for (let x = half; x < fw; x++) px(g, x, half - Math.floor((x - half) / 2) - 1 + h, 1, 1, o);
-  px(g, 0, q, 1, h, o);
-  px(g, fw - 1, q, 1, h, o);
-  diamondOutline(g, 0, 0, fw, shade(s.top, 1.15));
-}
-
 export interface CubeTexture {
   key: string;
   fw: number;
@@ -92,21 +60,14 @@ export function cubeOrigin(t: CubeTexture): { x: number; y: number } {
   return { x: 0.5, y: (t.h + t.fw / 4) / (t.fw / 2 + t.h) };
 }
 
-export const CUBES: Record<LootKind | 'wall', CubeTexture> = {
-  wall: { key: 'obj_wall', fw: 64, h: 44 },
-  crate: { key: 'obj_crate', fw: 40, h: 22 },
-  furniture: { key: 'obj_furniture', fw: 48, h: 24 },
-  car: { key: 'obj_car', fw: 60, h: 18 },
-  scrap: { key: 'obj_scrap', fw: 44, h: 12 },
-  ammoBox: { key: 'obj_ammoBox', fw: 36, h: 18 },
+/**
+ * Objetos del mapa dibujados como bloque sobre una casilla (árboles y arbustos).
+ * Vehículos, cajas, muebles y cofres están en props.ts; las vallas, en defenses.ts.
+ */
+export const CUBES: Partial<Record<LootKind, CubeTexture>> = {
   tree: { key: 'obj_tree', fw: 56, h: 74 },
   bush: { key: 'obj_bush', fw: 40, h: 16 },
-  // La valla usa texturas por vecinos (defenses.ts); esto solo da su altura.
   fence: { key: 'obj_fence_0', fw: 64, h: 22 },
-  bus: { key: 'obj_bus', fw: 64, h: 38 },
-  moto: { key: 'obj_moto', fw: 36, h: 14 },
-  chest: { key: 'obj_chest', fw: 38, h: 18 },
-  pump: { key: 'prop_pump', fw: 40, h: 34 },
 };
 
 export const GROUND_KEYS = {
@@ -175,71 +136,10 @@ export function generateTextures(scene: Phaser.Scene): void {
     diamondOutline(g, 0, 0, T, 0xffffff);
   });
 
-  // ---- Objetos (bloques)
-  make(scene, CUBES.wall.key, 64, 32 + CUBES.wall.h, (g) => {
-    const h = CUBES.wall.h;
-    cube(g, 64, h, { top: 0xc9b48f, left: 0xb0745a, right: 0x8f5a45 });
-    // Ladrillos en las caras.
-    for (let row = 0; row < h; row += 6) {
-      for (let x = 1; x < 32; x++) {
-        const y = 16 + Math.floor(x / 2) + row;
-        if (row > 0) px(g, x, y, 1, 1, 0x93604b);
-        if (((x + (row / 6) * 4) % 8) === 0) px(g, x, y, 1, 6, 0x93604b);
-      }
-      for (let x = 32; x < 63; x++) {
-        const y = 31 - Math.floor((x - 32) / 2) + row;
-        if (row > 0) px(g, x, y, 1, 1, 0x74483a);
-        if (((x + (row / 6) * 4) % 8) === 0) px(g, x, y, 1, 6, 0x74483a);
-      }
-    }
-  });
-  make(scene, CUBES.crate.key, 40, 20 + CUBES.crate.h, (g) => {
-    cube(g, 40, CUBES.crate.h, { top: 0xc89a5c, left: 0xa87943, right: 0x8a6234 });
-    // Tablas.
-    px(g, 4, 14, 14, 1, 0x6e4a26);
-    px(g, 22, 14, 14, 1, 0x5c3d1f);
-    diamondOutline(g, 6, 3, 28, 0x9c7240);
-  });
-  make(scene, CUBES.furniture.key, 48, 24 + CUBES.furniture.h, (g) => {
-    cube(g, 48, CUBES.furniture.h, { top: 0x8a5a3a, left: 0x6f452b, right: 0x5a3722 });
-    px(g, 6, 22, 16, 2, 0xd4b06a); // tiradores
-    px(g, 28, 22, 14, 2, 0xb8954f);
-  });
-  make(scene, CUBES.car.key, 60, 30 + CUBES.car.h, (g) => {
-    cube(g, 60, CUBES.car.h, { top: 0xc8463c, left: 0xa3352d, right: 0x842a24 });
-    diamond(g, 12, 6, 36, 0x2b3a55); // cristales
-    diamondOutline(g, 12, 6, 36, 0x7fa3c9);
-    px(g, 4, 30, 6, 6, OUTLINE); // ruedas
-    px(g, 22, 39, 6, 6, OUTLINE);
-    px(g, 34, 39, 6, 6, OUTLINE);
-    px(g, 50, 30, 6, 6, OUTLINE);
-  });
-  make(scene, CUBES.scrap.key, 44, 22 + CUBES.scrap.h, (g) => {
-    cube(g, 44, CUBES.scrap.h, { top: 0x8d8f94, left: 0x6c6e73, right: 0x55575b });
-    for (let i = 0; i < 14; i++) {
-      px(g, rng.int(6, 36), rng.int(4, 16), rng.int(2, 5), rng.int(1, 3), rng.pick([0xb0603a, 0xa3a5aa, 0x6c4a3a]));
-    }
-  });
-  {
-    // Caja de munición militar.
-    const { fw, h } = CUBES.ammoBox;
-    const hw = fw / 2;
-    make(scene, CUBES.ammoBox.key, fw, hw + h, (g) => {
-      cube(g, fw, h, { top: 0x7d8a4a, left: 0x5f6b3a, right: 0x4b552e });
-      // Franja amarilla y balas en la tapa.
-      for (let x = 2; x < hw; x++) px(g, x, fw / 4 + Math.floor(x / 2) + 7, 1, 3, 0xe6c84a);
-      for (let x = hw; x < fw - 2; x++) px(g, x, hw - 1 - Math.floor((x - hw) / 2) + 7, 1, 3, 0xc9ad3c);
-      for (let i = 0; i < 3; i++) {
-        px(g, hw - 7 + i * 5, hw / 2 - 2, 3, 3, 0xe6c84a);
-        px(g, hw - 7 + i * 5, hw / 2 - 2, 3, 1, 0xb07a3a);
-      }
-    });
-  }
-
   // ---- Naturaleza
   {
-    const { fw, h } = CUBES.tree;
-    make(scene, CUBES.tree.key, fw, fw / 2 + h, (g) => {
+    const { fw, h } = CUBES.tree!;
+    make(scene, CUBES.tree!.key, fw, fw / 2 + h, (g) => {
       const cx = fw / 2;
       const ground = h + fw / 4; // centro de la casilla
       g.fillStyle(0x000000, 0.25);
@@ -262,8 +162,8 @@ export function generateTextures(scene: Phaser.Scene): void {
     });
   }
   {
-    const { fw, h } = CUBES.bush;
-    make(scene, CUBES.bush.key, fw, fw / 2 + h, (g) => {
+    const { fw, h } = CUBES.bush!;
+    make(scene, CUBES.bush!.key, fw, fw / 2 + h, (g) => {
       const cx = fw / 2;
       const ground = h + fw / 4;
       g.fillStyle(OUTLINE, 1);
@@ -277,62 +177,6 @@ export function generateTextures(scene: Phaser.Scene): void {
     });
   }
 
-  // ---- Vehículos y cofres (se rebuscan)
-  {
-    const { fw, h } = CUBES.bus;
-    make(scene, CUBES.bus.key, fw, fw / 2 + h, (g) => {
-      cube(g, fw, h, { top: 0xe8b830, left: 0xcf9f22, right: 0xa87f18 });
-      // Ventanillas en las dos caras y franja negra.
-      for (let x = 3; x < fw / 2 - 2; x++) {
-        const y = fw / 4 + Math.floor(x / 2) + 6;
-        if (x % 7 !== 0) px(g, x, y, 1, 9, 0x2b3a55);
-        px(g, x, y + 16, 1, 2, 0x1f1f24);
-      }
-      for (let x = fw / 2 + 2; x < fw - 3; x++) {
-        const y = fw / 2 - 1 - Math.floor((x - fw / 2) / 2) + 6;
-        if (x % 7 !== 0) px(g, x, y, 1, 9, 0x22304a);
-        px(g, x, y + 16, 1, 2, 0x1f1f24);
-      }
-      px(g, 5, fw / 4 + h - 2, 7, 7, OUTLINE);
-      px(g, 22, fw / 4 + 8 + h - 2, 7, 7, OUTLINE);
-      px(g, 36, fw / 4 + 8 + h - 2, 7, 7, OUTLINE);
-      px(g, 52, fw / 4 + h - 2, 7, 7, OUTLINE);
-    });
-  }
-  {
-    const { fw, h } = CUBES.moto;
-    make(scene, CUBES.moto.key, fw, fw / 2 + h, (g) => {
-      const ground = h + fw / 4;
-      g.fillStyle(0x000000, 0.25);
-      g.fillEllipse(fw / 2, ground, 30, 9);
-      // Ruedas y cuerpo de lado (en diagonal).
-      px(g, 4, ground - 8, 8, 8, OUTLINE);
-      px(g, 6, ground - 6, 4, 4, 0x5a5f6b);
-      px(g, 24, ground - 14, 8, 8, OUTLINE);
-      px(g, 26, ground - 12, 4, 4, 0x5a5f6b);
-      px(g, 8, ground - 15, 20, 7, OUTLINE);
-      px(g, 9, ground - 14, 18, 5, 0x3a6fb0);
-      px(g, 12, ground - 18, 8, 4, OUTLINE); // asiento
-      px(g, 13, ground - 17, 6, 2, 0x2a2a2a);
-      px(g, 26, ground - 21, 2, 8, OUTLINE); // manillar
-      px(g, 24, ground - 22, 6, 2, OUTLINE);
-    });
-  }
-  {
-    const { fw, h } = CUBES.chest;
-    make(scene, CUBES.chest.key, fw, fw / 2 + h, (g) => {
-      cube(g, fw, h, { top: 0x9a6a3c, left: 0x7d532c, right: 0x654222 });
-      // Flejes de metal y cerradura dorada.
-      for (const k of [0.25, 0.75]) {
-        const x = Math.round((fw / 2) * k);
-        px(g, x, fw / 4 + Math.floor(x / 2), 2, h, 0x5a5f6b);
-        const x2 = Math.round(fw / 2 + (fw / 2) * k);
-        px(g, x2, fw / 2 - 1 - Math.floor((x2 - fw / 2) / 2), 2, h + 1, 0x4a4f5a);
-      }
-      px(g, fw / 4 - 1, fw / 4 + Math.floor(fw / 8) + 3, 4, 5, 0xe6c84a);
-      diamondOutline(g, 4, 2, fw - 8, 0x5a5f6b);
-    });
-  }
   // Restos de lo saqueado (marca en el suelo de que ya no queda nada).
   make(scene, 'rubble', 40, 20, (g) => {
     for (let i = 0; i < 9; i++) px(g, rng.int(8, 30), rng.int(5, 14), rng.int(2, 4), rng.int(1, 3), rng.pick([0x6f6a5e, 0x8a8374, 0x5a5448]));
