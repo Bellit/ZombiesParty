@@ -77,8 +77,16 @@ El núcleo de la base como condición de derrota queda para más adelante (de mo
 - [x] Pausa de 90 s.
 - [x] Tejados que se vuelven transparentes al entrar o al acercarte a la puerta.
 
+## Hito 3 — Zombies, jefe y noche (hecho; falta repasarlo jugando)
+- [x] Tipos de zombie, que entran de forma escalonada:
+  - **Corredor** (desde la oleada 2): rápido y frágil.
+  - **Explosivo** (desde la 4): revienta al morir o al tocar una defensa o a un jugador y daña todo lo que tiene cerca, zombies incluidos. Conviene matarlo de lejos.
+  - **Escupidor** (desde la 5): se queda a distancia y lanza ácido por encima de los muros.
+  - **Bruto** (desde la 6): grande, lento, con mucha vida; destroza defensas.
+- [x] Jefe en la última oleada (la 20), a mitad de oleada: un bruto gigante con barra de vida en pantalla. Cada cierto tiempo da un pisotón que daña las defensas cercanas y llama a corredores.
+- [x] Noche durante las oleadas; amanece en la pausa. Ves en un círculo alrededor de ti y con una linterna hacia donde apuntas. Dan luz las farolas, las torretas, las trampas de fuego y los disparos.
+
 ## Hitos siguientes (orientativo)
-3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.
 4. Bases nuevas (supermercado, iglesia, granero) hasta 5, diferenciadas, menús y desbloqueos.
 5. Multijugador con Colyseus y salas con código.
 6. Arte definitivo, sonido y despliegue.

@@ -92,8 +92,14 @@ export interface PlayerState {
   search: { cell: number; t: number; total: number } | null;
 }
 
+/** walker = el normal; boss = el bruto gigante de la última oleada. */
+export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss';
+
 export interface ZombieState {
   id: number;
+  kind: ZombieKind;
+  /** Radio de choque (depende del tipo). */
+  r: number;
   x: number;
   y: number;
   vx: number;
@@ -109,6 +115,19 @@ export interface ZombieState {
   attacking: boolean;
   /** Tiempo hasta el siguiente pinchazo si está sobre unos pinchos. */
   trapCd: number;
+  /** Escupidor: tiempo hasta el siguiente escupitajo. Jefe: hasta el siguiente pisotón. */
+  specialCd: number;
+}
+
+/** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
+export interface SpitState {
+  id: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  t: number;
+  dur: number;
 }
 
 export interface PickupState {
@@ -163,7 +182,11 @@ export type GameEvent =
   | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; hit: boolean }
   | { type: 'melee'; playerId: string; x: number; y: number; angle: number; weapon: MeleeId }
   | { type: 'zombieHit'; x: number; y: number }
-  | { type: 'zombieDied'; x: number; y: number }
+  | { type: 'zombieDied'; x: number; y: number; kind: ZombieKind }
+  | { type: 'explosion'; x: number; y: number; r: number }
+  | { type: 'acid'; x: number; y: number; r: number }
+  | { type: 'stomp'; x: number; y: number; r: number }
+  | { type: 'bossSpawned' }
   | { type: 'objectHit'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }

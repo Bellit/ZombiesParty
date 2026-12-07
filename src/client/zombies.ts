@@ -1,0 +1,151 @@
+import type Phaser from 'phaser';
+import type { ZombieKind } from '../sim/types';
+import { type G, make, OUTLINE, px, shade } from './pixel';
+
+/**
+ * Dibujos de los zombies: el normal, el corredor y el escupidor comparten
+ * silueta con otra ropa y otra piel; el explosivo lleva barriga hinchada y el
+ * bruto (y el jefe, que es un bruto más grande y rojizo) tiene su propio cuerpo.
+ */
+
+interface Palette {
+  skin: number;
+  shirt: number;
+  pants: number;
+  eye: number;
+}
+
+const LOOK: Record<Exclude<ZombieKind, 'brute' | 'boss'>, Palette> = {
+  walker: { skin: 0x8fc46a, shirt: 0x8a6fb0, pants: 0x5a4a3a, eye: 0xd94c4c },
+  runner: { skin: 0xb3c2a0, shirt: 0xd9534f, pants: 0x3a4a6a, eye: 0xffe08a },
+  spitter: { skin: 0x7fae9a, shirt: 0x4a6a8a, pants: 0x4a3a2a, eye: 0xb8ff5a },
+  exploder: { skin: 0xb6c94a, shirt: 0x7a6a4a, pants: 0x4a4a3a, eye: 0xff8a2a },
+};
+
+/** El jefe usa el dibujo del bruto a esta escala. */
+export const ZOMBIE_SCALE: Record<ZombieKind, number> = {
+  walker: 1,
+  runner: 0.92,
+  spitter: 1,
+  exploder: 1,
+  brute: 1,
+  boss: 1.75,
+};
+
+export function zombieKey(kind: ZombieKind, frame: number): string {
+  return `z_${kind}_${frame}`;
+}
+
+export function generateZombieTextures(scene: Phaser.Scene): void {
+  for (let f = 0; f < 2; f++) {
+    make(scene, zombieKey('walker', f), 26, 42, (g) => drawBasic(g, f, LOOK.walker));
+    make(scene, zombieKey('runner', f), 26, 42, (g) => drawRunner(g, f));
+    make(scene, zombieKey('spitter', f), 26, 42, (g) => drawSpitter(g, f));
+    make(scene, zombieKey('exploder', f), 28, 42, (g) => drawExploder(g, f));
+    make(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
+    make(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
+  }
+}
+
+/** Silueta normal: brazos estirados hacia delante. */
+function drawBasic(g: G, frame: number, c: Palette): void {
+  const skinDark = shade(c.skin, 0.78);
+  const shirtDark = shade(c.shirt, 0.78);
+  const legA = frame === 0 ? 0 : 2;
+  const legB = frame === 0 ? 2 : 0;
+  px(g, 5, 3, 12, 15, OUTLINE);
+  px(g, 3, 16, 16, 15, OUTLINE);
+  px(g, 17, 17, 9, 6, OUTLINE); // brazos estirados
+  px(g, 5, 29, 5, 12 - legA, OUTLINE);
+  px(g, 12, 29, 5, 12 - legB, OUTLINE);
+  px(g, 6, 30, 3, 9 - legA, c.pants);
+  px(g, 13, 30, 3, 9 - legB, c.pants);
+  px(g, 4, 17, 14, 13, c.shirt);
+  px(g, 4, 26, 14, 4, shirtDark);
+  px(g, 8, 27, 2, 3, skinDark); // rotos
+  px(g, 13, 22, 3, 2, skinDark);
+  px(g, 18, 18, 7, 2, c.skin);
+  px(g, 18, 20, 7, 2, skinDark);
+  px(g, 6, 4, 10, 13, c.skin);
+  px(g, 6, 4, 10, 2, skinDark);
+  px(g, 11, 9, 2, 2, c.eye);
+  px(g, 14, 9, 2, 2, c.eye);
+  px(g, 10, 13, 6, 2, OUTLINE);
+  px(g, 11, 13, 1, 1, 0xf2efe4);
+  px(g, 14, 13, 1, 1, 0xf2efe4);
+  px(g, 7, 6, 2, 3, skinDark);
+}
+
+/** Corredor: camiseta de deporte con raya y pelo de punta. */
+function drawRunner(g: G, frame: number): void {
+  drawBasic(g, frame, LOOK.runner);
+  px(g, 4, 22, 14, 2, 0xf2efe4);
+  px(g, 6, 1, 2, 3, OUTLINE);
+  px(g, 10, 0, 2, 4, OUTLINE);
+  px(g, 14, 1, 2, 3, OUTLINE);
+  px(g, 6, 2, 10, 2, 0x3a2a1a);
+}
+
+/** Escupidor: boca abierta con ácido que gotea y bultos verdes en el cuello. */
+function drawSpitter(g: G, frame: number): void {
+  drawBasic(g, frame, LOOK.spitter);
+  px(g, 10, 12, 6, 4, OUTLINE);
+  px(g, 11, 13, 4, 2, 0x9cff4a);
+  px(g, 12, 15, 2, 3 + frame, 0x9cff4a);
+  px(g, 5, 15, 3, 3, 0x9cff4a);
+  px(g, 15, 16, 2, 2, 0x7ad83a);
+}
+
+/** Explosivo: barriga hinchada con pústulas naranjas que brillan. */
+function drawExploder(g: G, frame: number): void {
+  drawBasic(g, frame, LOOK.exploder);
+  const belly = LOOK.exploder.skin;
+  g.fillStyle(OUTLINE, 1);
+  g.fillEllipse(11, 24, 20, 16);
+  g.fillStyle(belly, 1);
+  g.fillEllipse(11, 24, 17, 13);
+  g.fillStyle(shade(belly, 0.8), 1);
+  g.fillEllipse(12, 27, 13, 6);
+  const glow = frame === 0 ? 0xff8a2a : 0xffc04a;
+  px(g, 6, 21, 3, 3, glow);
+  px(g, 13, 19, 2, 2, glow);
+  px(g, 14, 25, 3, 3, glow);
+  px(g, 9, 27, 2, 2, glow);
+}
+
+/** Bruto: espaldas anchas, brazos enormes y cabeza pequeña. */
+function drawBrute(g: G, frame: number, skin: number, pants: number): void {
+  const dark = shade(skin, 0.75);
+  const legA = frame === 0 ? 0 : 3;
+  const legB = frame === 0 ? 3 : 0;
+  // Piernas.
+  px(g, 8, 36, 8, 16 - legA, OUTLINE);
+  px(g, 20, 36, 8, 16 - legB, OUTLINE);
+  px(g, 9, 37, 6, 13 - legA, pants);
+  px(g, 21, 37, 6, 13 - legB, pants);
+  // Torso y brazos.
+  px(g, 3, 12, 30, 27, OUTLINE);
+  px(g, 0, 15, 7, 20, OUTLINE);
+  px(g, 30, 15, 8, 20, OUTLINE);
+  px(g, 4, 13, 28, 25, skin);
+  px(g, 4, 31, 28, 7, pants);
+  px(g, 4, 29, 28, 2, 0x2a2a2a); // cinturón
+  px(g, 1, 16, 5, 18, dark);
+  px(g, 31, 16, 6, 18, dark);
+  px(g, 1, 31, 5, 3, skin);
+  px(g, 31, 31, 6, 3, skin);
+  px(g, 10, 18, 7, 2, dark); // pecho
+  px(g, 19, 18, 7, 2, dark);
+  px(g, 17, 21, 2, 7, dark);
+  px(g, 8, 24, 4, 3, 0xa83a3a); // heridas
+  px(g, 24, 15, 3, 2, 0xa83a3a);
+  // Cabeza pequeña hundida entre los hombros.
+  px(g, 12, 2, 12, 12, OUTLINE);
+  px(g, 13, 3, 10, 10, skin);
+  px(g, 13, 3, 10, 2, dark);
+  px(g, 15, 7, 2, 2, 0xff4a3a);
+  px(g, 20, 7, 2, 2, 0xff4a3a);
+  px(g, 15, 10, 7, 2, OUTLINE);
+  px(g, 16, 10, 1, 1, 0xf2efe4);
+  px(g, 20, 10, 1, 1, 0xf2efe4);
+}

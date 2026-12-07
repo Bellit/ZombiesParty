@@ -25,6 +25,10 @@ import {
   MELEE,
   canAfford,
   costLabel,
+  ZOMBIE_KINDS,
+  EXPLODER,
+  SPITTER,
+  BOSS,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -49,6 +53,8 @@ import {
   type PlayerInput,
   type PlayerState,
   type Vec,
+  type SpitState,
+  type ZombieKind,
   type ZombieState,
 } from './types';
 
@@ -68,6 +74,8 @@ export class World {
   readonly players = new Map<string, PlayerState>();
   zombies: ZombieState[] = [];
   pickups: PickupState[] = [];
+  /** Escupitajos de ácido en el aire. */
+  spits: SpitState[] = [];
   /** Objetos por índice de casilla (y * width + x). */
   readonly objects = new Map<number, CellObject>();
   /** Eventos producidos desde la última vez que el cliente los leyó. */
@@ -88,6 +96,8 @@ export class World {
   readonly depleted = new Map<number, { kind: LootKind; back: number }>();
 
   private toSpawn = 0;
+  /** El jefe sale cuando se ha soltado la mitad de la última oleada. */
+  private bossPending = false;
   private spawnTimer = 0;
   private nextId = 1;
   private flowTimer = 0;
@@ -144,7 +154,7 @@ export class World {
 
   /** Zombies que faltan para acabar la oleada (vivos + por aparecer). */
   get waveRemaining(): number {
-    return this.toSpawn + this.zombies.filter((z) => z.fromWave).length;
+    return this.toSpawn + (this.bossPending ? 1 : 0) + this.zombies.filter((z) => z.fromWave).length;
   }
 
   step(dt: number, inputs: ReadonlyMap<string, PlayerInput>): void {
@@ -163,6 +173,7 @@ export class World {
     }
 
     this.updateZombies(dt);
+    this.updateSpits(dt);
     this.updateTurrets(dt);
     this.updateFireTraps(dt);
     this.separate();
@@ -249,7 +260,7 @@ export class World {
   private occupied(cx: number, cy: number): boolean {
     const hit = (e: Circle, r: number) => e.x + r > cx && e.x - r < cx + 1 && e.y + r > cy && e.y - r < cy + 1;
     for (const p of this.players.values()) if (p.alive && hit(p, PLAYER.radius)) return true;
-    for (const z of this.zombies) if (hit(z, ZOMBIE.radius)) return true;
+    for (const z of this.zombies) if (hit(z, z.r)) return true;
     for (const k of this.pickups) if (hit(k, 0.2)) return true;
     return false;
   }
@@ -260,6 +271,7 @@ export class World {
     this.timer = 0;
     this.toSpawn = WAVES.baseCount + WAVES.countPerWave * this.wave;
     this.spawnTimer = 0;
+    this.bossPending = this.wave === FINAL_WAVE;
     for (const z of this.zombies) z.aggro = true;
     this.events.push({ type: 'waveStarted', wave: this.wave });
   }
@@ -283,10 +295,18 @@ export class World {
       if (this.spawnTimer <= 0) {
         this.spawnTimer = Math.max(WAVES.minSpawnInterval, WAVES.spawnInterval - this.wave * 0.04);
         const s = this.rng.pick(this.waveSpawns());
-        this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), true);
+        this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), true, this.pickKind());
         this.toSpawn--;
       }
-    } else if (!this.zombies.some((z) => z.fromWave)) {
+    }
+    if (this.bossPending && this.toSpawn <= Math.floor((WAVES.baseCount + WAVES.countPerWave * this.wave) / 2)) {
+      this.bossPending = false;
+      const s = this.rng.pick(this.waveSpawns());
+      this.spawnZombie(s.x, s.y, true, 'boss');
+      this.events.push({ type: 'bossSpawned' });
+    }
+    if (this.toSpawn > 0 || this.bossPending) return;
+    if (!this.zombies.some((z) => z.fromWave)) {
       if (this.wave >= FINAL_WAVE) {
         this.phase = 'won';
         this.events.push({ type: 'gameOver', won: true });
@@ -479,14 +499,15 @@ export class World {
     }
 
     // Zombies en la línea, del más cercano al más lejano.
-    const r2 = ZOMBIE.radius * ZOMBIE.radius;
     const hits: { z: ZombieState; t: number }[] = [];
     for (const z of this.zombies) {
       if (z.hp <= 0) continue;
+      const hr = hitRadius(z);
+      const r2 = hr * hr;
       const zx = z.x - ox;
       const zy = z.y - oy;
       const t = zx * dx + zy * dy;
-      if (t < 0 || t > tStop + ZOMBIE.radius) continue;
+      if (t < 0 || t > tStop + hr) continue;
       const perp2 = zx * zx + zy * zy - t * t;
       if (perp2 > r2) continue;
       hits.push({ z, t: Math.max(0, t - Math.sqrt(r2 - perp2)) });
@@ -525,7 +546,7 @@ export class World {
       const zx = z.x - p.x;
       const zy = z.y - p.y;
       const d = Math.hypot(zx, zy);
-      if (d > m.range + ZOMBIE.radius) continue;
+      if (d > m.range + hitRadius(z)) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
       this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
       hit = true;
@@ -637,7 +658,7 @@ export class World {
       if (pl.alive && overlaps(pl, PLAYER.radius)) return { ok: false, repair: false, reason: 'Hay alguien en medio' };
     }
     for (const zb of this.zombies) {
-      if (overlaps(zb, ZOMBIE.radius)) return { ok: false, repair: false, reason: 'Hay un zombie en medio' };
+      if (overlaps(zb, zb.r)) return { ok: false, repair: false, reason: 'Hay un zombie en medio' };
     }
     const missing = (Object.entries(def.cost) as [Resource, number][])
       .filter(([r, n]) => p.inventory[r] < n)
@@ -726,19 +747,41 @@ export class World {
 
   // --------------------------------------------------------------- zombies
 
-  private spawnZombie(x: number, y: number, fromWave: boolean): void {
+  /** Sorteo del tipo de zombie entre los que ya pueden salir en esta oleada. */
+  private pickKind(): ZombieKind {
+    const kinds = (Object.keys(ZOMBIE_KINDS) as ZombieKind[]).filter(
+      (k) => ZOMBIE_KINDS[k].weight > 0 && ZOMBIE_KINDS[k].fromWave <= this.wave,
+    );
+    // Los especiales ganan peso con las oleadas que llevan saliendo.
+    const weight = (k: ZombieKind) => {
+      const d = ZOMBIE_KINDS[k];
+      return k === 'walker' ? d.weight : d.weight * (1 + 0.15 * (this.wave - d.fromWave));
+    };
+    let roll = this.rng.next() * kinds.reduce((sum, k) => sum + weight(k), 0);
+    for (const k of kinds) {
+      roll -= weight(k);
+      if (roll <= 0) return k;
+    }
+    return 'walker';
+  }
+
+  private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker'): void {
     const w = Math.max(1, this.wave);
-    const hp = Math.round(ZOMBIE.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
+    const def = ZOMBIE_KINDS[kind];
+    const hp = kind === 'boss' ? BOSS.hp : Math.round(ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
+    const speed = ZOMBIE.speed + Math.min(ZOMBIE.maxExtraSpeed, w * ZOMBIE.speedPerWave) + this.rng.range(0, 0.25);
     this.zombies.push({
       id: this.nextId++,
+      kind,
+      r: def.radius,
+      specialCd: kind === 'boss' ? BOSS.stompEvery : this.rng.range(0.5, SPITTER.cooldown),
       x,
       y,
       vx: 0,
       vy: 0,
       hp,
       maxHp: hp,
-      speed:
-        ZOMBIE.speed + Math.min(ZOMBIE.maxExtraSpeed, w * ZOMBIE.speedPerWave) + this.rng.range(0, 0.25),
+      speed: speed * def.speed,
       attackCd: 0,
       fromWave,
       aggro: fromWave,
@@ -784,6 +827,8 @@ export class World {
       z.attacking = false;
       const slow = this.applySpikes(z, dt) ? SPIKES.slow : 1;
       if (z.hp <= 0) continue;
+      const def = ZOMBIE_KINDS[z.kind];
+      z.specialCd = Math.max(0, z.specialCd - dt);
       const { p, d } = this.nearestPlayer(z.x, z.y);
 
       if (!z.aggro && p && d < ZOMBIE.aggroRadius) z.aggro = true;
@@ -797,18 +842,53 @@ export class World {
         }
         z.x += z.vx * dt;
         z.y += z.vy * dt;
-        this.resolveCollision(z, ZOMBIE.radius);
+        this.resolveCollision(z, z.r);
         continue;
       }
 
-      if (d <= ZOMBIE.attackRange + PLAYER.radius) {
+      // El jefe pisotea cada cierto tiempo si tiene a alguien cerca.
+      if (z.kind === 'boss' && z.specialCd === 0 && d < 7) {
+        z.specialCd = BOSS.stompEvery;
+        this.stomp(z);
+      }
+
+      // El escupidor dispara de lejos por encima de todo y se aparta si te acercas.
+      let keepAway = false;
+      if (z.kind === 'spitter' && d <= SPITTER.range) {
+        if (z.specialCd === 0) {
+          z.specialCd = SPITTER.cooldown;
+          this.spits.push({ id: this.nextId++, x0: z.x, y0: z.y, x1: p.x, y1: p.y, t: 0, dur: SPITTER.flight });
+        }
+        if (d >= SPITTER.keepAway) {
+          z.vx = 0;
+          z.vy = 0;
+          continue;
+        }
+        keepAway = true;
+      }
+
+      if (!keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3)) {
         z.vx = 0;
         z.vy = 0;
         z.attacking = true;
-        if (z.attackCd === 0) {
-          z.attackCd = ZOMBIE.attackCooldown;
-          this.hurtPlayer(p, ZOMBIE.damage);
+        if (z.kind === 'exploder') {
+          this.explode(z);
+          continue;
         }
+        if (z.attackCd === 0) {
+          z.attackCd = def.attackCooldown;
+          this.hurtPlayer(p, def.damage);
+        }
+        continue;
+      }
+
+      if (keepAway) {
+        const m = d || 1;
+        z.vx = ((z.x - p.x) / m) * z.speed * slow;
+        z.vy = ((z.y - p.y) / m) * z.speed * slow;
+        z.x += z.vx * dt;
+        z.y += z.vy * dt;
+        this.resolveCollision(z, z.r);
         continue;
       }
 
@@ -848,13 +928,17 @@ export class World {
       if (wallCell >= 0) {
         const [wx, wy] = this.cellOf(wallCell);
         // Golpea cuando está pegado a la pieza real (las defensas no llenan la casilla).
-        if (this.distToCell(wx, wy, z.x, z.y) < ZOMBIE.radius + 0.08) {
+        if (this.distToCell(wx, wy, z.x, z.y) < z.r + 0.08) {
           z.vx = 0;
           z.vy = 0;
           z.attacking = true;
+          if (z.kind === 'exploder') {
+            this.explode(z);
+            continue;
+          }
           if (z.attackCd === 0) {
-            z.attackCd = ZOMBIE.attackCooldown;
-            this.damageObject(wallCell, ZOMBIE.wallDamage);
+            z.attackCd = def.attackCooldown;
+            this.damageObject(wallCell, def.wallDamage);
           }
           continue;
         }
@@ -867,8 +951,66 @@ export class World {
       z.vy = (my / m) * z.speed * slow;
       z.x += z.vx * dt;
       z.y += z.vy * dt;
-      this.resolveCollision(z, ZOMBIE.radius);
+      this.resolveCollision(z, z.r);
     }
+  }
+
+  /** Revienta un explosivo: daña jugadores, defensas y zombies a su alrededor. */
+  private explode(z: ZombieState): void {
+    const self = z.hp > 0; // reventó al tocar algo (no cuenta como muerte tuya)
+    z.hp = 0;
+    if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, kind: z.kind });
+    const r = EXPLODER.radius;
+    this.events.push({ type: 'explosion', x: z.x, y: z.y, r });
+    for (const pl of this.players.values()) {
+      if (Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, EXPLODER.playerDamage);
+    }
+    this.damageBuiltAround(z.x, z.y, r, EXPLODER.objectDamage);
+    for (const o of this.zombies) {
+      if (o !== z && Math.hypot(o.x - z.x, o.y - z.y) < r) {
+        const d = Math.hypot(o.x - z.x, o.y - z.y) || 1;
+        this.damageZombie(o, EXPLODER.zombieDamage, ((o.x - z.x) / d) * 0.4, ((o.y - z.y) / d) * 0.4);
+      }
+    }
+  }
+
+  /** Pisotón del jefe: daña defensas y jugadores cercanos y llama a corredores. */
+  private stomp(z: ZombieState): void {
+    const r = BOSS.stompRadius;
+    this.events.push({ type: 'stomp', x: z.x, y: z.y, r });
+    this.damageBuiltAround(z.x, z.y, r, BOSS.stompObjectDamage);
+    for (const pl of this.players.values()) {
+      if (Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, BOSS.stompPlayerDamage);
+    }
+    for (let i = 0; i < BOSS.calls; i++) {
+      const s = this.rng.pick(this.waveSpawns());
+      this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), true, 'runner');
+    }
+  }
+
+  /** Daña las defensas construidas cuyas casillas tocan el círculo. */
+  private damageBuiltAround(x: number, y: number, r: number, dmg: number): void {
+    for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++) {
+      for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
+        if (!this.inBounds(cx, cy) || this.distToCell(cx, cy, x, y) > r) continue;
+        const i = this.idx(cx, cy);
+        if (this.objects.get(i)?.built) this.damageObject(i, dmg);
+      }
+    }
+  }
+
+  /** Los escupitajos caen donde estaba el jugador al lanzarlos; se pueden esquivar. */
+  private updateSpits(dt: number): void {
+    for (const sp of this.spits) {
+      sp.t += dt;
+      if (sp.t < sp.dur) continue;
+      this.events.push({ type: 'acid', x: sp.x1, y: sp.y1, r: SPITTER.radius });
+      for (const pl of this.players.values()) {
+        if (Math.hypot(pl.x - sp.x1, pl.y - sp.y1) < SPITTER.radius) this.hurtPlayer(pl, SPITTER.damage);
+      }
+      this.damageBuiltAround(sp.x1, sp.y1, SPITTER.radius * 0.5, SPITTER.objectDamage);
+    }
+    this.spits = this.spits.filter((sp) => sp.t < sp.dur);
   }
 
   /** Daña al zombie si pisa unos pinchos. Devuelve true si está encima. */
@@ -991,24 +1133,26 @@ export class World {
     z.hp -= dmg;
     z.hurtTimer = 0.12;
     z.aggro = true;
-    z.x += kx;
-    z.y += ky;
-    this.resolveCollision(z, ZOMBIE.radius);
+    const kb = ZOMBIE_KINDS[z.kind].knockback;
+    z.x += kx * kb;
+    z.y += ky * kb;
+    this.resolveCollision(z, z.r);
     this.events.push({ type: 'zombieHit', x: z.x, y: z.y });
     if (z.hp <= 0) {
       this.kills++;
-      this.events.push({ type: 'zombieDied', x: z.x, y: z.y });
+      this.events.push({ type: 'zombieDied', x: z.x, y: z.y, kind: z.kind });
+      if (z.kind === 'exploder') this.explode(z);
       if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y);
     }
   }
 
   private separate(): void {
     const zs = this.zombies;
-    const minD = ZOMBIE.radius * 2;
     for (let i = 0; i < zs.length; i++) {
       const a = zs[i];
       for (let j = i + 1; j < zs.length; j++) {
         const b = zs[j];
+        const minD = a.r + b.r;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
         const d2 = dx * dx + dy * dy;
@@ -1027,14 +1171,14 @@ export class World {
         if (!p.alive) continue;
         const dx = a.x - p.x;
         const dy = a.y - p.y;
-        const min = ZOMBIE.radius + PLAYER.radius;
+        const min = a.r + PLAYER.radius;
         const d = Math.hypot(dx, dy);
         if (d < min && d > 0) {
           a.x = p.x + (dx / d) * min;
           a.y = p.y + (dy / d) * min;
         }
       }
-      this.resolveCollision(a, ZOMBIE.radius);
+      this.resolveCollision(a, a.r);
     }
   }
 
@@ -1285,6 +1429,11 @@ export class World {
 }
 
 type Mover = 'player' | 'zombie';
+
+/** Radio para los impactos: el jefe es más grande de lo que choca (cabe por las puertas). */
+function hitRadius(z: ZombieState): number {
+  return z.kind === 'boss' ? 0.75 : Math.max(0.3, z.r);
+}
 /** [x0, y0, x1, y1] dentro de la casilla. */
 type Box = [number, number, number, number];
 const FULL: Box[] = [[0, 0, 1, 1]];

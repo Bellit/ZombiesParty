@@ -46,6 +46,8 @@ export interface MapDef {
   bases: BaseDef[];
   zombieSpawns: Vec[];
   wanderSpots: Vec[];
+  /** Farolas en las aceras (solo decoran y dan luz de noche; no estorban). */
+  lamps: Vec[];
 }
 
 interface Building {
@@ -359,6 +361,23 @@ export function buildTownMap(): MapDef {
     { x: 76.5, y: 77.5 },
   ];
 
+  // ---- Farolas: cada 9 casillas en la acera, a un lado y a otro de cada calle.
+  const lamps: Vec[] = [];
+  for (const [n, r] of roads.entries()) {
+    const horizontal = r.x1 - r.x0 > r.y1 - r.y0;
+    const len = horizontal ? r.x1 - r.x0 : r.y1 - r.y0;
+    for (let k = 3 + (n % 3) * 2, side = 0; k < len; k += 9, side ^= 1) {
+      const x = horizontal ? r.x0 + k : side ? r.x1 + 1 : r.x0 - 1;
+      const y = horizontal ? (side ? r.y1 + 1 : r.y0 - 1) : r.y0 + k;
+      if (!inside(x, y) || get(x, y) !== Tile.Sidewalk) continue;
+      const i = y * W + x;
+      // Dentro de las bases no: ahí se construye.
+      if (taken.has(i) || blocked.has(i) || inBase(x, y)) continue;
+      taken.add(i);
+      lamps.push({ x, y });
+    }
+  }
+
   return {
     width: W,
     height: H,
@@ -370,5 +389,6 @@ export function buildTownMap(): MapDef {
     bases,
     zombieSpawns,
     wanderSpots,
+    lamps,
   };
 }

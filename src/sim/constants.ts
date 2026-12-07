@@ -1,4 +1,4 @@
-import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource } from './types';
+import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, ZombieKind } from './types';
 
 /** Paso fijo de la simulación (60 Hz). */
 export const TICK = 1 / 60;
@@ -60,20 +60,51 @@ export const MELEE: Record<MeleeId, MeleeDef> = {
 export const CHEST_WEAPON_CHANCE = 0.55;
 
 export const ZOMBIE = {
-  radius: 0.3,
   hp: 50,
   hpPerWave: 0.08,
   speed: 1.3,
   speedPerWave: 0.03,
   maxExtraSpeed: 0.6,
-  damage: 9,
-  attackCooldown: 0.9,
   attackRange: 0.7,
-  wallDamage: 12,
   aggroRadius: 7,
   ammoDropChance: 0.3,
   ammoDropAmount: 8,
 };
+
+export interface ZombieKindDef {
+  label: string;
+  /** Multiplicadores sobre ZOMBIE (vida y velocidad). */
+  hp: number;
+  speed: number;
+  radius: number;
+  damage: number;
+  wallDamage: number;
+  attackCooldown: number;
+  /** Cuánto le mueven los golpes (1 = normal). */
+  knockback: number;
+  /** Oleada desde la que aparece y su peso en el sorteo. */
+  fromWave: number;
+  weight: number;
+}
+
+export const ZOMBIE_KINDS: Record<ZombieKind, ZombieKindDef> = {
+  walker: { label: 'Zombie', hp: 1, speed: 1, radius: 0.3, damage: 9, wallDamage: 12, attackCooldown: 0.9, knockback: 1, fromWave: 1, weight: 1 },
+  runner: { label: 'Corredor', hp: 0.45, speed: 1.75, radius: 0.26, damage: 6, wallDamage: 6, attackCooldown: 0.6, knockback: 1.3, fromWave: 2, weight: 0.35 },
+  exploder: { label: 'Explosivo', hp: 0.7, speed: 0.95, radius: 0.32, damage: 0, wallDamage: 0, attackCooldown: 1, knockback: 1, fromWave: 4, weight: 0.16 },
+  spitter: { label: 'Escupidor', hp: 0.8, speed: 0.85, radius: 0.3, damage: 6, wallDamage: 6, attackCooldown: 1, knockback: 1, fromWave: 5, weight: 0.15 },
+  brute: { label: 'Bruto', hp: 4.5, speed: 0.65, radius: 0.44, damage: 22, wallDamage: 45, attackCooldown: 1.3, knockback: 0.2, fromWave: 6, weight: 0.1 },
+  // El jefe no sale en el sorteo: aparece una vez en la última oleada.
+  boss: { label: 'Bruto gigante', hp: 1, speed: 0.6, radius: 0.48, damage: 35, wallDamage: 120, attackCooldown: 1.5, knockback: 0, fromWave: 99, weight: 0 },
+};
+
+/** Explosivo: revienta al morir o al tocar una defensa o a un jugador. */
+export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombieDamage: 40, triggerRange: 0.15 };
+
+/** Escupidor: se queda a distancia y lanza ácido por encima de los muros. */
+export const SPITTER = { range: 7, keepAway: 4.5, cooldown: 2.8, flight: 0.9, radius: 0.8, damage: 12, objectDamage: 10 };
+
+/** Jefe de la última oleada. */
+export const BOSS = { hp: 2600, stompEvery: 8, stompRadius: 3, stompObjectDamage: 80, stompPlayerDamage: 15, calls: 3 };
 
 export const WAVES = {
   baseCount: 5,

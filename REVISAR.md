@@ -90,6 +90,24 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 14. **Tejado de las bases:** se queda como en cualquier edificio (se quita al entrar o al acercarte a la puerta).
 15. **Munición de las armas nuevas:** se queda así (8 cartuchos con la escopeta, 6 balas con el rifle).
 
+## Hito 3 (8-12-2026)
+
+### Hecho
+- **Menú de pausa** con Escape: continuar, reiniciar en la misma base o salir al menú. Reiniciar y salir piden confirmación. La partida se pausa sola al cambiar de pestaña.
+- **Comisaría:** la calle del taller la atravesaba; ahora pasa por su lado este.
+- **Cuatro zombies nuevos**, que entran poco a poco y ganan peso en cada oleada:
+  - **Corredor** (oleada 2): rápido y frágil.
+  - **Explosivo** (oleada 4): barriga naranja. Revienta al tocar una defensa o a un jugador, o al morir, y daña a todo lo que tiene cerca, también a otros zombies. Mejor matarlo de lejos.
+  - **Escupidor** (oleada 5): se queda a 4–7 casillas y lanza ácido por encima de los muros. El ácido cae donde estabas al lanzarlo, con un círculo verde que avisa: si te mueves, lo esquivas. Si te acercas, retrocede.
+  - **Bruto** (oleada 6): grande, lento, con mucha vida; casi no retrocede con los golpes y destroza defensas.
+- **Jefe, el bruto gigante:** sale a mitad de la última oleada, con su barra de vida arriba. Cada 8 s, si tiene a alguien cerca, da un pisotón que daña las defensas y a los jugadores de alrededor y llama a 3 corredores.
+- **Noche:** anochece al empezar cada oleada y amanece en la pausa. Te ves en un círculo de luz y llevas una linterna que alumbra hacia el ratón. Dan luz las farolas (nuevas, en las aceras), las torretas, las trampas de fuego encendidas, los fogonazos, las explosiones y el ácido. Con 50 zombies en pantalla va a más de 100 fps.
+
+### Para decidir
+16. **La partida dura 20 oleadas, no 10.** Al preguntarte por el jefe te dije que eran 10 y me equivoqué. El jefe sale en la última, la 20. ¿Lo dejamos ahí, ponemos además un primer jefe en la 10 o acortamos la partida a 10 oleadas?
+17. **Escupidores.** Desde dentro de un edificio no puedes dispararles, y ellos a ti sí, por encima del muro. Hay que salir a por ellos. ¿Te parece bien así o prefieres que no escupan por encima de los muros?
+18. **Oscuridad.** Fuera de la luz se ve todavía la silueta de las cosas. ¿Más oscuro, menos o así?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

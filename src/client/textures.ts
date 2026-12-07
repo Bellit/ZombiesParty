@@ -3,6 +3,7 @@ import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
 import { generateDefenseTextures } from './defenses';
 import { generateProps } from './props';
+import { generateZombieTextures } from './zombies';
 import { generateWalls } from './walls';
 import { make, OUTLINE, px, shade, type G } from './pixel';
 
@@ -193,7 +194,6 @@ export function generateTextures(scene: Phaser.Scene): void {
   // ---- Personajes (dos fotogramas de andar cada uno)
   for (let f = 0; f < 2; f++) {
     make(scene, `player_${f}`, 24, 42, (g) => drawPlayer(g, f));
-    make(scene, `zombie_${f}`, 26, 42, (g) => drawZombie(g, f));
   }
   make(scene, 'player_dead', 42, 24, (g) => {
     px(g, 2, 8, 38, 12, OUTLINE);
@@ -345,8 +345,29 @@ export function generateTextures(scene: Phaser.Scene): void {
   });
 
   generateDefenseTextures(scene);
+  generateZombieTextures(scene);
   generateProps(scene);
   generateWalls(scene);
+
+  // Farola: poste fino con brazo y luminaria; y el brillo de la bombilla de noche.
+  make(scene, 'lamp', 22, 70, (g) => {
+    px(g, 3, 66, 8, 4, OUTLINE);
+    px(g, 4, 66, 6, 3, 0x4a4f58);
+    px(g, 5, 8, 4, 60, OUTLINE);
+    px(g, 6, 9, 2, 58, 0x6c727b);
+    px(g, 6, 9, 1, 58, 0x8a909c);
+    px(g, 5, 4, 14, 5, OUTLINE);
+    px(g, 6, 5, 12, 3, 0x5a5f68);
+    px(g, 13, 7, 8, 5, OUTLINE);
+    px(g, 14, 8, 6, 2, 0x3a3f47);
+    px(g, 14, 10, 6, 1, 0xfff1b0);
+  });
+  make(scene, 'lamp_glow', 24, 16, (g) => {
+    g.fillStyle(0xffe9a0, 0.35);
+    g.fillEllipse(12, 8, 24, 16);
+    g.fillStyle(0xfff6d0, 0.8);
+    g.fillEllipse(12, 8, 10, 6);
+  });
 
   // Partícula de 1 px que se escala.
   make(scene, 'px', 2, 2, (g) => px(g, 0, 0, 2, 2, 0xffffff));
@@ -392,33 +413,3 @@ function drawPlayer(g: G, frame: number): void {
   px(g, 14, 4, 6, 2, 0xb8403c);
 }
 
-function drawZombie(g: G, frame: number): void {
-  const skin = 0x8fc46a;
-  const skinDark = 0x6a9c4c;
-  const shirt = 0x8a6fb0;
-  const shirtDark = 0x6a5390;
-  const pants = 0x5a4a3a;
-  const legA = frame === 0 ? 0 : 2;
-  const legB = frame === 0 ? 2 : 0;
-  px(g, 5, 3, 12, 15, OUTLINE);
-  px(g, 3, 16, 16, 15, OUTLINE);
-  px(g, 17, 17, 9, 6, OUTLINE); // brazos estirados
-  px(g, 5, 29, 5, 12 - legA, OUTLINE);
-  px(g, 12, 29, 5, 12 - legB, OUTLINE);
-  px(g, 6, 30, 3, 9 - legA, pants);
-  px(g, 13, 30, 3, 9 - legB, pants);
-  px(g, 4, 17, 14, 13, shirt);
-  px(g, 4, 26, 14, 4, shirtDark);
-  px(g, 8, 27, 2, 3, skinDark); // rotos
-  px(g, 13, 22, 3, 2, skinDark);
-  px(g, 18, 18, 7, 2, skin);
-  px(g, 18, 20, 7, 2, skinDark);
-  px(g, 6, 4, 10, 13, skin);
-  px(g, 6, 4, 10, 2, skinDark);
-  px(g, 11, 9, 2, 2, 0xd94c4c);
-  px(g, 14, 9, 2, 2, 0xd94c4c);
-  px(g, 10, 13, 6, 2, OUTLINE);
-  px(g, 11, 13, 1, 1, 0xf2efe4);
-  px(g, 14, 13, 1, 1, 0xf2efe4);
-  px(g, 7, 6, 2, 3, skinDark);
-}

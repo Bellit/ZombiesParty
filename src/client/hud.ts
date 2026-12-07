@@ -137,6 +137,11 @@ export class Hud {
     if (worn && !this.wornWarned) this.toast(`${m.label}: a punto de romperse. Repárala en el banco de trabajo`);
     this.wornWarned = worn;
 
+    // Barra del jefe mientras está vivo.
+    const boss = world.zombies.find((z) => z.kind === 'boss' && z.hp > 0);
+    $('boss').hidden = !boss;
+    if (boss) this.style('boss-fill', 'transform', `scaleX(${boss.hp / boss.maxHp})`);
+
     const label = $('phase-label');
     if (world.phase === 'prep') {
       const next = world.wave + 1;

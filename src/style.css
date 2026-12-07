@@ -312,6 +312,22 @@ kbd {
   background: var(--accent);
 }
 
+#boss {
+  margin-top: 10px;
+  font-weight: 700;
+  color: #ff8a6a;
+}
+
+.bar.boss-bar {
+  width: min(420px, 80vw);
+  height: 16px;
+  margin: 4px auto 0;
+}
+
+#boss-fill {
+  background: linear-gradient(#e0503a, #a8332a);
+}
+
 #phase-label {
   font-size: 1.4rem;
   font-weight: 700;

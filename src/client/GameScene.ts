@@ -19,10 +19,13 @@ import { PROP_H, propLook } from './props';
 import { Face, type FaceId, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
 import { Roofs } from './roofs';
+import { ZOMBIE_SCALE, zombieKey } from './zombies';
+import { type Light, Lighting } from './lighting';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
 const FX_DEPTH = 1_000_000;
+const OUTLINE_COLOR = 0x1a1c2c;
 
 interface ActorView {
   shadow: Phaser.GameObjects.Image;
@@ -81,14 +84,19 @@ export class GameScene extends Phaser.Scene {
   private zoneLayers = new Map<string, Phaser.GameObjects.Container>();
   private splats: Phaser.GameObjects.Image[] = [];
   private tracers: Tracer[] = [];
+  /** Ondas de explosiones y pisotones (en casillas). */
+  private rings: { x: number; y: number; r: number; ttl: number; max: number; color: number }[] = [];
   private swings: Swing[] = [];
 
   private bars!: Phaser.GameObjects.Graphics;
   private fx!: Phaser.GameObjects.Graphics;
   private ghost!: Phaser.GameObjects.Image;
   private ghostPreview!: Phaser.GameObjects.Image;
-  private night!: Phaser.GameObjects.Rectangle;
-  private emitters!: Record<'blood' | 'wood' | 'metal' | 'dust' | 'spark' | 'fire', Phaser.GameObjects.Particles.ParticleEmitter>;
+  private lighting!: Lighting;
+  /** Bombillas de las farolas (para encenderlas de noche) y sus puntos de luz. */
+  private lampGlows: Phaser.GameObjects.Image[] = [];
+  private lampLights: Light[] = [];
+  private emitters!: Record<'blood' | 'wood' | 'metal' | 'dust' | 'spark' | 'fire' | 'acid' | 'boom', Phaser.GameObjects.Particles.ParticleEmitter>;
   private keys!: Keys;
 
   private acc = 0;
@@ -123,11 +131,9 @@ export class GameScene extends Phaser.Scene {
     this.fx = this.add.graphics().setDepth(FX_DEPTH + 1);
     this.ghost = this.add.image(0, 0, 'tile_ghost').setOrigin(0.5, 0).setDepth(-800).setVisible(false);
     this.ghostPreview = this.add.image(0, 0, defenseKey('barricade', 0)).setAlpha(0.55).setVisible(false);
-    this.night = this.add
-      .rectangle(0, 0, this.scale.width, this.scale.height, 0x0b1030, 0)
-      .setOrigin(0)
-      .setScrollFactor(0)
-      .setDepth(FX_DEPTH + 10);
+    this.lighting = new Lighting(this, FX_DEPTH + 10);
+    this.events.once('shutdown', () => this.lighting.destroy());
+    this.createLamps();
     this.createEmitters();
     this.setupInput();
     this.setupCamera();
@@ -156,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.zoneLayers = new Map();
     this.splats = [];
     this.tracers = [];
+    this.rings = [];
     this.swings = [];
     this.acc = 0;
     this.buildMode = false;
@@ -221,6 +228,57 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private createLamps(): void {
+    this.lampGlows = [];
+    this.lampLights = [];
+    for (const l of this.world.map.lamps) {
+      const s = toScreen(l.x + 0.5, l.y + 0.5);
+      this.add.image(s.x, s.y + 2, 'lamp').setOrigin(0.3, 1).setDepth(depthOf(l.x + 0.5, l.y + 0.5));
+      this.lampGlows.push(
+        this.add.image(s.x + 10, s.y - 58, 'lamp_glow').setDepth(FX_DEPTH + 11).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD),
+      );
+      this.lampLights.push({ x: s.x + 8, y: s.y + 6, r: 100, power: 0.85 });
+    }
+  }
+
+  /** De noche en las oleadas; amanece en la pausa. Juntamos todas las luces del momento. */
+  private updateLighting(time: number, dt: number): void {
+    this.lighting.fade(this.world.phase === 'wave' ? 0.86 : 0, dt);
+    const dark = this.lighting.darkness;
+    for (const gl of this.lampGlows) gl.setAlpha(dark);
+    if (dark <= 0.01) {
+      this.lighting.draw([]);
+      return;
+    }
+    const lights: Light[] = [...this.lampLights];
+    for (const p of this.world.players.values()) {
+      const s = toScreen(p.x, p.y);
+      lights.push({ x: s.x, y: s.y - 6, r: p.alive ? 105 : 60, power: 0.95 });
+      if (!p.alive) continue;
+      // Linterna hacia donde apunta (el ángulo en pantalla).
+      const a = toScreen(p.aimX, p.aimY);
+      lights.push({ x: s.x, y: s.y - 8, r: 280, power: 0.9, angle: Math.atan2(a.y - s.y, a.x - s.x) });
+    }
+    for (const [i, o] of this.world.objects) {
+      if (o.kind !== 'turret' && o.kind !== 'fireTrap') continue;
+      const [cx, cy] = this.world.cellOf(i);
+      const s = toScreen(cx + 0.5, cy + 0.5);
+      if (o.kind === 'turret') lights.push({ x: s.x, y: s.y, r: 55, power: 0.5 });
+      else if ((o.burn ?? 0) > 0) lights.push({ x: s.x, y: s.y, r: 120 + Math.sin(time * 20 + i) * 10, power: 1 });
+    }
+    for (const t of this.tracers) if (t.flash) lights.push({ x: t.x0, y: t.y0 + GUN_HEIGHT, r: 110, power: 0.8 });
+    for (const r of this.rings) {
+      const s = toScreen(r.x, r.y);
+      lights.push({ x: s.x, y: s.y, r: 260, power: r.ttl / r.max });
+    }
+    for (const sp of this.world.spits) {
+      const t = Math.min(1, sp.t / sp.dur);
+      const s = toScreen(sp.x0 + (sp.x1 - sp.x0) * t, sp.y0 + (sp.y1 - sp.y0) * t);
+      lights.push({ x: s.x, y: s.y, r: 40, power: 0.6 });
+    }
+    this.lighting.draw(lights);
+  }
+
   private createWalls(): void {
     const o = wallOrigin();
     const w = this.world;
@@ -273,6 +331,8 @@ export class GameScene extends Phaser.Scene {
       dust: mk([0xb9a98a, 0x9a8c70], { gravityY: -20, speed: { min: 10, max: 40 }, angle: { min: 0, max: 360 }, scale: { start: 2.5, end: 0 } }),
       spark: mk([0xffe08a, 0xffb347], { lifespan: { min: 100, max: 220 }, gravityY: 0, speed: { min: 60, max: 160 }, angle: { min: 0, max: 360 } }),
       fire: mk([0xffd860, 0xff8a2a, 0xe0401f], { gravityY: -120, speed: { min: 10, max: 45 }, angle: { min: 240, max: 300 }, lifespan: { min: 250, max: 500 }, scale: { start: 3, end: 0 } }),
+      acid: mk([0x9cff4a, 0x7ad83a, 0xd8ff8a], { speed: { min: 30, max: 110 }, scale: { start: 2, end: 0.4 } }),
+      boom: mk([0xffe08a, 0xff8a2a, 0xe0401f, 0x5a5050], { gravityY: 60, speed: { min: 60, max: 260 }, angle: { min: 0, max: 360 }, lifespan: { min: 300, max: 700 }, scale: { start: 4, end: 0 } }),
     };
     this.searchPrompt = this.add
       .text(0, 0, '', { fontFamily: '"Pixelify Sans", monospace', fontSize: '11px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
@@ -295,9 +355,8 @@ export class GameScene extends Phaser.Scene {
     const pad = 160;
     cam.setBounds(-H * (TILE_W / 2) - pad, -pad, (W + H) * (TILE_W / 2) + pad * 2, (W + H) * (TILE_H / 2) + pad * 2);
     cam.setZoom(this.zoomFor());
-    const onResize = (size: Phaser.Structs.Size) => {
+    const onResize = () => {
       cam.setZoom(this.zoomFor());
-      this.night.setSize(size.width, size.height);
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
@@ -505,10 +564,36 @@ export class GameScene extends Phaser.Scene {
       }
       case 'zombieDied': {
         const s = toScreen(e.x, e.y);
-        this.emitters.blood.explode(14, s.x, s.y - 12);
+        const big = e.kind === 'brute' || e.kind === 'boss';
+        this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
         this.addSplat(s.x, s.y);
+        if (e.kind === 'boss') this.hud.banner('¡El bruto gigante ha caído!', 'Acaba con los que quedan');
         break;
       }
+      case 'explosion': {
+        const s = toScreen(e.x, e.y);
+        this.emitters.boom.explode(50, s.x, s.y - 12);
+        this.addSplat(s.x, s.y, 0x2a2420);
+        this.rings.push({ x: e.x, y: e.y, r: e.r, ttl: 0.3, max: 0.3, color: 0xffb347 });
+        this.shake(e.x, e.y, 0.012);
+        break;
+      }
+      case 'acid': {
+        const s = toScreen(e.x, e.y);
+        this.emitters.acid.explode(16, s.x, s.y - 4);
+        this.addSplat(s.x, s.y, 0x7ad83a);
+        break;
+      }
+      case 'stomp': {
+        const s = toScreen(e.x, e.y);
+        this.emitters.dust.explode(40, s.x, s.y);
+        this.rings.push({ x: e.x, y: e.y, r: e.r, ttl: 0.45, max: 0.45, color: 0xd8c8a0 });
+        this.shake(e.x, e.y, 0.02);
+        break;
+      }
+      case 'bossSpawned':
+        this.hud.banner('¡Bruto gigante!', 'Pisotea las defensas y llama a los corredores', true);
+        break;
       case 'objectHit': {
         const v = this.objectViews.get(this.world.idx(e.cx, e.cy));
         if (v) v.shake = 0.15;
@@ -614,8 +699,17 @@ export class GameScene extends Phaser.Scene {
       : this.emitters.wood;
   }
 
-  private addSplat(x: number, y: number): void {
+  /** Sacude la cámara si el golpe ha sido cerca del jugador. */
+  private shake(x: number, y: number, intensity: number): void {
+    const me = this.world.players.get(this.localId);
+    if (!me) return;
+    const d = Math.hypot(me.x - x, me.y - y);
+    if (d < 12) this.cameras.main.shake(220, intensity * (1 - d / 12));
+  }
+
+  private addSplat(x: number, y: number, tint?: number): void {
     const img = this.add.image(x, y, 'splat').setDepth(-700).setFlipX(Math.random() < 0.5);
+    if (tint !== undefined) img.setTint(tint);
     this.splats.push(img);
     if (this.splats.length > 60) this.splats.shift()?.destroy();
     this.tweens.add({ targets: img, alpha: 0, delay: 12000, duration: 2000, onComplete: () => img.destroy() });
@@ -649,8 +743,7 @@ export class GameScene extends Phaser.Scene {
     this.fadeOccluders();
     const me = this.world.players.get(this.localId);
     if (me) this.roofs.update(me.x, me.y, dt);
-    const target = this.world.phase === 'wave' ? 0.45 : 0;
-    this.night.fillAlpha += (target - this.night.fillAlpha) * Math.min(1, dt * 1.5);
+    this.updateLighting(time, dt);
   }
 
   private syncObjects(dt = 0): void {
@@ -844,7 +937,10 @@ export class GameScene extends Phaser.Scene {
       seen.add(z.id);
       let v = this.zombieViews.get(z.id);
       if (!v) {
-        v = this.makeActor('zombie_0', false);
+        v = this.makeActor(zombieKey(z.kind, 0), false);
+        const scale = ZOMBIE_SCALE[z.kind];
+        v.body.setScale(scale);
+        v.shadow.setScale((z.r / 0.3) * Math.max(1, scale * 0.8));
         this.zombieViews.set(z.id, v);
       }
       const s = toScreen(z.x, z.y);
@@ -854,7 +950,7 @@ export class GameScene extends Phaser.Scene {
       const sway = z.attacking ? Math.sin(time * 18) * 2 : 0;
       v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
       v.body
-        .setTexture(`zombie_${frame}`)
+        .setTexture(zombieKey(z.kind, frame))
         .setPosition(s.x + sway, s.y)
         .setDepth(depth);
       const sdx = z.vx - z.vy;
@@ -908,6 +1004,34 @@ export class GameScene extends Phaser.Scene {
         g.fillCircle(t.x0, t.y0, 3);
       }
     }
+    // Escupitajos: bola verde que vuela en parábola, con su sombra en el suelo.
+    for (const sp of this.world.spits) {
+      const t = Math.min(1, sp.t / sp.dur);
+      const x = sp.x0 + (sp.x1 - sp.x0) * t;
+      const y = sp.y0 + (sp.y1 - sp.y0) * t;
+      const s = toScreen(x, y);
+      const h = 20 + Math.sin(t * Math.PI) * 70;
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(s.x, s.y, 10, 5);
+      const land = toScreen(sp.x1, sp.y1);
+      g.lineStyle(1, 0x9cff4a, 0.35 + 0.4 * t);
+      g.strokeEllipse(land.x, land.y, 52, 26);
+      g.fillStyle(OUTLINE_COLOR, 1);
+      g.fillCircle(s.x, s.y - h, 5);
+      g.fillStyle(0x9cff4a, 1);
+      g.fillCircle(s.x, s.y - h, 4);
+      g.fillStyle(0xd8ff8a, 1);
+      g.fillCircle(s.x - 1, s.y - h - 1, 1.5);
+    }
+    // Ondas: elipse isométrica que crece y se apaga.
+    this.rings = this.rings.filter((r) => (r.ttl -= dt) > 0);
+    for (const r of this.rings) {
+      const k = 1 - r.ttl / r.max;
+      const s = toScreen(r.x, r.y);
+      const rad = r.r * k;
+      g.lineStyle(3, r.color, 1 - k);
+      g.strokeEllipse(s.x, s.y, rad * TILE_W * 1.4, rad * TILE_H * 1.4);
+    }
     this.swings = this.swings.filter((s) => (s.ttl -= dt) > 0);
     for (const s of this.swings) {
       const pts: Phaser.Math.Vector2[] = [];
@@ -934,9 +1058,11 @@ export class GameScene extends Phaser.Scene {
       g.fillRect(x - w / 2, y, Math.max(0, w * f), 3);
     };
     for (const z of this.world.zombies) {
-      if (z.hp >= z.maxHp) continue;
+      // El jefe lleva su barra en el marcador.
+      if (z.hp >= z.maxHp || z.kind === 'boss') continue;
       const s = toScreen(z.x, z.y);
-      bar(s.x, s.y - 48, 22, z.hp / z.maxHp, 0x8fc46a);
+      const big = z.kind === 'brute';
+      bar(s.x, s.y - (big ? 58 : 48), big ? 32 : 22, z.hp / z.maxHp, 0x8fc46a);
     }
     for (const [i, o] of this.world.objects) {
       if (o.hp >= o.maxHp) continue;
