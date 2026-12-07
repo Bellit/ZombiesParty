@@ -19,7 +19,7 @@ Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí l
 | Si no vuelves a tiempo | La oleada empieza igual y tienes que volver luchando |
 | Derrota | Cae el **núcleo** de la base. Un jugador muerto reaparece en la siguiente pausa o lo reanima un compañero |
 | Victoria | Oleada final (unas 20) con un jefe y la llegada del rescate. Después se desbloquea un modo infinito |
-| Progresión en partida | Solo la barricada al empezar; el resto de defensas se desbloquea con planos encontrados al saquear (cada uno con una oleada mínima) |
+| Progresión en partida | Solo la barricada al empezar; el resto de defensas se desbloquea con planos encontrados al saquear (cada uno con una oleada mínima: muro de metal y pinchos desde la 1, puerta desde la 3, torreta desde la 6). Los planos son de todo el equipo |
 | Progresión | Desbloqueos entre partidas (armas, defensas, personajes, mapas); cada partida empieza de cero en poder |
 | Enemigos | Variedad progresiva: básico, luego corredor, tanque, explosivo, escupidor… y jefe |
 
@@ -61,7 +61,7 @@ Estado: hecho.
 - [x] Material «electrónica» (para torretas). Botín que reaparece y cajas de munición.
 - [x] Derribar defensas propias (clic derecho; devuelve todo el material si no está dañada).
 - [x] Torreta más grande y visible.
-- [ ] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
+- [x] Planos: al empezar solo hay barricada; el resto se desbloquea con planos que salen al saquear, cada uno con una oleada mínima (torreta desde la 6).
 - [ ] Nuevas fuentes de material: vallas, árboles y arbustos (madera); coches, autobuses y motos (metal, electrónica, gasolina); cofres (armas y munición).
 - [ ] Combustible y trampa de fuego (como plano).
 - [ ] Armas en cofres: escopeta, rifle, hacha y machete.

@@ -170,6 +170,26 @@ export const REPAIR_FRACTION = 0.35;
 
 export const AMMO_PICKUP = 12;
 
+/**
+ * Planos: al empezar solo se construye la barricada; el resto se desbloquea al
+ * encontrar su plano, que sale al romper objetos del mapa. minWave es la primera
+ * oleada en la que puede salir (la que se lucha, o la siguiente durante la pausa).
+ * Los planos son de todo el equipo.
+ */
+export const BLUEPRINTS: Partial<Record<BuildKind, { minWave: number }>> = {
+  metalWall: { minWave: 1 },
+  spikes: { minWave: 1 },
+  door: { minWave: 3 },
+  turret: { minWave: 6 },
+};
+export const STARTING_BUILDS: BuildKind[] = ['barricade'];
+export const BLUEPRINT_DROP = {
+  /** Probabilidad al romper un objeto... */
+  chance: 0.06,
+  /** ...que sube con cada objeto roto sin que salga plano. */
+  pityStep: 0.035,
+};
+
 interface Drop {
   kind: PickupKind;
   min: number;
@@ -229,6 +249,7 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
   metal: 'metal',
   parts: 'electrónica',
   ammo: 'munición',
+  blueprint: 'plano',
 };
 
 /** Texto del coste: «3 madera + 2 metal». */

@@ -286,6 +286,10 @@ export class GameScene extends Phaser.Scene {
 
   private selectBuild(kind: BuildKind): void {
     if (!this.playing) return;
+    if (!this.world.unlocked.has(kind)) {
+      this.hud.toast(`Te falta el plano: ${BUILDABLES[kind].label.toLowerCase()}. Rompe objetos para encontrarlo`);
+      return;
+    }
     this.buildKind = kind;
     this.buildMode = true;
   }
@@ -422,8 +426,19 @@ export class GameScene extends Phaser.Scene {
       case 'pickup': {
         if (e.playerId !== this.localId) break;
         const s = toScreen(e.x, e.y);
-        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', ammo: '#e6c84a' }[e.kind];
+        const color = { wood: '#e0bd85', metal: '#c8d0da', parts: '#7fd99a', ammo: '#e6c84a', blueprint: '#8fbaff' }[e.kind];
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, color);
+        break;
+      }
+      case 'blueprintFound': {
+        const def = BUILDABLES[e.kind];
+        this.hud.banner('¡Plano encontrado!', `Ya puedes construir: ${def.label.toLowerCase()} (tecla ${def.key})`);
+        const p = this.world.players.get(e.playerId);
+        if (p) {
+          const s = toScreen(p.x, p.y);
+          this.floatText(s.x, s.y - 34, `Plano: ${def.label.toLowerCase()}`, '#8fbaff');
+          this.emitters.spark.explode(14, s.x, s.y - 20);
+        }
         break;
       }
       case 'playerHurt':
@@ -690,6 +705,11 @@ export class GameScene extends Phaser.Scene {
       }
       const s = toScreen(k.x, k.y);
       img.setPosition(s.x, s.y - 2 - Math.abs(Math.sin(time * 3 + k.id)) * 3).setDepth(depthOf(k.x, k.y));
+      // Los planos se ven de lejos: más grandes y con un brillo que late.
+      if (k.kind === 'blueprint') {
+        const pulse = 0.5 + 0.5 * Math.sin(time * 6);
+        img.setScale(1.4).setTint(Phaser.Display.Color.GetColor(200 + 55 * pulse, 220 + 35 * pulse, 255));
+      }
     }
     for (const [id, img] of this.pickupViews) {
       if (seen.has(id)) continue;

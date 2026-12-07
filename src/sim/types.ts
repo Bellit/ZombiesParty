@@ -18,7 +18,7 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 
 /** parts = piezas electrónicas (para torretas). */
 export type Resource = 'wood' | 'metal' | 'parts';
-export type PickupKind = Resource | 'ammo';
+export type PickupKind = Resource | 'ammo' | 'blueprint';
 export type LootKind = 'crate' | 'furniture' | 'car' | 'scrap' | 'ammoBox';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret';
 export type ObjectKind = LootKind | BuildKind;
@@ -77,6 +77,8 @@ export interface ZombieState {
 export interface PickupState {
   id: number;
   kind: PickupKind;
+  /** Defensa que desbloquea, si es un plano. */
+  build?: BuildKind;
   amount: number;
   x: number;
   y: number;
@@ -114,6 +116,7 @@ export type GameEvent =
   | { type: 'objectHit'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
   | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
+  | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }
   | { type: 'built'; cx: number; cy: number; kind: BuildKind }

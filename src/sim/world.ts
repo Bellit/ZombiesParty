@@ -12,6 +12,9 @@ import {
   TURRET,
   WAVES,
   ZOMBIE,
+  BLUEPRINT_DROP,
+  BLUEPRINTS,
+  STARTING_BUILDS,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -62,6 +65,10 @@ export class World {
   timer = 0;
   kills = 0;
   time = 0;
+  /** Defensas que el equipo sabe construir (planos encontrados). */
+  readonly unlocked = new Set<BuildKind>(STARTING_BUILDS);
+  /** Objetos rotos desde el último plano (sube la probabilidad del siguiente). */
+  private blueprintMisses = 0;
 
   private toSpawn = 0;
   private spawnTimer = 0;
@@ -416,6 +423,9 @@ export class World {
     }
 
     const def = BUILDABLES[a.kind];
+    if (!this.unlocked.has(a.kind)) {
+      return { ok: false, repair: false, reason: `Te falta el plano: ${def.label.toLowerCase()}` };
+    }
     const z = this.base.zone;
     if (a.cx < z.x0 || a.cx > z.x1 || a.cy < z.y0 || a.cy > z.y1) {
       return { ok: false, repair: false, reason: 'Solo se construye dentro de la base' };
@@ -800,12 +810,35 @@ export class World {
         this.dropPickup(drop.kind, amount, cx + 0.5, cy + 0.5);
       }
     }
+    this.maybeDropBlueprint(cx + 0.5, cy + 0.5);
   }
 
-  private dropPickup(kind: PickupKind, amount: number, x: number, y: number): void {
-    const p = {
+  /** Planos que aún pueden salir: sin desbloquear, sin tirar ya y con su oleada alcanzada. */
+  availableBlueprints(): BuildKind[] {
+    const wave = this.phase === 'prep' ? this.wave + 1 : this.wave;
+    const onGround = new Set(this.pickups.filter((k) => k.kind === 'blueprint').map((k) => k.build));
+    return (Object.entries(BLUEPRINTS) as [BuildKind, { minWave: number }][])
+      .filter(([kind, bp]) => !this.unlocked.has(kind) && !onGround.has(kind) && wave >= bp.minWave)
+      .map(([kind]) => kind);
+  }
+
+  private maybeDropBlueprint(x: number, y: number): void {
+    const options = this.availableBlueprints();
+    if (options.length === 0) return;
+    const chance = BLUEPRINT_DROP.chance + BLUEPRINT_DROP.pityStep * this.blueprintMisses;
+    if (this.rng.next() >= chance) {
+      this.blueprintMisses++;
+      return;
+    }
+    this.blueprintMisses = 0;
+    this.dropPickup('blueprint', 1, x, y, this.rng.pick(options));
+  }
+
+  private dropPickup(kind: PickupKind, amount: number, x: number, y: number, build?: BuildKind): void {
+    const p: PickupState = {
       id: this.nextId++,
       kind,
+      build,
       amount,
       x: x + this.rng.range(-0.45, 0.45),
       y: y + this.rng.range(-0.45, 0.45),
@@ -820,6 +853,11 @@ export class World {
       const { p, d } = this.nearestPlayer(k.x, k.y);
       if (!p) return true;
       if (d < PLAYER.pickupRadius) {
+        if (k.kind === 'blueprint') {
+          this.unlocked.add(k.build!);
+          this.events.push({ type: 'blueprintFound', playerId: p.id, kind: k.build! });
+          return false;
+        }
         if (k.kind === 'ammo') p.ammo = Math.min(PLAYER.maxAmmo, p.ammo + k.amount);
         else p.inventory[k.kind] += k.amount;
         this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y });

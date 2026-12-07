@@ -289,6 +289,20 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 11, 3, 1, 1, 0xd94c4c);
   });
 
+  // Plano: hoja azul con dibujo blanco y una esquina doblada.
+  make(scene, 'pk_blueprint', 18, 14, (g) => {
+    px(g, 0, 0, 18, 14, OUTLINE);
+    px(g, 1, 1, 16, 12, 0x2f6fd0);
+    px(g, 1, 1, 16, 2, 0x5a95ea);
+    px(g, 3, 4, 8, 1, 0xdbe9ff);
+    px(g, 3, 4, 1, 6, 0xdbe9ff);
+    px(g, 3, 9, 8, 1, 0xdbe9ff);
+    px(g, 10, 4, 1, 6, 0xdbe9ff);
+    px(g, 12, 6, 3, 1, 0xdbe9ff);
+    px(g, 12, 8, 3, 1, 0xdbe9ff);
+    px(g, 14, 10, 3, 3, 0x1d4c96);
+  });
+
   generateDefenseTextures(scene);
 
   // Partícula de 1 px que se escala.

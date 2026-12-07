@@ -113,7 +113,13 @@ export class Hud {
       const affordable = (Object.entries(BUILDABLES[kind].cost) as [Resource, number][]).every(
         ([r, n]) => p.inventory[r] >= n,
       );
-      btn.classList.toggle('short', !affordable);
+      const locked = !world.unlocked.has(kind);
+      btn.classList.toggle('short', !affordable && !locked);
+      if (btn.classList.contains('locked') !== locked) {
+        btn.classList.toggle('locked', locked);
+        btn.querySelector('small')!.textContent = locked ? 'sin plano' : costLabel(BUILDABLES[kind].cost);
+        btn.title = locked ? 'Rompe objetos del mapa para encontrar su plano' : BUILDABLES[kind].hint;
+      }
     }
 
     this.tick('banner', 'bannerTimer', dt);
