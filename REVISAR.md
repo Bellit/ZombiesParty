@@ -59,12 +59,17 @@ Dudas y decisiones pendientes que han ido saliendo mientras trabajaba. Marca lo 
 - **Minimapa** en la esquina superior derecha: tú en azul, los zombies en rojo y la base en amarillo.
 - Con el mapa grande, los zombies de cada oleada solo entran por los puntos a menos de 48 casillas de tu base. Si no, tardarían demasiado en llegar.
 
-### Para decidir
-8. **Munición compartida.** Las tres armas de fuego usan la misma munición. ¿Te vale o quieres munición distinta para la escopeta y el rifle?
-9. **Perder armas.** Ahora las armas de fuego se acumulan y el arma cuerpo a cuerpo se sustituye (la vieja desaparece). ¿Quieres que la vieja se quede en el suelo para poder volver a cogerla?
-10. **Tamaño del mapa y de las bases.** Con 80×80 hay bastante camino entre barrios. ¿Lo notas bien en 60 s de pausa o quieres que la pausa dure más, o más botín cerca de las bases?
-11. **Bases nuevas.** El mapa tiene sitio para 2–3 bases más (supermercado, iglesia, granero). ¿Las añadimos ya o en el hito 4?
-12. **Tejados.** Las casas se ven por dentro (sin tejado), lo que va bien para saquear. ¿Quieres tejados que se quiten al entrar?
+### Decisiones (repasadas el 7-12-2026)
+8. **Munición por tipo.** Balas de pistola, cartuchos de escopeta y balas de rifle por separado. Las cajas y los cofres dan de cada tipo.
+9. **Varias armas cuerpo a cuerpo.** Se llevan todas las que encuentres y se cambia entre ellas. Se desgastan con el uso, se reparan en un **banco de trabajo** y se pueden soltar para que las coja un compañero.
+   - El banco de trabajo es una construcción nueva que se desbloquea con plano (desde la oleada 1).
+10. **Pausa de 90 segundos** entre oleadas.
+11. **Bases nuevas** (supermercado, iglesia, granero): en el hito 4.
+12. **Tejados** en los edificios, que se vuelven transparentes al entrar o al acercarte a la puerta.
+
+### Por decidir más adelante
+- ¿El bate de serie también se desgasta o es el arma de emergencia que nunca se rompe? (Propuesta: no se rompe.)
+- ¿Qué cuesta reparar en el banco? (Propuesta: madera para el bate, metal para el hacha y el machete.)
 
 ## Ideas para más adelante
 

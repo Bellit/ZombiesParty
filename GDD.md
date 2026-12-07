@@ -3,7 +3,7 @@
 Juego de navegador cooperativo (1 jugador al principio; objetivo final de 2 a 4 jugadores) de supervivencia a oleadas de zombies, con vista isométrica.
 
 ## Concepto
-Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí llegan oleadas de zombies. Entre oleada y oleada hay **60 segundos** para salir, saquear materiales y volver para reparar o construir defensas.
+Al empezar la partida eliges una de las 4 o 5 bases del mapa. A partir de ahí llegan oleadas de zombies. Entre oleada y oleada hay **90 segundos** para salir, saquear materiales y volver para reparar o construir defensas.
 
 ## Jugabilidad
 
@@ -70,8 +70,15 @@ Estado: hecho.
 
 El núcleo de la base como condición de derrota queda para más adelante (de momento se pierde al morir). Las decisiones están en [REVISAR.md](REVISAR.md).
 
+## Hito 2b — Armas y edificios
+- [ ] Munición por tipo: pistola, escopeta y rifle.
+- [ ] Varias armas cuerpo a cuerpo con desgaste; se sueltan para un compañero.
+- [ ] Banco de trabajo (plano) para reparar las armas.
+- [ ] Pausa de 90 s.
+- [ ] Tejados que se vuelven transparentes al entrar.
+
 ## Hitos siguientes (orientativo)
 3. Nuevos tipos de zombie, oleada final con jefe, noche e iluminación.
-4. Mapa completo con 4–5 bases diferenciadas, menús y desbloqueos.
+4. Bases nuevas (supermercado, iglesia, granero) hasta 5, diferenciadas, menús y desbloqueos.
 5. Multijugador con Colyseus y salas con código.
 6. Arte definitivo, sonido y despliegue.
