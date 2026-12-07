@@ -243,7 +243,7 @@ export class GameScene extends Phaser.Scene {
 
   /** De noche en las oleadas; amanece en la pausa. Juntamos todas las luces del momento. */
   private updateLighting(time: number, dt: number): void {
-    this.lighting.fade(this.world.phase === 'wave' ? 0.86 : 0, dt);
+    this.lighting.fade(this.world.phase === 'wave' ? 0.94 : 0, dt);
     const dark = this.lighting.darkness;
     for (const gl of this.lampGlows) gl.setAlpha(dark);
     if (dark <= 0.01) {

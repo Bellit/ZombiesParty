@@ -20,7 +20,7 @@ export interface Light {
 }
 
 /** Color de la noche cerrada (se multiplica sobre la escena). */
-const NIGHT_COLOR = 0x161c3c;
+const NIGHT_COLOR = 0x070918;
 const ROUND = 'light_round';
 const CONE = 'light_cone';
 const TEX = 256;
