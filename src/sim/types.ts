@@ -207,6 +207,8 @@ export interface ZombieState {
   /** Tiempo buscando por la zona, y tiempo sin verte mientras te persigue. */
   searchT: number;
   lostT: number;
+  /** Zombi duro con nombre (misiones y eventos). */
+  elite?: string;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
@@ -356,6 +358,10 @@ export type GameEvent =
   | { type: 'extracted'; playerId: string; exit: string }
   /** Experiencia ganada (en una salida). */
   | { type: 'xp'; playerId: string; n: number; x: number; y: number; l: number }
+  /** Misiones: pista encontrada, misión cumplida y evento de la salida. */
+  | { type: 'missionFound'; id: string; title: string; text: string; story: boolean }
+  | { type: 'missionDone'; id: string; title: string; after?: string }
+  | { type: 'raidEvent'; text: string }
   | { type: 'gameOver'; won: boolean };
 
 export interface ActionCheck {

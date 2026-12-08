@@ -91,6 +91,17 @@ export class Minimap {
       c.fillStyle = e.fuel > 0 ? '#b8f05a' : '#4ad07a';
       c.fillRect(Math.floor(p.x) - 2, Math.floor(p.y) - 2, 5, 5);
     }
+    // Misiones descubiertas (rosa) y la caja del avión (naranja).
+    const marks: { x: number; y: number; c: string }[] = [];
+    for (const ms of w.missions) if (ms.found && !ms.done && ms.mark) marks.push({ ...ms.mark, c: ms.story ? '#f0d040' : '#f0a8e0' });
+    if (w.eventMark) marks.push({ ...w.eventMark, c: '#f0a060' });
+    for (const mk of marks) {
+      const p = this.pos(mk.x, mk.y);
+      c.fillStyle = '#1a1c2c';
+      c.fillRect(Math.floor(p.x) - 3, Math.floor(p.y) - 3, 7, 7);
+      c.fillStyle = mk.c;
+      c.fillRect(Math.floor(p.x) - 2, Math.floor(p.y) - 2, 5, 5);
+    }
     // En una salida solo ves los zombies cercanos (o los de la horda).
     const meNow = w.players.get(playerId);
     c.fillStyle = '#e05050';

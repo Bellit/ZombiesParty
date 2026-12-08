@@ -15,10 +15,25 @@ export const BAG_IDS: BagId[] = ['fanny', ...BAG_TYPES.flatMap((t) => [1, 2, 3].
 /** Planos de armas: se encuentran en las salidas y se fabrican en la armería. */
 export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle';
 export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle'];
+/** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
+export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter';
+export const QUEST_LABEL: Record<QuestId, string> = {
+  q_insulin: 'Insulina',
+  q_photo: 'Foto de familia',
+  q_keys: 'Llaves del taller',
+  q_diary: 'Diario del cura',
+  q_tape: 'Cinta de vídeo',
+  q_ring: 'Anillo de boda',
+  q_cashbox: 'Caja del dinero',
+  q_radio: 'Radio de la policía',
+  q_map: 'Mapa con marcas',
+  q_letter: 'Carta sin abrir',
+};
+export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';
-export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | PlanId | `gun_${GunId}` | `melee_${MeleeId}`;
+export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | PlanId | QuestId | `gun_${GunId}` | `melee_${MeleeId}`;
 
-export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee' | 'plan';
+export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee' | 'plan' | 'quest';
 
 export interface ItemDef {
   label: string;
@@ -117,6 +132,7 @@ export const WEIGHT: Record<ItemId, number> = {
   hiker1: 1.2, hiker2: 1.4, hiker3: 1.6,
   military1: 1.5, military2: 1.7, military3: 2,
   plan_machete: 0.05, plan_axe: 0.05, plan_shotgun: 0.05, plan_rifle: 0.05,
+  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' ? 2 : 0.2])) as Record<QuestId, number>),
   jacket: 1.5, helmet: 1.2, vest: 4,
   gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5,
   melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8,
@@ -185,6 +201,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   plan_axe: { label: 'Plano: hacha', kind: 'plan', stack: 1 },
   plan_shotgun: { label: 'Plano: escopeta', kind: 'plan', stack: 1 },
   plan_rifle: { label: 'Plano: rifle', kind: 'plan', stack: 1 },
+  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, { label: QUEST_LABEL[q], kind: 'quest', stack: 1 }])) as Record<QuestId, ItemDef>),
   jacket: { label: 'Chaqueta', kind: 'armor', stack: 1 },
   helmet: { label: 'Casco', kind: 'armor', stack: 1 },
   vest: { label: 'Chaleco', kind: 'armor', stack: 1 },
@@ -207,6 +224,7 @@ export const ITEM_COLOR: Record<ItemKind, number> = {
   gun: 0x3a3f47,
   melee: 0x9a6a3a,
   plan: 0x8fbaff,
+  quest: 0xf0a8e0,
 };
 
 export const isConsumable = (id: ItemId): id is ConsumableId => ITEMS[id].kind === 'consumable';

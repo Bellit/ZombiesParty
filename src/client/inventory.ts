@@ -38,6 +38,7 @@ const ICON: Record<ItemId, string> = {
   sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
   hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
+  q_insulin: '💊', q_photo: '🖼', q_keys: '🔑', q_diary: '📓', q_tape: '📼', q_ring: '💍', q_cashbox: '💰', q_radio: '📻', q_map: '🗺', q_letter: '✉',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
   gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫',
   melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪',

@@ -63,6 +63,10 @@ export interface Progress {
   orders: ItemStack[];
   /** Lo que no cupo en el almacén: espera junto a la puerta y no deja salir hasta recogerlo o tirarlo. */
   pile: ItemStack[];
+  /** Pasos de la historia principal cumplidos en el pueblo (3 = terminada). */
+  story: number;
+  /** Zonas abiertas además del pueblo. */
+  zones: string[];
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -213,6 +217,8 @@ function empty(): Progress {
     basePaid: {},
     orders: [],
     pile: [],
+    story: 0,
+    zones: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

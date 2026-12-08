@@ -58,6 +58,8 @@ export interface MapDef {
   /** Puertas de los edificios (huecos en la pared). */
   doors: Vec[];
   /** Edificios: rectángulo (paredes incluidas), estilo y puertas. Para los tejados. */
+  /** Sitios con nombre (edificios) para las misiones. */
+  places?: PlaceDef[];
   buildings: {
     r: Rect;
     style: WallStyleId;
@@ -96,6 +98,28 @@ interface Building {
   floors?: number;
   /** Sitios donde rebuscar propios del edificio (en cada planta): armarios, estanterías... */
   extra?: [LootKind, number][];
+  /** Sitio con nombre (para las misiones): varios edificios pueden compartirlo. */
+  place?: PlaceId;
+}
+
+/** Sitios con nombre del pueblo, para las misiones. */
+export type PlaceId = 'gasolinera' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero';
+export const PLACE_LABEL: Record<PlaceId, string> = {
+  gasolinera: 'la gasolinera',
+  comisaria: 'la comisaría',
+  super: 'el supermercado',
+  iglesia: 'la iglesia',
+  pisos: 'el bloque de pisos',
+  casaNE: 'la casa azul del noreste',
+  casas: 'las casas del suroeste',
+  taller: 'el taller mecánico',
+  granero: 'el granero',
+};
+
+export interface PlaceDef {
+  id: PlaceId;
+  r: Rect;
+  floors: number;
 }
 
 /** Lo que hay en una casa: un armario, un sofá y una tele. */
@@ -161,9 +185,10 @@ export function buildTownMap(): MapDef {
 
   const buildings: Building[] = [
     // Tienda de la gasolinera (base A).
-    { r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 0, chests: 1, extra: [['shelf', 2], ['machine', 1]] },
+    { place: 'gasolinera', r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 0, chests: 1, extra: [['shelf', 2], ['machine', 1]] },
     // Comisaría (base B).
     {
+      place: 'comisaria',
       r: { x0: 51, y0: 49, x1: 61, y1: 57 },
       doors: [
         { x: 55, y: 49 },
@@ -176,11 +201,12 @@ export function buildTownMap(): MapDef {
       extra: [['metalCrate', 2]],
     },
     // Supermercado.
-    { r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 2, chests: 1, extra: [['shelf', 6], ['machine', 2]] },
+    { place: 'super', r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 2, chests: 1, extra: [['shelf', 6], ['machine', 2]] },
     // Iglesia.
-    { r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
+    { place: 'iglesia', r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
     // Bloque de pisos (base C): tres plantas junto al cruce principal.
     {
+      place: 'pisos',
       r: { x0: 44, y0: 25, x1: 55, y1: 34 },
       doors: [{ x: 49, y: 34 }, { x: 50, y: 34 }, { x: 44, y: 31 }],
       style: WallStyle.Flats,
@@ -190,18 +216,18 @@ export function buildTownMap(): MapDef {
       floors: 3,
     },
     // Casa del barrio noreste.
-    { r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 1, chests: 1, fence: true, extra: HOME },
+    { place: 'casaNE', r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 1, chests: 1, fence: true, extra: HOME },
     // Casas del suroeste, a los dos lados de su calle.
-    { r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 1, fence: true, extra: HOME },
-    { r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 1, chests: 1, fence: true, extra: HOME },
-    { r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 2, fence: true, extra: HOME },
-    { r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 1, fence: true, extra: HOME },
-    { r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 2, chests: 1, fence: true, extra: HOME },
-    { r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 1, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 1, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 1, chests: 1, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 2, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 1, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 2, chests: 1, fence: true, extra: HOME },
+    { place: 'casas', r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 1, fence: true, extra: HOME },
     // Taller mecánico.
-    { r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1, extra: [['metalCrate', 3], ['machine', 2]] },
+    { place: 'taller', r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1, extra: [['metalCrate', 3], ['machine', 2]] },
     // Granero junto al bosque.
-    { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1]] },
+    { place: 'granero', r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1]] },
   ];
 
   // Casas derrumbadas: suelo, trozos de pared y escombros por dentro.
@@ -532,6 +558,7 @@ export function buildTownMap(): MapDef {
     wallStyle,
     stairs,
     doors,
+    places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1 })),
     buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1 })),
     objects,
     bases,

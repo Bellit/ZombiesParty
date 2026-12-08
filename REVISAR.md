@@ -277,6 +277,23 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 49. **Primer taller:** se queda en 150 madera y 50 metal.
 50. **Almacén lleno:** lo que no cabe espera en una pila junto a la puerta de la base; no se puede salir otra vez hasta hacer sitio o descartarlo. Hecho: pantalla de la pila (guardar, tirar, desmontar o tirar del almacén).
 
+## Fase E: más zonas y misiones (repaso del 8-12-2026)
+
+### Hecho (E1, 9-12-2026)
+- 20 misiones ocultas en el pueblo (5 por salida, con su pista), historia en 3 pasos que abre la granja, y eventos al azar. Detalles en GDD-EXTRACCION.md.
+
+### Decisiones
+51. **Elegir zona:** las zonas se desbloquean (no están todas abiertas).
+52. **Mapas:** cada zona es un mapa propio hecho a mano, como el pueblo, con su edificio grande protagonista.
+53. **Duración:** fija por zona: pueblo 7 min, granja 7, polígono 8, comisaría 9, hospital 10.
+54. **Qué cambia en cada zona:** sus zombies y su botín. Granja: corredores, comida y tela. Polígono: explosivos, metal y electrónica. Comisaría: brutos, armas y munición. Hospital: escupidores, medicinas y químicos, con jefe al final.
+55. **Desbloqueo (idea del jugador):** una **historia principal** que te lleva de zona en zona; avanzar en ella abre las zonas. Cada zona tiene **unas 20 misiones propias**; al entrar se activan **5 al azar** para esa salida, que se descubren explorando. Hay **eventos al azar** (p. ej. un zombi mucho más fuerte). **Misiones de rescate**: las personas rescatadas se unen a la base, ayudan a defenderla en los asaltos, se pueden enviar de misión o llevar contigo (más botín), y pueden morir. Para tener más gente hacen falta **barracones** (edificio nuevo).
+56. **Orden:** por partes. E1: misiones en el pueblo (historia, 5 al azar y eventos). E2: zonas nuevas una a una, cada una con sus misiones. Después, fase aparte: supervivientes rescatados y barracones.
+57. **Encontrar misiones:** ocultas del todo; aparecen al encontrar su pista en el mapa (nota, cadáver, radio…).
+58. **Premio de las misiones:** experiencia y botín (caja buena, plano, materiales). Solo cuenta si vuelves con vida.
+59. **Historia:** varios pasos por zona (3), en orden, uno por salida; el último abre la zona siguiente.
+60. **Eventos:** 1 de cada 3 salidas, como mucho uno por salida, con aviso al empezar o al aparecer.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

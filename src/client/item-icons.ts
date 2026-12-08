@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import type { ItemId } from '../sim/items';
+import { type ItemId, QUEST_IDS } from '../sim/items';
 import { make, OUTLINE, px, type G } from './pixel';
 
 /**
@@ -230,6 +230,17 @@ for (const type of ['sport', 'tactical', 'hiker', 'military'] as const) {
   }
 }
 for (const plan of ['plan_axe', 'plan_shotgun', 'plan_rifle'] as const) ICONS[plan] = ICONS.plan_machete;
+// Objetos de misión: un paquete con una exclamación rosa.
+const questIcon = (g: G) => {
+  px(g, 2, 4, 12, 11, OUTLINE);
+  px(g, 3, 5, 10, 9, 0xb08a5a);
+  px(g, 3, 8, 10, 1, 0x8a6a3a);
+  px(g, 7, 5, 2, 9, 0x8a6a3a);
+  px(g, 11, 0, 4, 9, OUTLINE);
+  px(g, 12, 1, 2, 5, 0xf0a8e0);
+  px(g, 12, 7, 2, 1, 0xf0a8e0);
+};
+for (const q of QUEST_IDS) ICONS[q] = questIcon;
 
 /** Textura del icono de un objeto (la suya, o la del suelo si es material, munición o arma). */
 export function itemIconKey(id: ItemId): string {

@@ -33,6 +33,7 @@ import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
 import { buildHomeMap, PILE_SPOT } from '../sim/home-map';
+import { TOWN_STORY } from '../sim/missions';
 import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
 
@@ -97,6 +98,10 @@ export class GameScene extends Phaser.Scene {
 
   private players = new Map<string, ActorView>();
   private zombieViews = new Map<number, ActorView>();
+  /** Nombre encima de los zombis duros de las misiones. */
+  private eliteTags = new Map<number, Phaser.GameObjects.Text>();
+  /** Marcas de las misiones descubiertas en el mapa («!» rosa), por misión. */
+  private missionMarks = new Map<string, Phaser.GameObjects.Text>();
   private pickupViews = new Map<number, Phaser.GameObjects.Image>();
   private vehicleViews = new Map<number, Phaser.GameObjects.Image>();
   /** Pulsar E (sin mantener) sube o baja del vehículo. */
@@ -281,6 +286,8 @@ export class GameScene extends Phaser.Scene {
   private resetState(): void {
     this.players = new Map();
     this.zombieViews = new Map();
+    this.eliteTags = new Map();
+    this.missionMarks = new Map();
     this.pickupViews = new Map();
     this.vehicleViews = new Map();
     this.eDownAt = -1;
@@ -815,7 +822,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Salida al pueblo (modo extracción). */
   private startRaid(options: GameOptions, kit?: RaidKit): void {
-    this.world.startRaid(options);
+    this.world.startRaid(options, this.progress.story);
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
     if (kit) this.world.equipRaid(p, kit);
@@ -1016,6 +1023,21 @@ export class GameScene extends Phaser.Scene {
         const name = e.item ? ITEMS[e.item].label.toLowerCase() : RESOURCE_LABEL[e.kind];
         const color = e.item && ITEMS[e.item].kind !== 'material' && ITEMS[e.item].kind !== 'ammo' ? '#d8e0ea' : PICKUP_COLOR[e.item && e.item in PICKUP_COLOR ? (e.item as keyof typeof PICKUP_COLOR) : e.kind];
         this.floatText(s.x, s.y - 20, `+${e.amount} ${name}`, color);
+        break;
+      }
+      case 'missionFound': {
+        sound.play('found');
+        this.hud.notice(e.story ? e.title : `Pista: ${e.title}`, e.text, e.story ? 6 : 5.5);
+        break;
+      }
+      case 'missionDone': {
+        sound.play('unlock');
+        this.hud.notice(`¡Misión cumplida!`, `${e.title}${e.after ? ` · ${e.after}` : ''} · el premio, al volver con vida`, 5);
+        break;
+      }
+      case 'raidEvent': {
+        sound.play('boss');
+        this.hud.notice('¡Atención!', e.text, 5);
         break;
       }
       case 'xp': {
@@ -1245,7 +1267,8 @@ export class GameScene extends Phaser.Scene {
     const p = this.world.players.get(this.localId);
     if (!p) return null;
     return {
-      items: mergeStacks(escaped ? this.world.carried(p) : this.world.pocketOf(p)),
+      // Los objetos de misión se entregan al volver: no van al almacén.
+      items: mergeStacks(escaped ? this.world.carried(p) : this.world.pocketOf(p)).filter((s) => ITEMS[s.id].kind !== 'quest'),
       blueprints: escaped ? [...this.world.unlocked].filter((b) => !STARTING_BUILDS.includes(b)) : [],
     };
   }
@@ -1281,6 +1304,25 @@ export class GameScene extends Phaser.Scene {
           lost.push(...addHaul(st, { items: [{ id: m.id, n: m.n }], blueprints: [] }, cap));
           made.push(`${BUILDINGS[m.from].label}: ${ITEMS[m.id].label} ×${m.n}`);
         }
+      }
+      // Misiones: el premio solo si vuelves; la historia avanza un paso.
+      const done = this.world.missions.filter((ms) => ms.done);
+      if (won) {
+        for (const ms of done) {
+          const r = ms.def.reward.items;
+          for (const it of r) lost.push(...addHaul(st, { items: [it], blueprints: [] }, cap));
+          made.push(`Misión cumplida: ${ms.def.title} (${r.map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')})`);
+          if (ms.story) {
+            this.progress.story++;
+            if (ms.def.after) made.push(ms.def.after);
+            if (this.progress.story >= TOWN_STORY.length && !this.progress.zones.includes('granja')) {
+              this.progress.zones.push('granja');
+              made.push('¡Zona desbloqueada: la granja! (Llegará en la siguiente parte de esta fase)');
+            }
+          }
+        }
+      } else if (done.length > 0) {
+        made.push(`Sin volver, se pierde el premio de ${done.length === 1 ? 'la misión cumplida' : `las ${done.length} misiones cumplidas`}`);
       }
       if (lost.length > 0) {
         // Lo que no cabe espera en la pila de la puerta.
@@ -1597,13 +1639,52 @@ export class GameScene extends Phaser.Scene {
       const sdx = z.vx - z.vy;
       if (Math.abs(sdx) > 0.05) v.body.setFlipX(sdx < 0);
       if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
+      else if (z.elite) v.body.setTint(0xff8a8a);
       else v.body.clearTint();
+      if (z.elite) {
+        let tag = this.eliteTags.get(z.id);
+        if (!tag) {
+          tag = this.add
+            .text(0, 0, z.elite, { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '13px', color: '#ff9a9a', stroke: '#1a1c2c', strokeThickness: 4 })
+            .setOrigin(0.5, 1);
+          this.eliteTags.set(z.id, tag);
+        }
+        tag.setPosition(s.x, s.y - (z.r > 0.4 ? 74 : 60)).setDepth(FX_DEPTH + 3).setVisible(vis);
+      }
     }
+    for (const [id, tag] of this.eliteTags) {
+      if (seen.has(id)) continue;
+      tag.destroy();
+      this.eliteTags.delete(id);
+    }
+    this.syncMissionMarks();
     for (const [id, v] of this.zombieViews) {
       if (seen.has(id)) continue;
       v.shadow.destroy();
       v.body.destroy();
       this.zombieViews.delete(id);
+    }
+  }
+
+  /** «!» sobre el sitio de cada misión descubierta sin cumplir (y la caja del avión). */
+  private syncMissionMarks(): void {
+    const want = new Map<string, { x: number; y: number }>();
+    for (const ms of this.world.missions) if (ms.found && !ms.done && ms.mark) want.set(ms.def.id, ms.mark);
+    if (this.world.eventMark) want.set('_drop', this.world.eventMark);
+    for (const [id, t] of this.missionMarks) {
+      if (want.has(id)) continue;
+      t.destroy();
+      this.missionMarks.delete(id);
+    }
+    for (const [id, at] of want) {
+      if (this.missionMarks.has(id)) continue;
+      const s = this.scr(at.x, at.y, 0);
+      const t = this.add
+        .text(s.x, s.y - 90, '!', { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '30px', color: id === '_drop' ? '#f0a060' : '#f0a8e0', stroke: '#1a1c2c', strokeThickness: 6 })
+        .setOrigin(0.5, 1)
+        .setDepth(FX_DEPTH + 3);
+      this.tweens.add({ targets: t, y: s.y - 100, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      this.missionMarks.set(id, t);
     }
   }
 
@@ -1757,7 +1838,7 @@ export class GameScene extends Phaser.Scene {
     };
     for (const z of this.world.zombies) {
       // El jefe lleva su barra en el marcador.
-      if (z.hp >= z.maxHp || z.kind === 'boss' || !this.shown(z.level)) continue;
+      if ((z.hp >= z.maxHp && !z.elite) || z.kind === 'boss' || !this.shown(z.level)) continue;
       const s = this.scr(z.x, z.y, z.level);
       const big = z.kind === 'brute';
       bar(s.x, s.y - (big ? 58 : 48), big ? 32 : 22, z.hp / z.maxHp, 0x8fc46a);

@@ -38,6 +38,7 @@ import {
   type GameOptions,
   RAID_DROPS,
 } from './constants';
+import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId, TOWN_MISSIONS, TOWN_STORY } from './missions';
 import {
   ARMOR,
   CONSUMABLE,
@@ -177,6 +178,13 @@ export class World {
   /** Campo de distancias hacia los sitios que los zombies van a mirar. */
   private readonly huntFlow: FlowField;
   private huntTimer = 0;
+  /** Misiones de esta salida (la de la historia, la primera si la hay). */
+  missions: MissionState[] = [];
+  /** Evento al azar de esta salida, y dónde marcarlo (la caja del avión). */
+  raidEvent: RaidEventId | null = null;
+  eventMark: { x: number; y: number } | null = null;
+  private eventEliteId: number | null = null;
+  private packDone = false;
 
   constructor(
     readonly map: MapDef,
@@ -205,7 +213,7 @@ export class World {
    * Empieza una salida al pueblo: entras por una carretera al azar, hay dos salidas en
    * bordes lejanos y un coche que sale con gasolina. Zombies sueltos por el mapa.
    */
-  startRaid(options: GameOptions = DEFAULT_OPTIONS): void {
+  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1): void {
     this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
     const r = this.map.raid;
     const entry = this.rng.pick(r.entries);
@@ -245,6 +253,211 @@ export class World {
       this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), false);
     }
     this.events.push({ type: 'prepStarted', wave: 0 });
+    this.setupMissions(storyStep, entry);
+    this.setupEvent(entry);
+  }
+
+  // ---------------------------------------------------------------- misiones
+
+  private setupMissions(storyStep: number, entry: Vec): void {
+    this.missions = [];
+    const used = new Set<number>();
+    const story = TOWN_STORY[storyStep];
+    if (story) {
+      const ms = this.newMission(story, true, null);
+      this.missions.push(ms);
+      this.activate(ms, used);
+    }
+    // Cinco al azar, cada una con su pista escondida en algo que se rebusca.
+    const pool = [...TOWN_MISSIONS];
+    const spots = [...this.objects.entries()].filter(([i, o]) => {
+      const [cx, cy] = this.cellOf(i);
+      return !o.built && LOOT[o.kind as LootKind].search !== undefined && Math.hypot(cx - entry.x, cy - entry.y) > 8;
+    });
+    for (let k = 0; k < MISSIONS_PER_RAID && pool.length > 0 && spots.length > 0; k++) {
+      const def = pool.splice(Math.floor(this.rng.next() * pool.length), 1)[0];
+      // La pista, lejos del sitio de la misión (si lo tiene) y en un objeto distinto.
+      const far = spots.filter(([i]) => !used.has(i) && !this.inPlace(i, def));
+      const pick = far.length > 0 ? far : spots.filter(([i]) => !used.has(i));
+      if (pick.length === 0) break;
+      const [cell] = pick[Math.floor(this.rng.next() * pick.length)];
+      used.add(cell);
+      this.missions.push(this.newMission(def, false, cell));
+    }
+  }
+
+  private newMission(def: MissionDef, story: boolean, clue: number | null): MissionState {
+    return { def, story, found: story, done: false, clue, cell: null, mark: null, guardId: null, count: 0 };
+  }
+
+  /** Rectángulos del sitio de la misión. */
+  private placeRects(def: MissionDef) {
+    return (this.map.places ?? []).filter((p) => p.id === def.place);
+  }
+
+  private inPlace(cell: number, def: MissionDef): boolean {
+    const [cx, cy] = this.cellOf(cell);
+    return this.placeRects(def).some((p) => cx >= p.r.x0 && cx <= p.r.x1 && cy >= p.r.y0 && cy <= p.r.y1);
+  }
+
+  /** Pista encontrada: la misión aparece y se prepara su objetivo. */
+  private activate(ms: MissionState, used = new Set<number>()): void {
+    ms.found = true;
+    // Nunca en el objeto de otra misión (su pista o su objeto escondido).
+    for (const o of this.missions) {
+      if (o.clue !== null) used.add(o.clue);
+      if (o.cell !== null) used.add(o.cell);
+    }
+    const def = ms.def;
+    const rects = this.placeRects(def);
+    const place = rects.length > 0 ? rects[Math.floor(this.rng.next() * rects.length)] : null;
+    if (place) ms.mark = { x: (place.r.x0 + place.r.x1 + 1) / 2, y: (place.r.y0 + place.r.y1 + 1) / 2 };
+    if (def.kind === 'fetch') {
+      // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
+      const options = [...this.objects.entries()].filter(
+        ([i, o]) => !used.has(i) && !o.built && !o.searched && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def),
+      );
+      if (options.length > 0) {
+        ms.cell = options[Math.floor(this.rng.next() * options.length)][0];
+        used.add(ms.cell);
+        const [cx, cy] = this.cellOf(ms.cell);
+        const own = rects.find((p) => cx >= p.r.x0 && cx <= p.r.x1 && cy >= p.r.y0 && cy <= p.r.y1);
+        if (own) ms.mark = { x: (own.r.x0 + own.r.x1 + 1) / 2, y: (own.r.y0 + own.r.y1 + 1) / 2 };
+      }
+    }
+    if (def.guard && place) {
+      const free: Vec[] = [];
+      for (let y = place.r.y0 + 1; y < place.r.y1; y++) {
+        for (let x = place.r.x0 + 1; x < place.r.x1; x++) if (!this.blocks(x, y, 0, 'zombie') && !this.objects.has(this.idx(x, y, 0))) free.push({ x, y });
+      }
+      const s = free.length > 0 ? free[Math.floor(this.rng.next() * free.length)] : { x: Math.floor(ms.mark!.x), y: place.r.y1 + 2 };
+      ms.guardId = this.spawnElite(s.x + 0.5, s.y + 0.5, def.guard, def.guardName ?? 'Zombi duro');
+    }
+    this.events.push({ type: 'missionFound', id: def.id, title: def.title, text: def.clue, story: ms.story });
+  }
+
+  private spawnElite(x: number, y: number, kind: ZombieState['kind'], name: string): number {
+    this.spawnZombie(x, y, false, kind);
+    const z = this.zombies[this.zombies.length - 1];
+    z.hp = z.maxHp = Math.round(z.maxHp * ELITE_HP);
+    z.elite = name;
+    return z.id;
+  }
+
+  private completeMission(ms: MissionState, p: PlayerState | undefined): void {
+    if (ms.done) return;
+    ms.done = true;
+    const who = p ?? [...this.players.values()].find((q) => q.alive);
+    if (who) this.gainXp(who, ms.def.reward.xp);
+    this.events.push({ type: 'missionDone', id: ms.def.id, title: ms.def.title, after: ms.def.after });
+  }
+
+  /** Al rebuscar algo por primera vez: pistas, objetos de misión y cuentas de «rebusca N». */
+  private missionSearch(p: PlayerState, cell: number, o: CellObject): void {
+    for (const ms of this.missions) {
+      if (ms.clue === cell && !ms.found) this.activate(ms);
+      if (ms.found && !ms.done && ms.cell === cell && ms.def.item) (o.contents ??= []).unshift({ id: ms.def.item, n: 1 });
+      if (ms.found && !ms.done && ms.def.kind === 'searches' && ms.def.target === o.kind) {
+        ms.count++;
+        if (ms.count >= (ms.def.n ?? 1)) this.completeMission(ms, p);
+      }
+    }
+  }
+
+  private missionKill(z: ZombieState): void {
+    for (const ms of this.missions) {
+      if (!ms.found || ms.done) continue;
+      if (ms.def.kind === 'hunt' && ms.guardId === z.id) this.completeMission(ms, undefined);
+      if (ms.def.kind === 'kills' && (ms.def.target === 'any' || ms.def.target === z.kind)) {
+        ms.count++;
+        if (ms.count >= (ms.def.n ?? 1)) this.completeMission(ms, undefined);
+      }
+    }
+    // El bruto del evento deja una caja de metal con buen botín.
+    if (z.id === this.eventEliteId) {
+      const cx = Math.floor(z.x);
+      const cy = Math.floor(z.y);
+      if (!this.objects.has(this.idx(cx, cy, z.level)) && !this.solid(cx, cy, z.level)) this.placeLoot(cx, cy, z.level, 'metalCrate');
+    }
+  }
+
+  /** Llegar a un sitio, y volver con el objeto de la misión. */
+  private updateMissions(): void {
+    for (const ms of this.missions) {
+      if (!ms.found || ms.done || ms.def.kind !== 'reach') continue;
+      for (const p of this.players.values()) {
+        if (!p.alive) continue;
+        const cx = Math.floor(p.x);
+        const cy = Math.floor(p.y);
+        const inside = this.placeRects(ms.def).some((r) => cx > r.r.x0 && cx < r.r.x1 && cy > r.r.y0 && cy < r.r.y1);
+        if (inside && (ms.def.level === undefined || p.level === ms.def.level)) this.completeMission(ms, p);
+      }
+    }
+  }
+
+  private missionExtract(p: PlayerState): void {
+    const carried = this.carried(p);
+    for (const ms of this.missions) {
+      if (ms.found && !ms.done && ms.def.kind === 'fetch' && carried.some((s) => s.id === ms.def.item)) this.completeMission(ms, p);
+    }
+  }
+
+  // ---------------------------------------------------------------- eventos
+
+  private setupEvent(entry: Vec): void {
+    this.raidEvent = null;
+    this.eventMark = null;
+    this.eventEliteId = null;
+    this.packDone = false;
+    if (this.rng.next() >= RAID_EVENT_CHANCE) return;
+    const ids = Object.keys(RAID_EVENTS) as RaidEventId[];
+    const ev = ids[Math.floor(this.rng.next() * ids.length)];
+    this.raidEvent = ev;
+    if (ev === 'elite') {
+      const s = this.farSpot(entry, 25);
+      if (s) this.eventEliteId = this.spawnElite(s.x + 0.5, s.y + 0.5, 'brute', 'Bruto acorazado');
+    } else if (ev === 'airdrop') {
+      const s = this.farSpot(entry, 20);
+      if (s) {
+        this.placeLoot(s.x, s.y, 0, 'metalCrate');
+        this.eventMark = { x: s.x + 0.5, y: s.y + 0.5 };
+      }
+    }
+    this.events.push({ type: 'raidEvent', text: RAID_EVENTS[ev].text });
+  }
+
+  /** Casilla libre en campo abierto, al menos a «min» de la entrada. */
+  private farSpot(from: Vec, min: number): Vec | null {
+    for (let tries = 0; tries < 400; tries++) {
+      const x = this.rng.int(2, this.width - 3);
+      const y = this.rng.int(2, this.height - 3);
+      if (Math.hypot(x - from.x, y - from.y) < min) continue;
+      const t = this.tileAt(x, y, 0);
+      if (t !== Tile.Grass && t !== Tile.Asphalt && t !== Tile.Sidewalk) continue;
+      if (this.objects.has(this.idx(x, y, 0)) || this.blocks(x, y, 0, 'zombie')) continue;
+      return { x, y };
+    }
+    return null;
+  }
+
+  /** La manada llega a los dos minutos, hacia donde estés. */
+  private updateEvent(): void {
+    if (this.raidEvent !== 'pack' || this.packDone || this.elapsed < 120) return;
+    this.packDone = true;
+    const target = [...this.players.values()].find((p) => p.alive);
+    if (!target) return;
+    const s = this.hiddenSpot(target);
+    if (!s) return;
+    for (let k = 0; k < 7; k++) {
+      this.spawnZombie(s.x + this.rng.range(-0.6, 0.6), s.y + this.rng.range(-0.6, 0.6), false, 'runner');
+      const z = this.zombies[this.zombies.length - 1];
+      z.hunt = true;
+      z.tx = target.x;
+      z.ty = target.y;
+      z.tl = 0;
+    }
+    this.huntTimer = Math.min(this.huntTimer, 0.25);
+    this.events.push({ type: 'raidEvent', text: '¡Llega la manada de corredores!' });
   }
 
   addPlayer(id: string, loadout: Loadout = DEFAULT_LOADOUT): PlayerState {
@@ -569,6 +782,8 @@ export class World {
     }
     this.elapsed += dt;
     this.heat = Math.max(0, this.heat - RAID.heatDecay * dt);
+    this.updateMissions();
+    this.updateEvent();
 
     if (this.phase === 'raid') {
       this.timer -= dt;
@@ -639,6 +854,7 @@ export class World {
       if (p.extract >= RAID.extractTime) {
         if (exit.fuel > 0) p.inventory.fuel -= exit.fuel;
         if (p.vehicle !== null) this.leaveVehicle(p);
+        this.missionExtract(p);
         this.gainXp(p, XP.extract);
         p.extracted = true;
         p.alive = false;
@@ -1314,6 +1530,7 @@ export class World {
       if (!o.searched) {
         o.contents = this.rollContents(kind, p);
         this.gainXp(p, kind === 'metalCrate' ? XP.metalCrate : XP.search);
+        this.missionSearch(p, this.idx(cx, cy, p.level), o);
       }
       o.searched = true;
       this.events.push({ type: 'searched', playerId: p.id, cx, cy, l: p.level, kind });
@@ -2246,6 +2463,7 @@ export class World {
       this.kills++;
       if (this.raid) for (const p of this.players.values()) if (p.alive) this.gainXp(p, XP.kill[z.kind], z.x, z.y, z.level);
       this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind, by });
+      if (this.raid) this.missionKill(z);
       if (z.kind === 'exploder') this.explode(z);
       if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y, z.level);
     }

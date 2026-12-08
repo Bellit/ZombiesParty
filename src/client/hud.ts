@@ -2,7 +2,9 @@ import { VEHICLES } from '../sim/constants';
 import { type Bus, sound } from './audio';
 import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
-import type { BaseDef } from '../sim/map';
+import { type BaseDef, PLACE_LABEL } from '../sim/map';
+import { bagCount } from '../sim/items';
+import { RAID_EVENTS, TOWN_STORY } from '../sim/missions';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
@@ -69,6 +71,8 @@ export class Hud {
   /** La ayuda de abajo tal como viene en la página (la salida la cambia por otra). */
   private readonly helpHtml = $('help-hint').innerHTML;
   private bannerTimer = 0;
+  /** Avisos en cola (pistas de misiones, eventos): se enseñan uno detrás de otro. */
+  private notices: { big: string; small: string; secs: number }[] = [];
   private toastTimer = 0;
   private hurtTimer = 0;
   private wornWarned = false;
@@ -322,7 +326,14 @@ export class Hud {
       const go = document.createElement('span');
       go.className = 'go';
       go.textContent = 'Salir a saquear ▸';
-      card.append(h, ul, rec, go);
+      // Historia principal: en qué paso vas.
+      const story = document.createElement('p');
+      story.className = 'record story';
+      const step = TOWN_STORY[progress.story];
+      story.textContent = step
+        ? `Historia, paso ${progress.story + 1} de ${TOWN_STORY.length}: ${step.title.replace('Historia: ', '')}`
+        : 'Historia del pueblo terminada: la granja está abierta (llega pronto)';
+      card.append(h, ul, rec, story, go);
       card.addEventListener('click', () => {
         card.blur();
         save();
@@ -729,8 +740,59 @@ export class Hud {
     }
 
     this.tick('banner', 'bannerTimer', dt);
+    if (this.bannerTimer <= 0 && this.notices.length > 0) {
+      const n = this.notices.shift()!;
+      this.banner(n.big, n.small);
+      this.bannerTimer = n.secs;
+    }
+    this.missionList(world, p);
     this.tick('toast', 'toastTimer', dt);
     this.tick('hurt', 'hurtTimer', dt);
+  }
+
+  /** Aviso largo en cola (no pisa al que se está enseñando). */
+  notice(big: string, small: string, secs = 5): void {
+    this.notices.push({ big, small, secs });
+  }
+
+  /** Lista de misiones de la salida, bajo la vida. */
+  private missionList(world: World, p: PlayerState): void {
+    const box = $('missions');
+    if (!world.raid || world.missions.length === 0) {
+      if (!box.hidden) box.hidden = true;
+      this.last.delete('missions');
+      return;
+    }
+    const rows: { cls: string; text: string }[] = [];
+    let hidden = 0;
+    for (const ms of world.missions) {
+      if (!ms.found) {
+        hidden++;
+        continue;
+      }
+      const d = ms.def;
+      let status = '';
+      if (ms.done) status = 'cumplida';
+      else if (d.kind === 'fetch') status = p.bag && d.item && bagCount(p.bag, d.item) > 0 ? 'llévalo a una salida' : `en ${PLACE_LABEL[d.place!]}`;
+      else if (d.kind === 'reach') status = `ve ${PLACE_LABEL[d.place!].startsWith('el ') ? `al ${PLACE_LABEL[d.place!].slice(3)}` : `a ${PLACE_LABEL[d.place!]}`}${d.level ? ' (último piso)' : ''}`;
+      else if (d.kind === 'hunt') status = `${d.guardName} · ${PLACE_LABEL[d.place!]}`;
+      else status = `${ms.count} / ${d.n}`;
+      rows.push({ cls: ms.done ? 'done' : ms.story ? 'story' : '', text: `${ms.done ? '✓' : ms.story ? '★' : '!'} ${d.title} — ${status}` });
+    }
+    if (hidden > 0) rows.push({ cls: 'hidden', text: `? ${hidden} ${hidden === 1 ? 'misión' : 'misiones'} sin descubrir: busca pistas al rebuscar` });
+    if (world.raidEvent) rows.push({ cls: 'event', text: `⚠ ${RAID_EVENTS[world.raidEvent].text}` });
+    const sig = rows.map((r) => r.cls + r.text).join('|');
+    if (this.last.get('missions') === sig) return;
+    this.last.set('missions', sig);
+    box.hidden = false;
+    box.replaceChildren(
+      ...rows.map((r) => {
+        const li = document.createElement('li');
+        if (r.cls) li.className = r.cls;
+        li.textContent = r.text;
+        return li;
+      }),
+    );
   }
 
   banner(big: string, small: string, wave = false): void {

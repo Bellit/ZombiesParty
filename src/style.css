@@ -1470,3 +1470,39 @@ button.loot-row:focus-visible {
   display: flex;
   gap: 6px;
 }
+
+/* Misiones de la salida, bajo la vida. */
+#missions {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  max-width: 360px;
+  font-size: 0.82rem;
+  line-height: 1.35;
+  background: rgba(26, 28, 44, 0.72);
+  border: 2px solid var(--edge);
+}
+
+#missions li {
+  text-shadow: 1px 1px 0 var(--edge);
+}
+
+#missions li.story {
+  color: #f0d040;
+}
+
+#missions li.done {
+  color: #8ff0b0;
+}
+
+#missions li.hidden {
+  color: var(--ink-dim);
+}
+
+#missions li.event {
+  color: #f08a6a;
+}
+
+.record.story {
+  color: #f0d040;
+}

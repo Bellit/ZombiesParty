@@ -111,6 +111,15 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - Parcelas vacías para lo que vendrá: cocina y granja, garaje y defensas.
 - **Mapa de la base:** «Ir a la base» (menú) y «Volver a la base» (al acabar una salida) llevan a un recinto vallado de 36 × 32 casillas con 8 parcelas a los lados de un camino. Arriba, taller, almacén, zona médica y armería; abajo, huerto y tres parcelas para más adelante. Lo construido se ve: los edificios con paredes y tejado (chapa, ladrillo, blanco y piedra), el huerto con un frutal más por nivel; cada nivel se nota además en el edificio: a nivel 1 paredes lisas y una cosa fuera, a nivel 2 ventanas y otra más, a nivel 3 chimenea, farol junto a la puerta y una tercera (chatarra, cajas o maquinaria según el edificio); lo vacío, una losa de cemento con su nombre. Con <kbd>E</kbd> delante de una parcela se abre su tarjeta (aportar, fabricar, mejorar mochilas); con <kbd>E</kbd> en la puerta de abajo, el equipo para salir a saquear. Sin zombies ni reloj; no se dispara ni se golpea. <kbd>Esc</kbd>: menú.
 
+## Fase E1: misiones en el pueblo, cómo quedó (9-12-2026)
+
+- **Misiones ocultas:** el pueblo tiene 20; en cada salida se activan 5 al azar. Cada una tiene su **pista** escondida en algo que se rebusca (lejos del sitio de la misión): al encontrarla sale un aviso con el texto (una nota, un walkie, una invitación de boda…) y la misión aparece en la lista, con una **«!» rosa** encima del sitio y un punto rosa en el minimapa.
+- **Tipos:** traer un objeto de misión escondido en un sitio (insulina del súper, foto de las casas, llaves del taller, diario de la iglesia, cinta de los pisos, anillo de la casa azul, caja de la gasolinera, carta del granero), que cuenta al llegar a una salida con él; llegar a un sitio (iglesia, último piso del bloque, comisaría); cazar un zombi duro con nombre (el carnicero del súper, la novia de la iglesia, el mecánico, el atleta de la gasolinera; 5 veces la vida normal, en rojo y con su nombre encima); matar N zombis (15 cualquiera, 4 corredores); rebuscar N cosas (3 coches, 3 estanterías, 3 frutales).
+- **Premio:** experiencia al cumplirla (se pierde si mueres, como toda la de la salida) y objetos al volver (al almacén, o a la pila si no caben). Los objetos de misión no se guardan.
+- **Historia del pueblo (3 pasos, uno por salida):** 1) subir al último piso del bloque de pisos (se ve la antena de la comisaría); 2) traer la radio de la policía de la comisaría (habla de un mapa en el granero); 3) traer el mapa del granero, que guarda «El granjero». Al terminarla se abre la granja (la zona llegará en E2). Siempre está activa, en amarillo en la lista; el paso actual sale en la tarjeta del pueblo del menú.
+- **Eventos al azar (1 de cada 3 salidas):** un **bruto acorazado** con nombre que deja una caja de metal al morir; una **manada de 7 corredores** que llega a los dos minutos hacia donde estés; o una **caja de suministros** (de metal) soltada por un avión, marcada en naranja. Se avisa al empezar.
+- **Lista de misiones** bajo la vida: historia (★), descubiertas (!) con su estado, cumplidas (✓), cuántas faltan por descubrir y el evento.
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -154,13 +163,12 @@ Cada uno en su parcela, con niveles 1–3:
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
-- **E. Más zonas.** Hospital, comisaría, granja y polígono, cada una con su peligro y su botín.
+- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo).** E2: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 
 ## Dudas abiertas (se repasan una a una antes de cada fase)
 
-- Duración de cada salida: ¿fija por zona (5, 7 o 10 min) o la eliges?
 - ¿Hambre y sed como barras que bajan, o la comida solo cura y da ventajas?
 - La granja y el huerto, ¿producen por cada salida que haces o con el tiempo real?
 - ¿Qué se gana con cada nivel de cada edificio?
