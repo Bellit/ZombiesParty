@@ -109,6 +109,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Planos de armas:** machete y hacha en cofres; escopeta y rifle en cajas de metal. Al volver con uno, se aprende para siempre.
 - Lo producido y los encargos salen en la pantalla final. La producción solo llega si vuelves con vida; los encargos, siempre.
 - Parcelas vacías para lo que vendrá: cocina y granja, garaje y defensas.
+- **Mapa de la base:** «Ir a la base» (menú) y «Volver a la base» (al acabar una salida) llevan a un recinto vallado de 36 × 32 casillas con 8 parcelas a los lados de un camino. Arriba, taller, almacén, zona médica y armería; abajo, huerto y tres parcelas para más adelante. Lo construido se ve: los edificios con paredes y tejado (chapa, ladrillo, blanco y piedra), el huerto con un frutal más por nivel; lo vacío, una losa de cemento con su nombre. Con <kbd>E</kbd> delante de una parcela se abre su tarjeta (aportar, fabricar, mejorar mochilas); con <kbd>E</kbd> en la puerta de abajo, el equipo para salir a saquear. Sin zombies ni reloj; no se dispara ni se golpea. <kbd>Esc</kbd>: menú.
 
 ## Equipo
 

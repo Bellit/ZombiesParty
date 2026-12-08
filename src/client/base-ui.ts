@@ -72,7 +72,7 @@ function payBar(r: Resource, paid: number, need: number, has: number): HTMLEleme
   return row;
 }
 
-export function showBase(progress: Progress, onBack: () => void): void {
+export function showBase(progress: Progress, onBack: () => void, focus?: BuildingId): void {
   const panel = $('base-screen');
   panel.hidden = false;
   $('menu').hidden = true;
@@ -248,10 +248,17 @@ export function showBase(progress: Progress, onBack: () => void): void {
   };
 
   render();
+  // Desde el mapa de la base: la parcela que tenías delante, a la vista y resaltada.
+  if (focus) {
+    const i = BUILDING_ORDER.indexOf(focus);
+    const plot = $('base-plots').children[i] as HTMLElement | undefined;
+    plot?.classList.add('focus');
+    plot?.scrollIntoView({ block: 'center' });
+  }
   const back = $<HTMLButtonElement>('base-back');
   back.onclick = () => {
     panel.hidden = true;
     onBack();
   };
-  back.focus();
+  back.focus({ preventScroll: !!focus });
 }

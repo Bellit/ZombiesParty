@@ -1,3 +1,4 @@
+import type { HomeDef } from './home-map';
 import { Rng } from './rng';
 import { Tile, type LootKind, type TileId, type Vec } from './types';
 
@@ -70,6 +71,8 @@ export interface MapDef {
     edges: { id: string; label: string; x: number; y: number }[];
     carNear: Vec;
   };
+  /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
+  home?: HomeDef;
 }
 
 interface Building {

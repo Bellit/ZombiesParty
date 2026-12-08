@@ -118,8 +118,9 @@ export class Hud {
     onFocus: (id: string) => void,
     onChoose: (id: string, options: GameOptions) => void,
     onRaid: (options: GameOptions) => void,
+    onHome?: () => void,
   ): void {
-    const again = () => this.showMenu(bases, progress, onFocus, onChoose, onRaid);
+    const again = () => this.showMenu(bases, progress, onFocus, onChoose, onRaid, onHome);
     const raid = progress.mode === 'raid';
     $('end').hidden = true;
     $('pause').hidden = true;
@@ -348,7 +349,8 @@ export class Hud {
       base.append(bh, bul, bgo);
       base.addEventListener('click', () => {
         save();
-        showBase(progress, again);
+        if (onHome) onHome();
+        else showBase(progress, again);
       });
       list.append(card, base, stash, skillCard(progress));
     }
@@ -567,10 +569,19 @@ export class Hud {
     $('menu').hidden = true;
     $('pause').hidden = true;
     $('hud').hidden = false;
+    $('hud').classList.remove('home');
     this.bag.hideAll();
     $('help-hint').innerHTML = this.helpHtml;
     this.last.delete('help-hint');
     this.last.delete('phase-label');
+  }
+
+  /** En la base principal: solo la vida y una ayuda de qué hacer. */
+  startHome(): void {
+    this.startGame();
+    $('hud').classList.add('home');
+    $('help-hint').innerHTML = '<kbd>E</kbd> delante de una parcela: construir, aportar y fabricar · <kbd>E</kbd> en la puerta de abajo: salir a saquear · <kbd>Esc</kbd> menú';
+    this.last.delete('help-hint');
   }
 
   /** Menú de pausa. Reiniciar y salir piden un segundo clic para no perder la partida sin querer. */
@@ -663,7 +674,9 @@ export class Hud {
     if (boss) this.style('boss-fill', 'transform', `scaleX(${boss.hp / boss.maxHp})`);
 
     const label = $('phase-label');
-    if (world.raid) {
+    if (world.phase === 'home') {
+      this.set('phase-label', 'Tu base');
+    } else if (world.raid) {
       // Salida: reloj hasta la horda y, si estás en una salida, la cuenta para salir.
       const t = Math.max(0, Math.ceil(world.timer));
       const clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;

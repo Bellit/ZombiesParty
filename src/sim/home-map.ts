@@ -1,0 +1,127 @@
+/**
+ * Mapa de la base principal: un recinto vallado con ocho parcelas a los lados de
+ * un camino. Cada edificio construido se levanta en la suya (paredes y tejado);
+ * las vacías son una losa de cemento. Se rehace al volver a la base, así que lo
+ * construido aparece al momento.
+ */
+import type { BaseLevels, BuildingId } from './base';
+import { LEVELS, type MapDef, type Rect, WallStyle, type WallStyleId } from './map';
+import { type LootKind, Tile, type Vec } from './types';
+
+export interface HomePlot {
+  /** Edificio de la parcela (o null si es para más adelante). */
+  building: BuildingId | null;
+  label: string;
+  r: Rect;
+  /** Punto del camino delante de la parcela, donde se pulsa E. */
+  front: Vec;
+}
+
+export interface HomeDef {
+  spawn: Vec;
+  plots: HomePlot[];
+  /** Puerta del recinto: por aquí se sale a saquear. */
+  gate: Vec;
+}
+
+const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
+  workshop: WallStyle.Metal,
+  storage: WallStyle.Brick,
+  medbay: WallStyle.Market,
+  armory: WallStyle.Stone,
+};
+
+export function buildHomeMap(levels: BaseLevels): MapDef {
+  const W = 36;
+  const H = 32;
+  const N = W * H;
+  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
+  tiles.fill(Tile.Grass, 0, N);
+  const wallStyle = new Uint8Array(N * LEVELS);
+  const at = (x: number, y: number) => y * W + x;
+  const set = (x: number, y: number, t: number) => (tiles[at(x, y)] = t);
+  const objects: { x: number; y: number; l: number; kind: LootKind }[] = [];
+  const doors: Vec[] = [];
+  const buildings: MapDef['buildings'] = [];
+
+  // Camino: una calle entre las dos filas de parcelas y otra hasta la puerta.
+  for (let y = 11; y <= 13; y++) for (let x = 2; x <= 33; x++) set(x, y, Tile.Asphalt);
+  for (let y = 13; y <= H - 1; y++) for (let x = 17; x <= 18; x++) set(x, y, Tile.Asphalt);
+
+  // Valla alrededor, con la puerta abajo.
+  for (let x = 0; x < W; x++) {
+    objects.push({ x, y: 0, l: 0, kind: 'fence' });
+    if (x !== 17 && x !== 18) objects.push({ x, y: H - 1, l: 0, kind: 'fence' });
+  }
+  for (let y = 1; y < H - 1; y++) {
+    objects.push({ x: 0, y, l: 0, kind: 'fence' });
+    objects.push({ x: W - 1, y, l: 0, kind: 'fence' });
+  }
+
+  const xs = [2, 10, 19, 27];
+  const row1: (BuildingId | null)[] = ['workshop', 'storage', 'medbay', 'armory'];
+  const row2: (BuildingId | null)[] = ['garden', null, null, null];
+  const later = ['Cocina y granja', 'Garaje', 'Defensas'];
+  const labels: Record<BuildingId, string> = { workshop: 'Taller', storage: 'Almacén', medbay: 'Zona médica', armory: 'Armería', garden: 'Huerto' };
+  const plots: HomePlot[] = [];
+  let laterK = 0;
+
+  const plot = (b: BuildingId | null, x0: number, y0: number, north: boolean) => {
+    const r: Rect = { x0, y0, x1: x0 + 6, y1: y0 + 6 };
+    const mid = x0 + 3;
+    plots.push({ building: b, label: b ? labels[b] : later[laterK++], r, front: { x: mid + 0.5, y: north ? r.y1 + 1.5 : r.y0 - 0.5 } });
+    const lv = b ? (levels[b] ?? 0) : 0;
+    // Losa de cemento de la parcela.
+    for (let y = r.y0 + 1; y <= r.y1 - 1; y++) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) set(x, y, Tile.Sidewalk);
+    if (!b || lv === 0) return;
+    if (b === 'garden') {
+      // Huerto: tierra con frutales (uno más por nivel) y arbustos.
+      for (let y = r.y0 + 1; y <= r.y1 - 1; y++) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) set(x, y, Tile.Grass);
+      const trees: Vec[] = [{ x: x0 + 2, y: y0 + 2 }, { x: x0 + 4, y: y0 + 2 }, { x: x0 + 2, y: y0 + 4 }, { x: x0 + 4, y: y0 + 4 }];
+      trees.slice(0, lv + 1).forEach((t) => objects.push({ x: t.x, y: t.y, l: 0, kind: 'fruitTree' }));
+      objects.push({ x: x0 + 3, y: y0 + 3, l: 0, kind: 'bush' });
+      return;
+    }
+    // Edificio: paredes, suelo y una puerta hacia el camino.
+    const br: Rect = { x0: r.x0 + 1, y0: r.y0 + 1, x1: r.x1 - 1, y1: r.y1 - 1 };
+    for (let y = br.y0; y <= br.y1; y++) {
+      for (let x = br.x0; x <= br.x1; x++) {
+        const edge = x === br.x0 || x === br.x1 || y === br.y0 || y === br.y1;
+        set(x, y, edge ? Tile.Wall : Tile.Floor);
+        if (edge) wallStyle[at(x, y)] = STYLE[b]!;
+      }
+    }
+    const door = { x: mid, y: north ? br.y1 : br.y0 };
+    set(door.x, door.y, Tile.Floor);
+    wallStyle[at(door.x, door.y)] = 0;
+    doors.push(door);
+    buildings.push({ r: br, style: STYLE[b]!, doors: [door], floors: 1 });
+  };
+  // Fila de arriba: las puertas miran al sur (al camino); la de abajo, al norte.
+  row1.forEach((b, k) => plot(b, xs[k], 3, true));
+  row2.forEach((b, k) => plot(b, xs[k], 15, false));
+
+  const home: HomeDef = { spawn: { x: 18, y: 25.5 }, plots, gate: { x: 18, y: H - 1.5 } };
+  return {
+    width: W,
+    height: H,
+    levels: LEVELS,
+    tiles,
+    wallStyle,
+    stairs: [],
+    doors,
+    buildings,
+    objects,
+    bases: [],
+    zombieSpawns: [],
+    wanderSpots: [],
+    lamps: [
+      { x: 16, y: 10 },
+      { x: 19, y: 14 },
+      { x: 16, y: 24 },
+      { x: 19, y: 29 },
+    ],
+    raid: { entries: [], edges: [], carNear: { x: 18, y: 18 } },
+    home,
+  };
+}

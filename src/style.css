@@ -1451,3 +1451,15 @@ button.loot-row:focus-visible {
 .pay-have.none {
   opacity: 0.6;
 }
+
+/* En la base principal el HUD solo enseña la vida y la ayuda. */
+#hud.home .res,
+#hud.home .bar.timer,
+#hud.home .hud-right {
+  display: none;
+}
+
+.plot.focus {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}

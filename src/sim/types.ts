@@ -298,7 +298,7 @@ export interface GrenadeState {
   owner: string;
 }
 
-export type Phase = 'menu' | 'prep' | 'wave' | 'raid' | 'horde' | 'won' | 'lost';
+export type Phase = 'menu' | 'prep' | 'wave' | 'raid' | 'horde' | 'won' | 'lost' | 'home';
 
 /** Punto de salida de una zona: quedarse dentro un rato te saca. */
 export interface ExitDef {

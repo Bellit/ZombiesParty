@@ -31,8 +31,9 @@ import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
-import { BUILDINGS, production } from '../sim/base';
-import { storageCap } from './base-ui';
+import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
+import { buildHomeMap } from '../sim/home-map';
+import { showBase, storageCap } from './base-ui';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -99,6 +100,8 @@ export class GameScene extends Phaser.Scene {
   private vehicleViews = new Map<number, Phaser.GameObjects.Image>();
   /** Pulsar E (sin mantener) sube o baja del vehículo. */
   private eDownAt = -1;
+  /** En la base: lo que tienes delante para pulsar E (una parcela o la puerta). */
+  private homeTarget: BuildingId | 'gate' | null = null;
   private pendingVehicle = false;
   private objectViews = new Map<number, ObjectView>();
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
@@ -159,13 +162,15 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean }): void {
+  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean; home?: boolean; kit?: RaidKit }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     if (ICON_URL.size === 0) for (const [id, url] of itemIconUrls(this, Object.keys(ITEMS) as ItemId[])) ICON_URL.set(id, url);
     this.hud = this.registry.get('hud') as Hud;
     this.resetState();
 
-    this.world = new World(buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
+    this.progress = loadProgress();
+    this.homeTarget = null;
+    this.world = new World(data?.home ? buildHomeMap(this.progress.base) : buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
 
     this.drawGround();
     this.createZones();
@@ -186,13 +191,17 @@ export class GameScene extends Phaser.Scene {
 
     this.hud.onBuildKind = (k) => (this.buildKind = k);
     this.hud.drawLook = (look, canvas, scale) => lookPreview(this, look, canvas, scale);
-    this.progress = loadProgress();
+    if (data?.home) {
+      sound.setEngine(null, 0);
+      this.startHome();
+      return;
+    }
     const bases = this.world.map.bases;
     const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
     this.focusBase(data?.baseId ?? last.id, false);
     // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
     sound.setEngine(null, 0);
-    if (data?.raid) this.startRaid(data.options ?? validOptions(this.progress));
+    if (data?.raid) this.startRaid(data.options ?? validOptions(this.progress), data.kit);
     else if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
     else {
       sound.setListener(null);
@@ -204,16 +213,53 @@ export class GameScene extends Phaser.Scene {
         (id) => this.focusBase(id, true),
         (id, options) => this.startGame(id, options),
         (options) => this.openLoadout(options),
+        () => this.scene.restart({ home: true }),
       );
     }
   }
 
+  /** La base principal: paseas entre los edificios; E en una parcela la abre y en la puerta sales. */
+  private startHome(): void {
+    this.world.startHome();
+    this.world.addPlayer(this.localId, loadoutOf(this.progress));
+    this.hud.startHome();
+    sound.setMusic('menu');
+    sound.setAmbient(true, false);
+    const home = this.world.map.home!;
+    const style = { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '14px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
+    for (const pl of home.plots) {
+      const lv = pl.building ? levelIn(this.progress.base, pl.building) : 0;
+      const text = !pl.building ? `${pl.label}\npróximamente` : lv > 0 ? `${pl.label} · nivel ${lv}` : `${pl.label}\nsin construir`;
+      const s = this.scr((pl.r.x0 + pl.r.x1 + 1) / 2, (pl.r.y0 + pl.r.y1 + 1) / 2, 0);
+      this.add.text(s.x, s.y - (lv > 0 ? (pl.building === 'garden' ? 62 : 70) : 20), text, style).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
+    }
+    const g = this.scr(home.gate.x, home.gate.y, 0);
+    this.add.text(g.x, g.y - 30, 'Salir a saquear', { ...style, color: '#8ff0b0' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
+    this.syncViews(0, 0);
+    const view = this.players.get(this.localId)!;
+    this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
+    this.handleEvents();
+  }
+
+  /** E en la base: abrir la parcela que tienes delante o salir por la puerta. */
+  private useHome(): void {
+    const t = this.homeTarget;
+    if (!t) return;
+    this.paused = true;
+    if (t === 'gate') this.openLoadout(validOptions(this.progress), true);
+    else showBase(this.progress, () => this.scene.restart({ home: true }), t);
+  }
+
   /** Antes de salir al pueblo: elegir qué te llevas del almacén. */
-  private openLoadout(options: GameOptions): void {
+  private openLoadout(options: GameOptions, fromHome = false): void {
     showLoadout(
       this.progress,
-      (kit) => this.startRaid(options, kit),
-      () => this.scene.restart({}),
+      (kit) => {
+        // Desde la base, la salida empieza en el mapa del pueblo.
+        if (fromHome) this.scene.restart({ raid: true, options, kit });
+        else this.startRaid(options, kit);
+      },
+      () => this.scene.restart(fromHome ? { home: true } : {}),
     );
   }
 
@@ -556,6 +602,10 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-Q', () => (this.pendingSwitch = 1));
     // E: un toque sube o baja del vehículo; mantenerla rebusca.
     kb.on('keydown-E', (ev: KeyboardEvent) => {
+      if (this.world.phase === 'home') {
+        if (!ev.repeat && this.playing) this.useHome();
+        return;
+      }
       if (!ev.repeat) this.eDownAt = this.time.now;
     });
     kb.on('keyup-E', () => {
@@ -599,7 +649,7 @@ export class GameScene extends Phaser.Scene {
         // En una salida, los números usan las casillas de uso rápido.
         if (this.world.raiding) {
           if (this.playing) this.pendingUse = n;
-        } else this.selectBuild(kind);
+        } else if (this.world.phase !== 'home') this.selectBuild(kind);
       }),
     );
 
@@ -614,7 +664,7 @@ export class GameScene extends Phaser.Scene {
 
   private get playing(): boolean {
     const ph = this.world.phase;
-    return !this.paused && (ph === 'prep' || ph === 'wave' || ph === 'raid' || ph === 'horde');
+    return !this.paused && (ph === 'prep' || ph === 'wave' || ph === 'raid' || ph === 'horde' || ph === 'home');
   }
 
   private setPaused(on: boolean): void {
@@ -644,7 +694,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toggleBuild(on = !this.buildMode): void {
-    if (!this.playing) return;
+    if (!this.playing || this.world.phase === 'home') return;
     if (this.world.raiding && on) {
       this.hud.toast('En una salida no se construye: se construye en la base');
       return;
@@ -707,6 +757,7 @@ export class GameScene extends Phaser.Scene {
     }
     const aim = this.cursorWorld(GUN_HEIGHT);
     const pointer = this.input.activePointer;
+    const home = this.world.phase === 'home';
     const action = this.pendingAction;
     this.pendingAction = null;
     const meleeAction = this.pendingMelee;
@@ -716,8 +767,8 @@ export class GameScene extends Phaser.Scene {
       moveY: my,
       aimX: aim.x,
       aimY: aim.y,
-      shoot: !this.buildMode && !this.hud.bag.busy && pointer.leftButtonDown(),
-      melee: k.SPACE.isDown || (!this.buildMode && !this.hud.bag.busy && pointer.rightButtonDown()),
+      shoot: !home && !this.buildMode && !this.hud.bag.busy && pointer.leftButtonDown(),
+      melee: !home && (k.SPACE.isDown || (!this.buildMode && !this.hud.bag.busy && pointer.rightButtonDown())),
       use: this.takeUse(),
       inv: this.pendingInv.shift(),
       search: k.E.isDown,
@@ -1163,7 +1214,7 @@ export class GameScene extends Phaser.Scene {
     if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
     this.time.delayedCall(1200, () =>
       this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, [...this.xpLines, ...fresh.map((u) => `¡Desbloqueado! ${u}`)], () =>
-        this.scene.restart({}),
+        this.scene.restart({ home: true }),
       ),
     );
   }
@@ -1728,7 +1779,26 @@ export class GameScene extends Phaser.Scene {
   private drawSearch(bar: (x: number, y: number, w: number, f: number, color: number) => void): void {
     const p = this.world.players.get(this.localId);
     this.searchPrompt.setVisible(false);
+    this.homeTarget = null;
     if (!p || !p.alive || !this.playing) return;
+    // En la base: la parcela o la puerta más cerca.
+    const home = this.world.map.home;
+    if (home) {
+      let best: { d: number; t: BuildingId | 'gate'; x: number; y: number; label: string } | null = null;
+      const consider = (t: BuildingId | 'gate', x: number, y: number, label: string) => {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < 1.8 && (!best || d < best.d)) best = { d, t, x, y, label };
+      };
+      for (const pl of home.plots) if (pl.building) consider(pl.building, pl.front.x, pl.front.y, pl.label);
+      consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
+      if (best) {
+        const b = best as { t: BuildingId | 'gate'; x: number; y: number; label: string };
+        this.homeTarget = b.t;
+        const s = this.scr(b.x, b.y, 0);
+        this.searchPrompt.setText(`E  ${b.label}`).setPosition(s.x, s.y - 40).setVisible(true);
+      }
+      return;
+    }
     if (p.search) {
       const s = this.scr(p.x, p.y, p.level);
       bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);

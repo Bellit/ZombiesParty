@@ -251,7 +251,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Desmontar en la base ahora pide el taller (10 madera y 5 metal).
 
 ### Decisiones (repasadas el 8-12-2026)
-40. **Mapa de la base:** sí, mapa isométrico por el que caminar, con los edificios en sus parcelas. Pendiente.
+40. **Mapa de la base:** sí, mapa isométrico por el que caminar, con los edificios en sus parcelas. Hecho (primera versión).
 41. **Producción:** solo si vuelves con vida. Se queda así.
 42. **Almacén:** da límite de espacio en el almacén (el edificio lo sube). El bolsillo seguro va ligado a la mochila: 5 tipos con niveles 1–3, que se encuentran con su nivel y además se mejoran en la base. Riñonera (gratis, un poco de todo), táctica (más uso rápido), de excursionista (más bolsillo seguro), bolsa de deporte (más casillas normales) y maleta militar (casillas extra solo para munición). Hecho.
 43. **Costes de los edificios:** mucho más altos (taller nivel 1 unos 300 de madera, nivel 3 unos 1000). Cada vez que estás en la base vas aportando materiales y el edificio se levanta al completarlo. El botín de las salidas no cambia. Hecho.
@@ -265,6 +265,17 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 44. **Dónde se fabrica:** repartido. Vendas y adrenalina en la zona médica; munición, granadas y ropa de protección en la armería; el taller, para desmontar y lo básico. Hecho.
 45. **Fabricar armas:** con planos que se encuentran en las salidas; se fabrican en la armería. Hecho.
 46. **Tiempo de fabricar:** lo básico (vendas, munición) al momento; armas y ropa tardan una salida (listas al volver). Hecho.
+
+## Repaso aplicado y mapa de la base (8-12-2026)
+
+### Hecho
+- Decisiones 35, 39, 40, 42–46 aplicadas: experiencia que se pierde al morir, botón de repartir habilidades, cinco mochilas con niveles (y bolsillo seguro según la mochila), almacén con límite, edificios caros que se pagan poco a poco, armería, planos de armas, encargos y mapa de la base para caminar. Detalles en GDD-EXTRACCION.md.
+
+### Dudas nuevas
+47. **Aspecto de los edificios:** se ven igual en los tres niveles (solo cambia el cartel). ¿Que crezcan o ganen detalles al subir de nivel?
+48. **Asaltos en este mapa:** cuando llegue la fase F, ¿los asaltos se juegan en este mapa de la base (con muros y torretas alrededor de la valla)?
+49. **Primer taller:** lo dejé en 150 madera y 50 metal (más barato que el resto) para poder desmontar pronto. ¿Bien así?
+50. **Almacén lleno:** lo que no cabe al volver se pierde (y se avisa). ¿O mejor que se quede en una pila «en la puerta» hasta que hagas sitio?
 
 ## Ideas para más adelante
 

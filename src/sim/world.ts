@@ -248,7 +248,7 @@ export class World {
   }
 
   addPlayer(id: string, loadout: Loadout = DEFAULT_LOADOUT): PlayerState {
-    const s = this.raid?.entry ?? this.base?.spawn ?? { x: this.width / 2, y: this.height / 2 };
+    const s = this.raid?.entry ?? this.base?.spawn ?? this.map.home?.spawn ?? { x: this.width / 2, y: this.height / 2 };
     const mods = modsFor(loadout, this.raid !== null);
     const p: PlayerState = {
       id,
@@ -425,7 +425,7 @@ export class World {
   }
 
   step(dt: number, inputs: ReadonlyMap<string, PlayerInput>): void {
-    if (this.phase !== 'prep' && this.phase !== 'wave' && this.phase !== 'raid' && this.phase !== 'horde') return;
+    if (this.phase !== 'prep' && this.phase !== 'wave' && this.phase !== 'raid' && this.phase !== 'horde' && this.phase !== 'home') return;
     this.time += dt;
     const firstEvent = this.events.length;
 
@@ -459,9 +459,14 @@ export class World {
       this.noiseFromEvents(firstEvent);
       this.updateRaid(dt);
       for (const p of this.players.values()) this.settleBag(p);
-    } else {
+    } else if (this.phase !== 'home') {
       this.updatePhase(dt);
     }
+  }
+
+  /** En la base principal: sin zombies ni reloj; solo pasear entre los edificios. */
+  startHome(): void {
+    this.phase = 'home';
   }
 
   // ---------------------------------------------------------------- salida
@@ -1263,6 +1268,7 @@ export class World {
   }
 
   private updateSearch(p: PlayerState, holding: boolean, dt: number): void {
+    if (this.phase === 'home') return;
     if (!holding) p.searchLatch = false;
     if (p.searchLatch) return;
     if (!holding) {
