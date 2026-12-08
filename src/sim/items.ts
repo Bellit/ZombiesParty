@@ -7,11 +7,18 @@ import type { AmmoKind, GunId, MeleeId, Resource } from './types';
 
 export type ConsumableId = 'food' | 'fruit' | 'bandage' | 'adrenaline' | 'grenade';
 export type JunkId = 'toaster' | 'radio' | 'sheets' | 'pipe' | 'battery' | 'cleaner' | 'oldClothes' | 'tools';
-export type BagId = 'fanny' | 'school' | 'hiking';
+/** Tipos de mochila: cada uno potencia una cosa. Todas, salvo la riñonera, tienen niveles 1–3. */
+export type BagType = 'sport' | 'tactical' | 'hiker' | 'military';
+export const BAG_TYPES: BagType[] = ['sport', 'tactical', 'hiker', 'military'];
+export type BagId = 'fanny' | `${BagType}${1 | 2 | 3}`;
+export const BAG_IDS: BagId[] = ['fanny', ...BAG_TYPES.flatMap((t) => [1, 2, 3].map((l) => `${t}${l}` as BagId))];
+/** Planos de armas: se encuentran en las salidas y se fabrican en la armería. */
+export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle';
+export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle'];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';
-export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | `gun_${GunId}` | `melee_${MeleeId}`;
+export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | PlanId | `gun_${GunId}` | `melee_${MeleeId}`;
 
-export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee';
+export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee' | 'plan';
 
 export interface ItemDef {
   label: string;
@@ -37,16 +44,61 @@ export interface Bag {
   quick: (ItemStack | null)[];
   /** Bolsillo seguro: lo que haya aquí no se pierde al morir. */
   pocket: (ItemStack | null)[];
+  /** Cartuchera (maleta militar): casillas solo para munición. */
+  belt: (ItemStack | null)[];
   /** Peso extra que aguanta (habilidad Mula de carga): 1 = normal. */
   carry?: number;
 }
 
-/** Casillas, casillas de uso rápido y peso máximo (kg) de cada mochila. */
-export const BAGS: Record<BagId, { slots: number; quick: number; maxWeight: number }> = {
-  fanny: { slots: 6, quick: 2, maxWeight: 20 },
-  school: { slots: 10, quick: 3, maxWeight: 35 },
-  hiking: { slots: 15, quick: 5, maxWeight: 55 },
+export interface BagDef {
+  slots: number;
+  quick: number;
+  /** Bolsillo seguro: lo que no se pierde al morir. */
+  pocket: number;
+  /** Casillas solo para munición. */
+  belt: number;
+  maxWeight: number;
+}
+
+/** Casillas, uso rápido, bolsillo seguro, cartuchera y peso máximo (kg) de cada mochila. */
+export const BAGS: Record<BagId, BagDef> = {
+  fanny: { slots: 6, quick: 2, pocket: 1, belt: 0, maxWeight: 20 },
+  // Bolsa de deporte: muchas casillas.
+  sport1: { slots: 10, quick: 2, pocket: 1, belt: 0, maxWeight: 30 },
+  sport2: { slots: 13, quick: 2, pocket: 1, belt: 0, maxWeight: 38 },
+  sport3: { slots: 16, quick: 3, pocket: 1, belt: 0, maxWeight: 46 },
+  // Táctica: mucho uso rápido.
+  tactical1: { slots: 7, quick: 4, pocket: 1, belt: 0, maxWeight: 25 },
+  tactical2: { slots: 8, quick: 5, pocket: 1, belt: 0, maxWeight: 30 },
+  tactical3: { slots: 10, quick: 5, pocket: 2, belt: 0, maxWeight: 35 },
+  // De excursionista: bolsillo seguro grande y aguanta peso.
+  hiker1: { slots: 8, quick: 2, pocket: 2, belt: 0, maxWeight: 35 },
+  hiker2: { slots: 10, quick: 3, pocket: 3, belt: 0, maxWeight: 45 },
+  hiker3: { slots: 12, quick: 3, pocket: 4, belt: 0, maxWeight: 55 },
+  // Maleta militar: cartuchera solo para munición.
+  military1: { slots: 7, quick: 2, pocket: 1, belt: 3, maxWeight: 30 },
+  military2: { slots: 9, quick: 3, pocket: 1, belt: 4, maxWeight: 38 },
+  military3: { slots: 11, quick: 3, pocket: 1, belt: 6, maxWeight: 46 },
 };
+
+export const BAG_TYPE_LABEL: Record<BagType, string> = {
+  sport: 'Bolsa de deporte',
+  tactical: 'Mochila táctica',
+  hiker: 'Mochila de excursionista',
+  military: 'Maleta militar',
+};
+
+/** Tipo y nivel de una mochila (la riñonera no tiene tipo). */
+export function bagInfo(id: BagId): { type: BagType | null; level: number } {
+  if (id === 'fanny') return { type: null, level: 1 };
+  return { type: id.slice(0, -1) as BagType, level: Number(id.slice(-1)) };
+}
+
+/** La misma mochila un nivel más arriba (null si ya está al máximo). */
+export function bagNext(id: BagId): BagId | null {
+  const { type, level } = bagInfo(id);
+  return type && level < 3 ? (`${type}${level + 1}` as BagId) : null;
+}
 
 /** Con más de esta parte del peso máximo empiezas a ir más lento... */
 export const WEIGHT_SLOW_FROM = 0.7;
@@ -59,7 +111,12 @@ export const WEIGHT: Record<ItemId, number> = {
   ammo: 0.01, shells: 0.04, rifleAmmo: 0.03,
   food: 0.4, fruit: 0.2, bandage: 0.1, adrenaline: 0.1, grenade: 0.4,
   toaster: 1.5, radio: 1, sheets: 0.6, pipe: 1.5, battery: 4, cleaner: 0.6, oldClothes: 0.4, tools: 3,
-  fanny: 0.3, school: 0.8, hiking: 1.5,
+  fanny: 0.3,
+  sport1: 0.8, sport2: 0.9, sport3: 1,
+  tactical1: 1, tactical2: 1.1, tactical3: 1.2,
+  hiker1: 1.2, hiker2: 1.4, hiker3: 1.6,
+  military1: 1.5, military2: 1.7, military3: 2,
+  plan_machete: 0.05, plan_axe: 0.05, plan_shotgun: 0.05, plan_rifle: 0.05,
   jacket: 1.5, helmet: 1.2, vest: 4,
   gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5,
   melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8,
@@ -68,7 +125,7 @@ export const WEIGHT: Record<ItemId, number> = {
 /** Peso de lo que hay en la mochila (casillas, uso rápido y bolsillo). */
 export function bagWeight(bag: Bag): number {
   let w = 0;
-  for (const s of [...bag.slots, ...bag.quick, ...bag.pocket]) if (s) w += WEIGHT[s.id] * s.n;
+  for (const row of bagRows(bag)) for (const s of row) if (s) w += WEIGHT[s.id] * s.n;
   return w;
 }
 
@@ -121,8 +178,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   oldClothes: { label: 'Ropa vieja', kind: 'junk', stack: 3, parts: { cloth: 2 } },
   tools: { label: 'Herramientas viejas', kind: 'junk', stack: 1, parts: { metal: 2, parts: 1, wood: 1 } },
   fanny: { label: 'Riñonera', kind: 'bag', stack: 1 },
-  school: { label: 'Mochila escolar', kind: 'bag', stack: 1 },
-  hiking: { label: 'Mochila de montaña', kind: 'bag', stack: 1 },
+  ...(Object.fromEntries(
+    BAG_IDS.filter((b) => b !== 'fanny').map((b) => [b, { label: `${BAG_TYPE_LABEL[bagInfo(b).type!]} ${'I'.repeat(bagInfo(b).level)}`, kind: 'bag', stack: 1 }]),
+  ) as Record<Exclude<BagId, 'fanny'>, ItemDef>),
+  plan_machete: { label: 'Plano: machete', kind: 'plan', stack: 1 },
+  plan_axe: { label: 'Plano: hacha', kind: 'plan', stack: 1 },
+  plan_shotgun: { label: 'Plano: escopeta', kind: 'plan', stack: 1 },
+  plan_rifle: { label: 'Plano: rifle', kind: 'plan', stack: 1 },
   jacket: { label: 'Chaqueta', kind: 'armor', stack: 1 },
   helmet: { label: 'Casco', kind: 'armor', stack: 1 },
   vest: { label: 'Chaleco', kind: 'armor', stack: 1 },
@@ -144,6 +206,7 @@ export const ITEM_COLOR: Record<ItemKind, number> = {
   armor: 0x5a7fb0,
   gun: 0x3a3f47,
   melee: 0x9a6a3a,
+  plan: 0x8fbaff,
 };
 
 export const isConsumable = (id: ItemId): id is ConsumableId => ITEMS[id].kind === 'consumable';
@@ -161,14 +224,18 @@ export function newBag(kind: BagId, carry = 1): Bag {
     carry,
     slots: Array(BAGS[kind].slots).fill(null),
     quick: Array(BAGS[kind].quick).fill(null),
-    pocket: Array(POCKET_SLOTS).fill(null),
+    pocket: Array(BAGS[kind].pocket).fill(null),
+    belt: Array(BAGS[kind].belt).fill(null),
   };
 }
+
+/** Todas las filas de la mochila. */
+export const bagRows = (bag: Bag): (ItemStack | null)[][] => [bag.slots, bag.quick, bag.pocket, bag.belt];
 
 /** Cuántos hay de un objeto en la mochila (casillas, uso rápido y bolsillo). */
 export function bagCount(bag: Bag, id: ItemId): number {
   let n = 0;
-  for (const s of [...bag.slots, ...bag.quick, ...bag.pocket]) if (s && s.id === id) n += s.n;
+  for (const row of bagRows(bag)) for (const s of row) if (s && s.id === id) n += s.n;
   return n;
 }
 
@@ -183,7 +250,7 @@ export function bagAdd(bag: Bag, stack: ItemStack): number {
   const byWeight = Math.max(0, Math.floor(spare / WEIGHT[stack.id] + 1e-6));
   const over = Math.max(0, stack.n - byWeight);
   let left = stack.n - over;
-  const rows = isConsumable(stack.id) ? [bag.quick, bag.slots] : [bag.slots];
+  const rows = isConsumable(stack.id) ? [bag.quick, bag.slots] : def.kind === 'ammo' ? [bag.belt, bag.slots] : [bag.slots];
   // Completar pilas (las cosas con desgaste no se apilan).
   if (stack.dur === undefined) {
     for (const row of [...rows, bag.pocket]) {
@@ -211,7 +278,7 @@ export function bagAdd(bag: Bag, stack: ItemStack): number {
 /** Saca n de un objeto (de las últimas casillas primero; el bolsillo, lo último). Devuelve cuántos sacó. */
 export function bagRemove(bag: Bag, id: ItemId, n: number): number {
   let left = n;
-  for (const row of [bag.slots, bag.quick, bag.pocket]) {
+  for (const row of [bag.slots, bag.belt, bag.quick, bag.pocket]) {
     for (let i = row.length - 1; i >= 0 && left > 0; i--) {
       const s = row[i];
       if (!s || s.id !== id) continue;
@@ -229,16 +296,18 @@ export function bagFill(bag: Bag): { used: number; total: number } {
   return { used: bag.slots.filter(Boolean).length, total: bag.slots.length };
 }
 
-export type BagRow = 'slots' | 'quick' | 'pocket';
+export type BagRow = 'slots' | 'quick' | 'pocket' | 'belt';
 
-/** ¿Puede ir este objeto en esa fila? Uso rápido: solo consumibles. */
+/** ¿Puede ir este objeto en esa fila? Uso rápido: solo consumibles; cartuchera: solo munición. */
 export function rowAccepts(row: BagRow, id: ItemId): boolean {
-  return row !== 'quick' || isConsumable(id);
+  if (row === 'quick') return isConsumable(id);
+  if (row === 'belt') return ITEMS[id].kind === 'ammo';
+  return true;
 }
 
 /** Cuántos de n caben en la mochila (sin meterlos). */
 export function bagRoom(bag: Bag, stack: ItemStack): number {
-  const copy: Bag = { kind: bag.kind, slots: bag.slots.map(clone), quick: bag.quick.map(clone), pocket: bag.pocket.map(clone) };
+  const copy: Bag = { kind: bag.kind, carry: bag.carry, slots: bag.slots.map(clone), quick: bag.quick.map(clone), pocket: bag.pocket.map(clone), belt: bag.belt.map(clone) };
   return stack.n - bagAdd(copy, { ...stack });
 }
 
@@ -246,7 +315,7 @@ const clone = (s: ItemStack | null): ItemStack | null => (s ? { ...s } : null);
 
 /** Todo lo que hay en la mochila, pila a pila. */
 export function bagStacks(bag: Bag): ItemStack[] {
-  return [...bag.slots, ...bag.quick, ...bag.pocket].filter((s): s is ItemStack => s !== null);
+  return bagRows(bag).flat().filter((s): s is ItemStack => s !== null);
 }
 
 /** Junta pilas del mismo objeto (para el almacén y el resumen del botín). */

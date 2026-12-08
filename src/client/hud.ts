@@ -6,7 +6,7 @@ import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
-import { showBase } from './base-ui';
+import { showBase, storageCap } from './base-ui';
 import {
   achievements,
   CHARACTER_ORDER,
@@ -16,6 +16,7 @@ import {
   type Haul,
   type Progress,
   saveProgress,
+  stashUsed,
   type Stash,
   UNLOCK_KIND_LABEL,
   unlockOf,
@@ -48,7 +49,7 @@ const SHIRT_LABEL: Record<string, string> = {
 const PANTS_LABEL: Record<string, string> = { navy: 'Azul marino', jeans: 'Vaqueros', black: 'Negros', khaki: 'Caqui', brown: 'Marrones', grey: 'Grises' };
 const HAIR_LABEL: Record<string, string> = { brown: 'Castaño', black: 'Negro', blond: 'Rubio', red: 'Pelirrojo', grey: 'Canoso', blue: 'Azul' };
 import type { World } from '../sim/world';
-import type { ItemId, ItemStack } from '../sim/items';
+import { ITEMS, type ItemId, type ItemStack } from '../sim/items';
 import { BagUi, itemText } from './inventory';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -328,7 +329,7 @@ export class Hud {
       const stash = document.createElement('div');
       stash.className = 'base-card stash-card';
       const sh = document.createElement('h2');
-      sh.textContent = 'Almacén de la base';
+      sh.textContent = `Almacén · ${stashUsed(progress.stash)}/${storageCap(progress)} casillas`;
       stash.append(sh, stashList(progress.stash));
       // La base: edificios que se levantan con lo del almacén.
       const base = document.createElement('button');
@@ -786,7 +787,7 @@ function skillCard(progress: Progress): HTMLElement {
     bar.append(fill);
     const info = document.createElement('p');
     info.className = 'record';
-    info.textContent = `${lv.into} / ${lv.need} de experiencia · ${free > 0 ? `${free} punto${free > 1 ? 's' : ''} por gastar` : 'se gana con bajas, rebuscando y volviendo'}`;
+    info.textContent = `${lv.into} / ${lv.need} de experiencia · ${free > 0 ? `${free} punto${free > 1 ? 's' : ''} por gastar` : 'se gana en las salidas y solo cuenta si vuelves'}`;
     const rows = document.createElement('div');
     for (const s of SKILL_ORDER) {
       const r = rank(progress.skills, s);
@@ -820,7 +821,19 @@ function skillCard(progress: Progress): HTMLElement {
       row.append(t, pips, b, d);
       rows.append(row);
     }
-    box.replaceChildren(h, bar, info, rows);
+    const spent = SKILL_ORDER.reduce((a, s) => a + rank(progress.skills, s), 0);
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'opt skill-reset';
+    reset.textContent = 'Repartir de nuevo';
+    reset.disabled = spent === 0;
+    reset.title = 'Recupera todos los puntos gastados, gratis';
+    reset.addEventListener('click', () => {
+      progress.skills = {};
+      saveProgress(progress);
+      render();
+    });
+    box.replaceChildren(h, bar, info, rows, reset);
   };
   render();
   return box;
@@ -831,6 +844,7 @@ function stashList(s: Stash | Haul): HTMLElement {
   const stacks: ItemStack[] = 'gear' in s ? [...(Object.entries(s.items) as [ItemId, number][]).map(([id, n]) => ({ id, n })), ...s.gear] : s.items;
   for (const it of stacks) if (it.n > 0) lines.push(itemText(it));
   for (const b of s.blueprints) lines.push(`Plano: ${BUILDABLES[b].label.toLowerCase()}`);
+  if ('plans' in s) for (const p of s.plans) lines.push(`${ITEMS[p].label} (aprendido)`);
   const ul = document.createElement('ul');
   if (lines.length === 0) ul.append(li('Vacío', 'none'));
   for (const t of lines) ul.append(li(t, 'item'));

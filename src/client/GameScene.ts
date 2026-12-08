@@ -30,8 +30,9 @@ import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
-import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashAdd, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, production } from '../sim/base';
+import { storageCap } from './base-ui';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -954,7 +955,7 @@ export class GameScene extends Phaser.Scene {
         const now = levelOf(total).level;
         if (now > levelOf(total - e.n).level) {
           sound.play('unlock');
-          this.hud.banner(`¡Nivel ${now}!`, 'Ganas un punto de habilidad: gástalo en la base');
+          this.hud.banner(`¡Nivel ${now}!`, 'Vuelve con vida para quedártelo y gastar el punto en la base');
         }
         break;
       }
@@ -1190,22 +1191,36 @@ export class GameScene extends Phaser.Scene {
       this.runSaved = true;
       if (this.ranked) this.progress.kills += this.world.kills;
       const haul = this.haulOf(won);
-      if (haul) addHaul(this.progress.stash, haul);
+      const cap = storageCap(this.progress);
+      const st = this.progress.stash;
+      const plansBefore = st.plans.length;
+      const lost = haul ? addHaul(st, haul, cap) : [];
       if (won) this.progress.raids.extracted++;
-      // Lo que han hecho los edificios de la base mientras estabas fuera (solo si vuelves).
       const made: string[] = [];
+      for (const p of st.plans.slice(plansBefore)) made.push(`¡Aprendido! ${ITEMS[p].label} (se fabrica en la armería)`);
+      // Los encargos están listos al volver, salgas como salgas.
+      for (const o of this.progress.orders.splice(0)) {
+        lost.push(...addHaul(st, { items: [o], blueprints: [] }, cap));
+        made.push(`Encargo listo: ${ITEMS[o.id].label}`);
+      }
+      // Lo que han hecho los edificios de la base mientras estabas fuera (solo si vuelves).
       if (won) {
         for (const m of production(this.progress.base)) {
-          stashAdd(this.progress.stash, { id: m.id, n: m.n });
+          lost.push(...addHaul(st, { items: [{ id: m.id, n: m.n }], blueprints: [] }, cap));
           made.push(`${BUILDINGS[m.from].label}: ${ITEMS[m.id].label} ×${m.n}`);
         }
       }
-      // La experiencia se guarda siempre, también si mueres.
-      const gained = this.world.players.get(this.localId)?.xp ?? 0;
+      if (lost.length > 0) {
+        made.push(`Almacén lleno, se pierde: ${mergeStacks(lost).map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')}`);
+      }
+      // La experiencia solo cuenta si vuelves con vida.
+      const earned = this.world.players.get(this.localId)?.xp ?? 0;
+      const gained = won ? earned : 0;
       const before = levelOf(this.progress.xp).level;
       this.progress.xp += gained;
       const after = levelOf(this.progress.xp);
       this.xpLines = [...made];
+      if (!won && earned > 0) this.xpLines.push(`Pierdes los ${earned} de experiencia de esta salida`);
       if (gained > 0) this.xpLines.push(`+${gained} de experiencia · nivel ${after.level} (${after.into} / ${after.need})`);
       if (after.level > before) {
         const pts = freeSkillPoints(this.progress.xp, this.progress.skills);

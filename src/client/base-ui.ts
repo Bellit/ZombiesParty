@@ -1,12 +1,25 @@
 /**
  * Pantalla de la base principal: cada edificio en su parcela, con su nivel, lo
- * que da y lo que cuesta subirlo (se paga con lo del almacén).
+ * que da y lo que cuesta subirlo. Los niveles cuestan mucho: vas aportando lo
+ * que tengas cada vez que vuelves y el nivel sube al completarlo. Debajo, lo que
+ * se fabrica en cada edificio y la mejora de mochilas.
  */
-import { BUILDING_MAX, BUILDING_ORDER, BUILDINGS, BUILDINGS_LATER, type BuildingId, levelIn, RECIPES } from '../sim/base';
+import {
+  BUILDING_MAX,
+  BUILDING_ORDER,
+  BUILDINGS,
+  BUILDINGS_LATER,
+  type BuildingId,
+  type Cost,
+  levelIn,
+  RECIPES,
+  remaining,
+  STORAGE_SLOTS,
+} from '../sim/base';
 import { MELEE } from '../sim/constants';
-import { fullDur, ITEMS } from '../sim/items';
+import { BAG_IDS, type BagId, bagInfo, bagNext, fullDur, ITEMS } from '../sim/items';
 import type { MeleeId, Resource } from '../sim/types';
-import { type Progress, saveProgress, stashAdd } from './progress';
+import { type Progress, saveProgress, stashAdd, stashRoom, stashTake, stashUsed } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -18,21 +31,45 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 const have = (p: Progress, r: Resource) => p.stash.items[r] ?? 0;
+const resName = (r: Resource) => ITEMS[r].label.toLowerCase();
 
-function canPay(p: Progress, cost: Partial<Record<Resource, number>>): boolean {
+function canPay(p: Progress, cost: Cost): boolean {
   return (Object.entries(cost) as [Resource, number][]).every(([r, n]) => have(p, r) >= n);
 }
 
-function pay(p: Progress, cost: Partial<Record<Resource, number>>): void {
-  for (const [r, n] of Object.entries(cost) as [Resource, number][]) {
-    p.stash.items[r] = have(p, r) - n;
-    if (!p.stash.items[r]) delete p.stash.items[r];
-  }
+function pay(p: Progress, cost: Cost): void {
+  for (const [r, n] of Object.entries(cost) as [Resource, number][]) stashTake(p.stash, r, n);
 }
+
+/** Casillas del almacén con el nivel actual del edificio. */
+export const storageCap = (p: Progress) => STORAGE_SLOTS[levelIn(p.base, 'storage')];
+
+/** Coste de subir una mochila al siguiente nivel. */
+export const BAG_UPGRADE: Record<2 | 3, { cost: Cost; workshop: number }> = {
+  2: { cost: { cloth: 20, metal: 10 }, workshop: 1 },
+  3: { cost: { cloth: 40, metal: 25, parts: 5 }, workshop: 2 },
+};
 
 /** Armas cuerpo a cuerpo del almacén que no están al 100 %. */
 function worn(p: Progress) {
   return p.stash.gear.filter((g) => g.id.startsWith('melee_') && g.dur !== undefined && g.dur < MELEE[g.id.slice(6) as MeleeId].durability);
+}
+
+/** Barra pequeña con lo aportado de un material. */
+function payBar(r: Resource, paid: number, need: number, has: number): HTMLElement {
+  const row = el('div', 'pay-row');
+  row.append(el('span', 'pay-name', `${ITEMS[r].label} ${paid}/${need}`));
+  const bar = el('span', 'pay-bar');
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-label', `${ITEMS[r].label} aportada`);
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', String(need));
+  bar.setAttribute('aria-valuenow', String(paid));
+  const fill = el('span');
+  fill.style.transform = `scaleX(${Math.min(1, paid / need)})`;
+  bar.append(fill);
+  row.append(el('span', has > 0 && paid < need ? 'pay-have' : 'pay-have none', `tienes ${has}`), bar);
+  return row;
 }
 
 export function showBase(progress: Progress, onBack: () => void): void {
@@ -50,42 +87,11 @@ export function showBase(progress: Progress, onBack: () => void): void {
       c.append(el('h2', undefined, l.label), el('p', 'plot-about', `Próximamente: ${l.when}`));
       list.append(c);
     }
+    $('base-space').textContent = `Almacén: ${stashUsed(progress.stash)} / ${storageCap(progress)} casillas ocupadas. Lo que no quepa al volver se pierde.`;
     renderCraft();
+    renderBags();
+    renderOrders();
     $('base-msg').textContent = msg;
-  };
-
-  /** Recetas del taller: las que pide más nivel salen apagadas con lo que falta. */
-  const renderCraft = () => {
-    const box = $('base-craft');
-    box.replaceChildren();
-    const shop = levelIn(progress.base, 'workshop');
-    if (shop < 1) {
-      box.append(el('p', 'plot-about', 'Construye el taller para fabricar vendas, munición, granadas y ropa.'));
-      return;
-    }
-    for (const r of RECIPES) {
-      const row = el('div', 'craft-row');
-      const name = `${ITEMS[r.makes.id].label}${r.makes.n > 1 ? ` ×${r.makes.n}` : ''}`;
-      row.append(el('span', 'craft-name', name));
-      const cost = el('span', 'plot-cost');
-      for (const [res, n] of Object.entries(r.cost) as [Resource, number][]) {
-        cost.append(el('span', have(progress, res) >= n ? 'cost ok' : 'cost short', `${n} ${ITEMS[res].label.toLowerCase()} (${have(progress, res)})`));
-      }
-      row.append(cost);
-      const btn = el('button', 'opt', shop >= r.workshop ? 'Fabricar' : `Taller ${r.workshop}`);
-      btn.type = 'button';
-      btn.disabled = shop < r.workshop || !canPay(progress, r.cost);
-      btn.addEventListener('click', () => {
-        if (btn.disabled) return;
-        pay(progress, r.cost);
-        stashAdd(progress.stash, { id: r.makes.id, n: r.makes.n, dur: fullDur(r.makes.id, (m) => MELEE[m].durability) });
-        saveProgress(progress);
-        msg = `Fabricado: ${name.toLowerCase()}.`;
-        render();
-      });
-      row.append(btn);
-      box.append(row);
-    }
   };
 
   const card = (id: BuildingId): HTMLElement => {
@@ -104,22 +110,34 @@ export function showBase(progress: Progress, onBack: () => void): void {
     if (lv > 0) c.append(now);
     if (lv < BUILDING_MAX) {
       const next = b.levels[lv];
-      c.append(el('p', 'plot-next', `${lv === 0 ? 'Construir' : `Nivel ${lv + 1}`}: ${next.text.toLowerCase()}`));
-      const cost = el('p', 'plot-cost');
-      for (const [r, n] of Object.entries(next.cost) as [Resource, number][]) {
-        const ok = have(progress, r) >= n;
-        cost.append(el('span', ok ? 'cost ok' : 'cost short', `${n} ${ITEMS[r].label.toLowerCase()} (${have(progress, r)})`));
-      }
-      c.append(cost);
-      const btn = el('button', 'btn small', lv === 0 ? 'Construir' : 'Mejorar');
+      const paid = progress.basePaid[id] ?? {};
+      c.append(el('p', 'plot-next', `${lv === 0 ? 'Para construirlo' : `Para el nivel ${lv + 1}`}: ${next.text.toLowerCase()}`));
+      const bars = el('div', 'pay-list');
+      for (const [r, n] of Object.entries(next.cost) as [Resource, number][]) bars.append(payBar(r, paid[r] ?? 0, n, have(progress, r)));
+      c.append(bars);
+      const left = remaining(next.cost, paid);
+      const can = (Object.entries(left) as [Resource, number][]).some(([r]) => have(progress, r) > 0);
+      const btn = el('button', 'btn small', 'Aportar lo que tengo');
       btn.type = 'button';
-      btn.disabled = !canPay(progress, next.cost);
+      btn.disabled = !can;
       btn.addEventListener('click', () => {
-        if (!canPay(progress, next.cost)) return;
-        pay(progress, next.cost);
-        progress.base[id] = lv + 1;
+        const p = (progress.basePaid[id] ??= {});
+        const given: string[] = [];
+        for (const [r, n] of Object.entries(remaining(next.cost, p)) as [Resource, number][]) {
+          const k = stashTake(progress.stash, r, n);
+          if (k > 0) {
+            p[r] = (p[r] ?? 0) + k;
+            given.push(`${k} ${resName(r)}`);
+          }
+        }
+        if (Object.keys(remaining(next.cost, p)).length === 0) {
+          progress.base[id] = lv + 1;
+          delete progress.basePaid[id];
+          msg = lv === 0 ? `¡${b.label} construido!` : `¡${b.label}: nivel ${lv + 1}!`;
+        } else {
+          msg = `${b.label}: aportas ${given.join(', ')}.`;
+        }
         saveProgress(progress);
-        msg = lv === 0 ? `${b.label} construido.` : `${b.label}: nivel ${lv + 1}.`;
         render();
       });
       c.append(btn);
@@ -141,6 +159,92 @@ export function showBase(progress: Progress, onBack: () => void): void {
       c.append(fix);
     }
     return c;
+  };
+
+  const costLine = (cost: Cost) => {
+    const line = el('span', 'plot-cost');
+    for (const [r, n] of Object.entries(cost) as [Resource, number][]) {
+      line.append(el('span', have(progress, r) >= n ? 'cost ok' : 'cost short', `${n} ${resName(r)} (${have(progress, r)})`));
+    }
+    return line;
+  };
+
+  /** Recetas de cada edificio; lo que pide más nivel o un plano sale apagado. */
+  const renderCraft = () => {
+    const box = $('base-craft');
+    box.replaceChildren();
+    for (const r of RECIPES) {
+      const lv = levelIn(progress.base, r.at);
+      const known = !r.plan || progress.stash.plans.includes(r.plan);
+      if (lv === 0 && !known) continue;
+      const row = el('div', 'craft-row');
+      const name = `${ITEMS[r.makes.id].label}${r.makes.n > 1 ? ` ×${r.makes.n}` : ''}`;
+      row.append(el('span', 'craft-name', `${name} · ${BUILDINGS[r.at].label.toLowerCase()}${r.slow ? ' · tarda una salida' : ''}`));
+      row.append(costLine(r.cost));
+      const why = !known ? 'Falta el plano' : lv < r.level ? `${BUILDINGS[r.at].label} ${r.level}` : null;
+      const btn = el('button', 'opt', why ?? (r.slow ? 'Encargar' : 'Fabricar'));
+      btn.type = 'button';
+      const dur = fullDur(r.makes.id, (m) => MELEE[m].durability);
+      const fits = r.slow || stashRoom(progress.stash, { id: r.makes.id, n: r.makes.n, dur }, storageCap(progress)) >= r.makes.n;
+      btn.disabled = why !== null || !canPay(progress, r.cost) || !fits;
+      if (!fits && why === null) btn.title = 'El almacén está lleno';
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        pay(progress, r.cost);
+        if (r.slow) {
+          progress.orders.push({ id: r.makes.id, n: r.makes.n, dur });
+          msg = `Encargado: ${name.toLowerCase()}. Estará listo al volver de la próxima salida.`;
+        } else {
+          stashAdd(progress.stash, { id: r.makes.id, n: r.makes.n, dur });
+          msg = `Fabricado: ${name.toLowerCase()}.`;
+        }
+        saveProgress(progress);
+        render();
+      });
+      row.append(btn);
+      box.append(row);
+    }
+    if (box.childElementCount === 0) box.append(el('p', 'plot-about', 'Construye la zona médica o la armería para fabricar.'));
+  };
+
+  /** Mejorar mochilas del almacén en el taller. */
+  const renderBags = () => {
+    const box = $('base-bags');
+    box.replaceChildren();
+    const shop = levelIn(progress.base, 'workshop');
+    const bags = BAG_IDS.filter((b) => (progress.stash.items[b] ?? 0) > 0 && bagNext(b));
+    if (bags.length === 0) {
+      box.append(el('p', 'plot-about', 'No tienes mochilas que mejorar. Se encuentran en las salidas.'));
+      return;
+    }
+    for (const b of bags) {
+      const next = bagNext(b)!;
+      const up = BAG_UPGRADE[bagInfo(next).level as 2 | 3];
+      const row = el('div', 'craft-row');
+      row.append(el('span', 'craft-name', `${ITEMS[b].label} → ${ITEMS[next].label}`), costLine(up.cost));
+      const btn = el('button', 'opt', shop >= up.workshop ? 'Mejorar' : `Taller ${up.workshop}`);
+      btn.type = 'button';
+      btn.disabled = shop < up.workshop || !canPay(progress, up.cost);
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        pay(progress, up.cost);
+        stashTake(progress.stash, b as BagId, 1);
+        stashAdd(progress.stash, { id: next, n: 1 });
+        saveProgress(progress);
+        msg = `Mochila mejorada: ${ITEMS[next].label}.`;
+        render();
+      });
+      row.append(btn);
+      box.append(row);
+    }
+  };
+
+  const renderOrders = () => {
+    const box = $('base-orders');
+    box.hidden = progress.orders.length === 0;
+    box.textContent = progress.orders.length
+      ? `Encargado (listo al volver de la próxima salida): ${progress.orders.map((o) => ITEMS[o.id].label.toLowerCase()).join(', ')}.`
+      : '';
   };
 
   render();

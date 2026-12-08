@@ -1405,3 +1405,49 @@ button.loot-row:focus-visible {
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+
+.skill-reset {
+  margin-top: 10px;
+}
+
+.base-space {
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ink-dim);
+  margin: 4px 0;
+}
+
+.pay-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pay-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  font-size: 0.8rem;
+}
+
+.pay-bar {
+  grid-column: 1 / -1;
+  height: 6px;
+  background: #2a3040;
+  border: 1px solid var(--edge);
+}
+
+.pay-bar span {
+  display: block;
+  height: 100%;
+  background: var(--zombie);
+  transform-origin: left;
+}
+
+.pay-have {
+  color: var(--ink-dim);
+}
+
+.pay-have.none {
+  opacity: 0.6;
+}

@@ -664,7 +664,7 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'battery', min: 1, max: 1, chance: 0.25 },
     { item: 'tools', min: 1, max: 1, chance: 0.15 },
     { item: 'jacket', min: 1, max: 1, chance: 0.06 },
-    { item: 'school', min: 1, max: 1, chance: 0.06 },
+    { item: 'sport1', min: 1, max: 1, chance: 0.06 },
   ],
   bus: [
     { item: 'food', min: 1, max: 2, chance: 0.35 },
@@ -672,7 +672,8 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'oldClothes', min: 1, max: 2, chance: 0.4 },
     { item: 'adrenaline', min: 1, max: 1, chance: 0.1 },
     { item: 'jacket', min: 1, max: 1, chance: 0.1 },
-    { item: 'school', min: 1, max: 1, chance: 0.15 },
+    { item: 'sport1', min: 1, max: 1, chance: 0.1 },
+    { item: 'tactical1', min: 1, max: 1, chance: 0.05 },
   ],
   moto: [
     { item: 'helmet', min: 1, max: 1, chance: 0.15 },
@@ -686,7 +687,7 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'oldClothes', min: 1, max: 2, chance: 0.5 },
     { item: 'sheets', min: 1, max: 1, chance: 0.3 },
     { item: 'jacket', min: 1, max: 1, chance: 0.08 },
-    { item: 'school', min: 1, max: 1, chance: 0.05 },
+    { item: 'sport1', min: 1, max: 1, chance: 0.05 },
     { item: 'helmet', min: 1, max: 1, chance: 0.03 },
   ],
   sofa: [
@@ -722,6 +723,16 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'bandage', min: 1, max: 2, chance: 0.2 },
     { item: 'tools', min: 1, max: 1, chance: 0.2 },
     { item: 'vest', min: 1, max: 1, chance: 0.08 },
+    { item: 'military1', min: 1, max: 1, chance: 0.1 },
+    { item: 'military2', min: 1, max: 1, chance: 0.04 },
+    { item: 'tactical2', min: 1, max: 1, chance: 0.04 },
+    // Las de nivel 3 y los planos de armas de fuego, solo aquí y muy de vez en cuando.
+    { item: 'military3', min: 1, max: 1, chance: 0.015 },
+    { item: 'tactical3', min: 1, max: 1, chance: 0.01 },
+    { item: 'hiker3', min: 1, max: 1, chance: 0.01 },
+    { item: 'sport3', min: 1, max: 1, chance: 0.01 },
+    { item: 'plan_shotgun', min: 1, max: 1, chance: 0.05 },
+    { item: 'plan_rifle', min: 1, max: 1, chance: 0.03 },
   ],
   chest: [
     { item: 'grenade', min: 1, max: 2, chance: 0.4 },
@@ -729,8 +740,12 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'bandage', min: 1, max: 2, chance: 0.4 },
     { item: 'vest', min: 1, max: 1, chance: 0.1 },
     { item: 'helmet', min: 1, max: 1, chance: 0.12 },
-    { item: 'school', min: 1, max: 1, chance: 0.15 },
-    { item: 'hiking', min: 1, max: 1, chance: 0.08 },
+    { item: 'tactical1', min: 1, max: 1, chance: 0.1 },
+    { item: 'sport2', min: 1, max: 1, chance: 0.05 },
+    { item: 'military1', min: 1, max: 1, chance: 0.06 },
+    { item: 'hiker1', min: 1, max: 1, chance: 0.08 },
+    { item: 'plan_machete', min: 1, max: 1, chance: 0.06 },
+    { item: 'plan_axe', min: 1, max: 1, chance: 0.05 },
   ],
 };
 

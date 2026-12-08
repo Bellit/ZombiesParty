@@ -141,8 +141,8 @@ const ICONS: Partial<Record<ItemId, (g: G) => void>> = {
     px(g, 3, 8, 10, 1, 0xa84a72);
     px(g, 7, 9, 2, 2, 0xe6c84a);
   },
-  // Mochila escolar azul.
-  school: (g) => {
+  // Bolsa de deporte azul.
+  sport1: (g) => {
     px(g, 4, 0, 8, 3, OUTLINE);
     px(g, 2, 2, 12, 14, OUTLINE);
     px(g, 3, 3, 10, 12, 0x3a7ad9);
@@ -151,8 +151,8 @@ const ICONS: Partial<Record<ItemId, (g: G) => void>> = {
     px(g, 3, 3, 10, 2, 0x5a95ea);
     px(g, 7, 10, 2, 1, 0xe6c84a);
   },
-  // Mochila de montaña: alta, verde, con saco de dormir encima.
-  hiking: (g) => {
+  // Mochila de excursionista: alta, verde, con saco de dormir encima.
+  hiker1: (g) => {
     px(g, 3, 0, 10, 4, OUTLINE);
     px(g, 4, 1, 8, 2, 0xd9883b);
     px(g, 2, 3, 12, 13, OUTLINE);
@@ -160,6 +160,34 @@ const ICONS: Partial<Record<ItemId, (g: G) => void>> = {
     px(g, 3, 4, 10, 2, 0x7a9a5a);
     px(g, 5, 8, 6, 6, 0x3a5a24);
     px(g, 3, 7, 10, 1, 0x2f3a24);
+  },
+  // Mochila táctica: negra con bolsillos y correas.
+  tactical1: (g) => {
+    px(g, 4, 0, 8, 3, OUTLINE);
+    px(g, 2, 2, 12, 14, OUTLINE);
+    px(g, 3, 3, 10, 12, 0x3a3f47);
+    px(g, 3, 3, 10, 2, 0x555b66);
+    px(g, 4, 7, 3, 4, 0x6a7a4a);
+    px(g, 9, 7, 3, 4, 0x6a7a4a);
+    px(g, 3, 12, 10, 1, 0x22262c);
+  },
+  // Maleta militar: caja verde con cartuchera de balas.
+  military1: (g) => {
+    px(g, 6, 2, 4, 2, OUTLINE);
+    px(g, 1, 4, 14, 11, OUTLINE);
+    px(g, 2, 5, 12, 9, 0x5a6a3a);
+    px(g, 2, 5, 12, 2, 0x7a8a5a);
+    for (let x = 3; x < 13; x += 2) px(g, x, 10, 1, 3, 0xe6c84a);
+    px(g, 2, 9, 12, 1, 0x3a4a24);
+  },
+  // Plano: papel azul con líneas blancas.
+  plan_machete: (g) => {
+    px(g, 1, 2, 14, 12, OUTLINE);
+    px(g, 2, 3, 12, 10, 0x3a6ab8);
+    px(g, 3, 5, 10, 1, 0xd8e6ff);
+    px(g, 3, 8, 7, 1, 0xd8e6ff);
+    px(g, 3, 11, 9, 1, 0xd8e6ff);
+    px(g, 11, 7, 2, 3, 0xd8e6ff);
   },
   // Chaqueta marrón abierta.
   jacket: (g) => {
@@ -190,6 +218,18 @@ const ICONS: Partial<Record<ItemId, (g: G) => void>> = {
     px(g, 6, 2, 4, 4, OUTLINE);
   },
 };
+
+// Los niveles 2 y 3 de cada mochila llevan su dibujo con puntos amarillos; los planos comparten dibujo.
+for (const type of ['sport', 'tactical', 'hiker', 'military'] as const) {
+  const base = ICONS[`${type}1`]!;
+  for (const lv of [2, 3] as const) {
+    ICONS[`${type}${lv}`] = (g) => {
+      base(g);
+      for (let k = 0; k < lv; k++) px(g, 12 - k * 3, 13, 2, 2, 0xf0d040);
+    };
+  }
+}
+for (const plan of ['plan_axe', 'plan_shotgun', 'plan_rifle'] as const) ICONS[plan] = ICONS.plan_machete;
 
 /** Textura del icono de un objeto (la suya, o la del suelo si es material, munición o arma). */
 export function itemIconKey(id: ItemId): string {

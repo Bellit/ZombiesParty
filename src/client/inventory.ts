@@ -34,7 +34,10 @@ const ICON: Record<ItemId, string> = {
   ammo: '•', shells: '▮', rifleAmmo: '❙',
   food: '🥫', fruit: '🍎', bandage: '🩹', adrenaline: '💉', grenade: '💣',
   toaster: '🍞', radio: '📻', sheets: '🛏', pipe: '🔧', battery: '🔋', cleaner: '🧴', oldClothes: '👕', tools: '🧰',
-  fanny: '👝', school: '🎒', hiking: '🏔',
+  fanny: '👝',
+  sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
+  hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
+  plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
   gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫',
   melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪',
@@ -78,7 +81,12 @@ function itemUse(id: ItemId): string {
       return `${a.slot === 'head' ? 'Cabeza' : 'Cuerpo'}: quita un ${Math.round(a.reduce * 100)} % del daño y se gasta con los golpes.`;
     }
     case 'bag':
-      return `${BAGS[id as BagId].slots} casillas y ${BAGS[id as BagId].quick} de uso rápido.`;
+    {
+      const b = BAGS[id as BagId];
+      return `${b.slots} casillas, ${b.quick} de uso rápido, ${b.pocket} de bolsillo seguro${b.belt ? ` y ${b.belt} de munición` : ''}; aguanta ${b.maxWeight} kg.`;
+    }
+    case 'plan':
+      return 'Plano de un arma: al volver, se aprende y se fabrica en la armería.';
     case 'junk': {
       const parts = Object.entries(def.parts ?? {}).map(([r, n]) => `${n} ${ITEMS[r as Resource].label.toLowerCase()}`);
       return `Se desmonta en la base: ${parts.join(', ')}.`;
@@ -269,6 +277,7 @@ export class BagUi {
     rowBox('quick', 'Uso rápido (teclas 1–5)', true);
     const fill = bagFill(bag);
     rowBox('slots', `Mochila (${fill.used}/${fill.total} · ${weightText(bag)})`, false);
+    if (bag.belt.length > 0) rowBox('belt', 'Cartuchera (solo munición)', false);
     rowBox('pocket', 'Bolsillo seguro (no se pierde al morir)', false);
 
     // Lo elegido: qué es y qué se puede hacer.
@@ -464,8 +473,11 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
     right.append(handRow);
     const bag = kitBag();
     const fill = bagFill(bag);
-    for (const row of ['quick', 'slots'] as const) {
-      right.append(el('h3', '', row === 'quick' ? 'Uso rápido' : `Mochila: ${ITEMS[kit.bag].label} (${fill.used}/${fill.total} · ${weightText(bag)})`));
+    for (const row of ['quick', 'slots', 'belt'] as const) {
+      if (bag[row].length === 0) continue;
+      right.append(
+        el('h3', '', row === 'quick' ? 'Uso rápido' : row === 'belt' ? 'Cartuchera (solo munición)' : `Mochila: ${ITEMS[kit.bag].label} (${fill.used}/${fill.total} · ${weightText(bag)})`),
+      );
       const grid = el('div', 'slot-grid');
       for (const s of bag[row]) {
         const b = slot(s);

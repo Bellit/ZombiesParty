@@ -238,11 +238,11 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Experiencia en las salidas (bajas, rebuscar, desmontar, volver), niveles y 6 habilidades de 3 niveles: Manos rápidas, Sigilo, Mula de carga, Aguante, Primeros auxilios y Manitas (desmontar en la salida). Detalles en GDD-EXTRACCION.md.
 
 ### Decisiones (repasadas el 8-12-2026)
-35. **Experiencia al morir:** se pierde toda la de esa salida; solo cuenta si vuelves con vida. Pendiente.
+35. **Experiencia al morir:** se pierde toda la de esa salida; solo cuenta si vuelves con vida. Hecho.
 36. **Experiencia en cooperativo:** las bajas, para todos los vivos; rebuscar y desmontar, para quien lo hace. Se queda así.
 37. **Habilidades y asedio:** se deja así; se decide al hacer los asaltos (fase F).
 38. **Ritmo de experiencia y niveles:** se deja y se ajusta al jugar.
-39. **Repartir habilidades de nuevo:** botón gratis en la tarjeta de habilidades. Pendiente.
+39. **Repartir habilidades de nuevo:** botón gratis en la tarjeta de habilidades. Hecho.
 
 ## Fase C, primera parte: pantalla de la base (8-12-2026)
 
@@ -253,8 +253,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Decisiones (repasadas el 8-12-2026)
 40. **Mapa de la base:** sí, mapa isométrico por el que caminar, con los edificios en sus parcelas. Pendiente.
 41. **Producción:** solo si vuelves con vida. Se queda así.
-42. **Almacén:** da límite de espacio en el almacén (el edificio lo sube). El bolsillo seguro va ligado a la mochila: 5 tipos con niveles 1–3, que se encuentran con su nivel y además se mejoran en la base. Riñonera (gratis, un poco de todo), táctica (más uso rápido), de excursionista (más bolsillo seguro), bolsa de deporte (más casillas normales) y maleta militar (casillas extra solo para munición). Pendiente.
-43. **Costes de los edificios:** mucho más altos (taller nivel 1 unos 300 de madera, nivel 3 unos 1000). Cada vez que estás en la base vas aportando materiales y el edificio se levanta al completarlo. El botín de las salidas no cambia. Pendiente.
+42. **Almacén:** da límite de espacio en el almacén (el edificio lo sube). El bolsillo seguro va ligado a la mochila: 5 tipos con niveles 1–3, que se encuentran con su nivel y además se mejoran en la base. Riñonera (gratis, un poco de todo), táctica (más uso rápido), de excursionista (más bolsillo seguro), bolsa de deporte (más casillas normales) y maleta militar (casillas extra solo para munición). Hecho.
+43. **Costes de los edificios:** mucho más altos (taller nivel 1 unos 300 de madera, nivel 3 unos 1000). Cada vez que estás en la base vas aportando materiales y el edificio se levanta al completarlo. El botín de las salidas no cambia. Hecho.
 
 ## Fase D, primera parte: fabricar en el taller (8-12-2026)
 
@@ -262,9 +262,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - 8 recetas en el taller (vendas, munición, granadas, chaqueta, casco, adrenalina) según su nivel. Detalles en GDD-EXTRACCION.md.
 
 ### Decisiones (repasadas el 8-12-2026)
-44. **Dónde se fabrica:** repartido. Vendas y adrenalina en la zona médica; munición, granadas y ropa de protección en la armería; el taller, para desmontar y lo básico. Pendiente.
-45. **Fabricar armas:** con planos que se encuentran en las salidas; se fabrican en la armería. Pendiente.
-46. **Tiempo de fabricar:** lo básico (vendas, munición) al momento; armas y ropa tardan una salida (listas al volver). Pendiente.
+44. **Dónde se fabrica:** repartido. Vendas y adrenalina en la zona médica; munición, granadas y ropa de protección en la armería; el taller, para desmontar y lo básico. Hecho.
+45. **Fabricar armas:** con planos que se encuentran en las salidas; se fabrican en la armería. Hecho.
+46. **Tiempo de fabricar:** lo básico (vendas, munición) al momento; armas y ropa tardan una salida (listas al volver). Hecho.
 
 ## Ideas para más adelante
 

@@ -946,8 +946,10 @@ export class World {
         const next = newBag(kind, bag.carry);
         const old = bag.kind;
         // Todo lo de la vieja pasa a la nueva (y la vieja, dentro, si no es la riñonera).
-        const all = [...bag.slots, ...bag.quick].filter((x): x is ItemStack => x !== null);
-        next.pocket = bag.pocket.map((x) => (x ? { ...x } : null));
+        const all = [...bag.slots, ...bag.quick, ...bag.belt].filter((x): x is ItemStack => x !== null);
+        // El bolsillo seguro pasa al de la nueva; lo que no quepa ahí, a la mochila.
+        const pocket = bag.pocket.filter((x): x is ItemStack => x !== null);
+        pocket.forEach((x, k) => (k < next.pocket.length ? (next.pocket[k] = { ...x }) : all.push(x)));
         const extra: ItemStack[] = old !== 'fanny' ? [{ id: old, n: 1 }] : [];
         let fits = true;
         for (const x of [...all, ...extra]) if (bagAdd(next, { ...x }) > 0) fits = false;

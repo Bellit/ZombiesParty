@@ -1,7 +1,7 @@
-import type { BaseLevels } from '../sim/base';
+import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
 import { AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
-import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem } from '../sim/items';
+import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem, type PlanId } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, WeaponId } from '../sim/types';
 import {
   CHARACTER_ORDER,
@@ -57,6 +57,10 @@ export interface Progress {
   skills: Skills;
   /** Nivel de cada edificio de la base. */
   base: BaseLevels;
+  /** Lo aportado para el siguiente nivel de cada edificio. */
+  basePaid: BasePaid;
+  /** Encargos que tardan una salida: están listos al volver de la siguiente. */
+  orders: ItemStack[];
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -73,10 +77,30 @@ export interface Stash {
   items: Partial<Record<ItemId, number>>;
   gear: ItemStack[];
   blueprints: BuildKind[];
+  /** Planos de armas aprendidos (se fabrican en la armería). */
+  plans: PlanId[];
 }
 
 export function emptyStash(): Stash {
-  return { items: {}, gear: [], blueprints: [] };
+  return { items: {}, gear: [], blueprints: [], plans: [] };
+}
+
+/** Casillas que ocupa lo guardado: cada pila llena o empezada, y cada objeto con desgaste. */
+export function stashUsed(s: Stash): number {
+  let n = s.gear.length;
+  for (const [id, k] of Object.entries(s.items) as [ItemId, number][]) n += Math.ceil(k / ITEMS[id].stack);
+  return n;
+}
+
+/** Cuántos de ese objeto caben aún en un almacén de cap casillas. */
+export function stashRoom(s: Stash, it: ItemStack, cap: number): number {
+  if (ITEMS[it.id].kind === 'plan') return it.n;
+  const free = cap - stashUsed(s);
+  if (it.dur !== undefined) return Math.max(0, Math.min(it.n, free));
+  const have = s.items[it.id] ?? 0;
+  const st = ITEMS[it.id].stack;
+  const loose = have % st ? st - (have % st) : 0;
+  return Math.max(0, Math.min(it.n, loose + Math.max(0, free) * st));
 }
 
 /** Lo traído de una salida, para sumarlo al almacén y enseñarlo al volver. */
@@ -103,9 +127,23 @@ export function stashTake(s: Stash, id: ItemId, n: number): number {
   return k;
 }
 
-export function addHaul(s: Stash, h: Haul): void {
-  for (const it of h.items) stashAdd(s, it);
+/**
+ * Suma lo traído al almacén hasta llenarlo (cap casillas). Los planos de armas se
+ * aprenden. Devuelve lo que no ha cabido, que se pierde.
+ */
+export function addHaul(s: Stash, h: Haul, cap = Infinity): ItemStack[] {
+  const lost: ItemStack[] = [];
+  for (const it of h.items) {
+    if (ITEMS[it.id].kind === 'plan') {
+      if (!s.plans.includes(it.id as PlanId)) s.plans.push(it.id as PlanId);
+      continue;
+    }
+    const k = stashRoom(s, it, cap);
+    stashAdd(s, { ...it, n: k });
+    if (k < it.n) lost.push({ ...it, n: it.n - k });
+  }
   for (const b of h.blueprints) if (!s.blueprints.includes(b)) s.blueprints.push(b);
+  return lost;
 }
 
 /** Desmonta un trasto del almacén: lo quita y suma sus materiales. Devuelve lo obtenido. */
@@ -126,7 +164,13 @@ function migrateStash(old: Record<string, unknown> | undefined): Stash {
   if (!old) return s;
   if ('items' in old) {
     const o = old as unknown as Partial<Stash>;
-    return { items: { ...o.items }, gear: [...(o.gear ?? [])], blueprints: [...(o.blueprints ?? [])] };
+    const items = { ...o.items } as Record<string, number>;
+    // Mochilas de antes de los cinco tipos.
+    for (const [from, to] of [['school', 'sport1'], ['hiking', 'hiker2']]) {
+      if (items[from]) items[to] = (items[to] ?? 0) + items[from];
+      delete items[from];
+    }
+    return { items: items as Stash['items'], gear: [...(o.gear ?? [])], blueprints: [...(o.blueprints ?? [])], plans: [...(o.plans ?? [])] };
   }
   const res = (old.res ?? {}) as Partial<Record<Resource, number>>;
   for (const [r, n] of Object.entries(res) as [Resource, number][]) stashAdd(s, { id: r, n });
@@ -164,6 +208,8 @@ function empty(): Progress {
     xp: 0,
     skills: {},
     base: {},
+    basePaid: {},
+    orders: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

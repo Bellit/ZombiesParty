@@ -42,7 +42,15 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 
 - **Antes de salir, pantalla «Equipo»:** a la izquierda el almacén, a la derecha lo que te llevas. «Llevar» mete una pila en la mochila, o pone el arma o la ropa en su sitio; un clic en lo que llevas lo devuelve. Lo que te llevas sale del almacén al pulsar «Salir al pueblo».
 - **Gratis en cada salida:** pistola, bate, riñonera y 30 balas.
-- **Mochilas:** riñonera (6 casillas y 2 de uso rápido), escolar (10 y 3) y de montaña (15 y 5). Las dos grandes se encuentran en coches, autobuses y cofres. Cambiar de mochila pasa todo a la nueva si cabe.
+- **Mochilas (cambiadas tras el repaso del 8-12-2026):** cinco tipos; todas menos la riñonera tienen niveles 1–3, se encuentran ya con su nivel y se mejoran en el taller. El bolsillo seguro depende de la mochila.
+  - Riñonera (gratis): 6 casillas, 2 de uso rápido, 1 de bolsillo, 20 kg.
+  - Bolsa de deporte (muchas casillas): 10/13/16 casillas, 2/2/3 de uso rápido, 1 de bolsillo, 30/38/46 kg.
+  - Mochila táctica (uso rápido): 7/8/10 casillas, 4/5/5 de uso rápido, 1/1/2 de bolsillo, 25/30/35 kg.
+  - Mochila de excursionista (bolsillo seguro): 8/10/12 casillas, 2/3/3 de uso rápido, 2/3/4 de bolsillo, 35/45/55 kg.
+  - Maleta militar (munición): 7/9/11 casillas, 2/3/3 de uso rápido, 1 de bolsillo y una cartuchera de 3/4/6 casillas solo para munición, 30/38/46 kg.
+  - Dónde: bolsa de deporte I en coches, autobuses y armarios; táctica I, deporte II, militar I y excursionista I en cofres; militar I y II y táctica II en cajas de metal; las de nivel 3, muy de vez en cuando, solo en cajas de metal.
+  - Mejorar en el taller: a nivel 2, 20 tela y 10 metal (taller 1); a nivel 3, 40 tela, 25 metal y 5 electrónica (taller 2).
+  - Las mochilas escolares y de montaña de antes pasan a bolsa de deporte I y excursionista II.
 - **Pilas por casilla:** 120 balas, 40 cartuchos, 40 de rifle; 50 de madera, metal o tela; 20 de electrónica, gasolina o químicos; 3 latas, 5 frutas, 4 vendas, 2 adrenalinas, 3 granadas. Las armas, la ropa y las mochilas, una por casilla.
 - **Peso:** la riñonera aguanta 20 kg, la escolar 35 y la de montaña 55. Hasta el 70 % vas normal; a partir de ahí, cada vez más lento, hasta ir al 60 % de velocidad con la mochila al tope. Al tope ya no coges nada más. Ejemplos: madera y metal 0,5 kg; tela 0,1; electrónica 0,2; chaleco 4; batería de coche 4; escopeta 3. El peso sale en la barra de abajo (en amarillo si vas lento), en la mochila, en la ventana de rebuscar y en el equipo.
 - **La munición y los materiales se gastan de la mochila:** disparar quita balas de ahí y el coche de la salida se lleva su gasolina de ahí.
@@ -78,7 +86,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 
 ## Experiencia y habilidades: cómo quedó (8-12-2026)
 
-- **Experiencia (solo en las salidas):** zombie 4, corredor 5, explosivo 6, escupidor 7, bruto 20, bruto gigante 80; rebuscar algo por primera vez 2 (forzar una caja de metal, 5); desmontar un trasto 3; llegar a una salida 40. Sale flotando en morado («+4 exp»). Se guarda siempre, también si mueres.
+- **Experiencia (solo en las salidas):** zombie 4, corredor 5, explosivo 6, escupidor 7, bruto 20, bruto gigante 80; rebuscar algo por primera vez 2 (forzar una caja de metal, 5); desmontar un trasto 3; llegar a una salida 40. Sale flotando en morado («+4 exp»). Solo cuenta si vuelves con vida: si mueres, se pierde la de esa salida (al subir de nivel en plena salida, el aviso lo recuerda).
 - **Niveles:** del 1 al 2 hacen falta 100; cada nivel pide 50 más que el anterior (150, 200…). Cada nivel da un punto de habilidad. Al subir sale «¡Nivel N!» en plena salida.
 - **Habilidades** (3 niveles cada una; solo cuentan en las salidas, el asedio sigue con sus mejoras por bajas):
   - Manos rápidas: rebuscas un 15 / 30 / 45 % más rápido.
@@ -87,23 +95,20 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
   - Aguante: +10 / 20 / 30 de vida.
   - Primeros auxilios: comida y vendas curan un 20 / 40 / 60 % más, y te vendas antes.
   - Manitas: desmontar trastos en la salida con doble clic en la mochila. Nivel 1: la mitad de los materiales, 4 s y ruido a 6 casillas cada segundo; nivel 2: tres cuartos, 3 s y ruido a 4; nivel 3: todo, 2,5 s y ruido a 2.
-- **Dónde se gastan:** tarjeta «Habilidades» en el menú de salidas, con la barra de experiencia y un «+» en cada una. La pantalla final dice cuánta experiencia has ganado y si has subido de nivel.
+- **Dónde se gastan:** tarjeta «Habilidades» en el menú de salidas, con la barra de experiencia y un «+» en cada una. La pantalla final dice cuánta experiencia has ganado y si has subido de nivel. Botón «Repartir de nuevo» gratis.
 
-## Fase C (primera parte): cómo quedó (8-12-2026)
+## Fase C y D (primera parte): base y fabricar, cómo quedó (8-12-2026, rehecho tras el repaso)
 
-- **Pantalla «Base»:** tarjeta nueva en el menú de salidas. Cada edificio tiene su parcela fija y sube del nivel 1 al 3 pagando con materiales del almacén (en rojo lo que falta). Las parcelas de lo que vendrá (almacén, armería, cocina y granja, garaje, defensas) salen vacías.
-- **Taller:** nivel 1 (10 madera, 5 metal): desmontar trastos en la base; sin taller, el botón «Desmontar» del equipo está apagado. Nivel 2 (20 madera, 15 metal, 5 electrónica): 1 material más por trasto. Nivel 3 (30 madera, 30 metal, 10 electrónica, 5 químicos): reparar del todo las armas cuerpo a cuerpo del almacén.
-- **Zona médica:** cada vez que vuelves de una salida, 1 venda (15 madera, 10 tela); 2 vendas (20 madera, 20 tela, 5 químicos); 2 vendas y 1 adrenalina (30 madera, 30 tela, 15 químicos, 5 electrónica).
-- **Huerto:** cada vez que vuelves, 2 frutas (15 madera); 3 frutas y 1 lata (25 madera, 5 metal, 3 químicos); 4 frutas y 2 latas (40 madera, 10 metal, 8 químicos).
-- Lo que producen sale en la pantalla final de la salida y va al almacén. Si mueres, no producen.
-
-## Fase D (primera parte): cómo quedó (8-12-2026)
-
-- **Fabricar en el taller** (en la pantalla «Base», debajo de las parcelas), con materiales del almacén:
-  - Taller 1: venda (3 tela); 20 balas (2 metal, 1 químicos).
-  - Taller 2: 8 cartuchos (3 metal, 1 químicos); granada (3 metal, 3 químicos); chaqueta (12 tela, 2 metal).
-  - Taller 3: 8 balas de rifle (4 metal, 2 químicos); adrenalina (4 químicos, 2 electrónica); casco (15 metal, 4 tela).
-- Lo que pide más nivel de taller sale apagado con «Taller N»; lo que falta, en rojo.
+- **Pantalla «Base»:** tarjeta en el menú de salidas. Cada edificio tiene su parcela fija y niveles 1–3. Cuestan mucho: el botón «Aportar lo que tengo» mete lo que haya en el almacén (hasta lo que falte) y el nivel sube al completar todo. Se ve lo aportado de cada material con su barra.
+- **Taller:** 150 madera y 50 metal (el primero, más barato para empezar): desmontar trastos y mejorar mochilas a nivel 2. Nivel 2 (500 madera, 300 metal, 60 electrónica): 1 material más al desmontar y mochilas a nivel 3. Nivel 3 (1000 madera, 600 metal, 150 electrónica, 80 químicos): reparar del todo las armas cuerpo a cuerpo del almacén.
+- **Almacén:** sin construir caben 40 casillas; nivel 1 (300 madera, 50 metal) 70; nivel 2 (600, 200) 110; nivel 3 (1000, 500) 160. Cada pila empezada o llena ocupa una casilla, y cada objeto con desgaste, otra. Al volver, lo que no cabe se pierde y la pantalla final lo dice.
+- **Zona médica:** nivel 1 (250 madera, 120 tela): fabricar vendas y 1 venda cada vez que vuelves. Nivel 2 (400, 250 tela, 60 químicos): 2 vendas. Nivel 3 (700, 400 tela, 150 químicos, 50 electrónica): fabricar adrenalina; 2 vendas y 1 adrenalina.
+- **Huerto:** 200 madera: 2 frutas cada vez que vuelves; nivel 2 (400 madera, 80 metal, 40 químicos): 3 frutas y 1 lata; nivel 3 (800, 200, 100): 4 frutas y 2 latas.
+- **Armería:** nivel 1 (300 madera, 250 metal, 40 electrónica): balas y cartuchos; machete y hacha de sus planos. Nivel 2 (400, 500, 100, 60 químicos): granadas, chaqueta, balas de rifle; escopeta de su plano. Nivel 3 (600, 1000, 200, 150): casco y chaleco; rifle de su plano.
+- **Recetas:** venda (3 tela), adrenalina (4 químicos, 2 electrónica), 20 balas (2 metal, 1 químicos), 8 cartuchos (3 metal, 1 químicos), granada (3 metal, 3 químicos), 8 balas de rifle (4 metal, 2 químicos) al momento. Machete (12 metal, 2 madera), hacha (15 metal, 10 madera), chaqueta (12 tela, 2 metal), escopeta (40 metal, 10 madera, 5 electrónica), casco (15 metal, 4 tela), chaleco (30 metal, 15 tela, 5 químicos) y rifle (60 metal, 15 madera, 10 electrónica) se encargan y están listos al volver de la siguiente salida.
+- **Planos de armas:** machete y hacha en cofres; escopeta y rifle en cajas de metal. Al volver con uno, se aprende para siempre.
+- Lo producido y los encargos salen en la pantalla final. La producción solo llega si vuelves con vida; los encargos, siempre.
+- Parcelas vacías para lo que vendrá: cocina y granja, garaje y defensas.
 
 ## Equipo
 
