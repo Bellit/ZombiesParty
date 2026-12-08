@@ -13,8 +13,9 @@ import {
   type InvOp,
 } from '../sim/types';
 import { type RaidKit, World } from '../sim/world';
-import { CONSUMABLE, ITEM_COLOR, ITEMS, mergeStacks } from '../sim/items';
-import { showLoadout } from './inventory';
+import { CONSUMABLE, ITEM_COLOR, ITEMS, type ItemId, mergeStacks } from '../sim/items';
+import { ICON_URL, showLoadout } from './inventory';
+import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
@@ -155,6 +156,7 @@ export class GameScene extends Phaser.Scene {
 
   create(data?: { baseId?: string; options?: GameOptions; raid?: boolean }): void {
     if (!this.textures.exists('px')) generateTextures(this);
+    if (ICON_URL.size === 0) for (const [id, url] of itemIconUrls(this, Object.keys(ITEMS) as ItemId[])) ICON_URL.set(id, url);
     this.hud = this.registry.get('hud') as Hud;
     this.resetState();
 
@@ -1507,10 +1509,8 @@ export class GameScene extends Phaser.Scene {
   private pickupKey(k: PickupState): string {
     if (k.kind === 'weapon') return `pk_weapon_${k.weapon}`;
     if (k.kind !== 'item') return `pk_${k.kind}`;
-    const id = k.item!;
-    if (id.startsWith('gun_')) return `pk_weapon_${id.slice(4)}`;
-    if (id.startsWith('melee_')) return `pk_weapon_${id.slice(6)}`;
-    return this.textures.exists(`pk_${id}`) ? `pk_${id}` : 'pk_item';
+    const key = itemIconKey(k.item!);
+    return this.textures.exists(key) ? key : 'pk_item';
   }
 
   private syncPickups(time: number): void {

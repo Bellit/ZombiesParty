@@ -1229,3 +1229,12 @@ button.loot-row:focus-visible {
   justify-content: center;
   gap: 12px;
 }
+
+.slot-img {
+  display: block;
+  width: 32px;
+  height: 32px;
+  margin: auto;
+  object-fit: contain;
+  image-rendering: pixelated;
+}

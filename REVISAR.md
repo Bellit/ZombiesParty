@@ -214,11 +214,11 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Ventana de rebuscar: eliges qué coger de coches, autobuses, motos, surtidores y cofres.
 - Pantalla «Equipo» antes de salir: lo que te llevas sale del almacén; si mueres, solo vuelve el bolsillo.
 
-### Dudas
-29. **Las 30 balas gratis vuelven al almacén** si no las gastas. Así cada salida suma algo aunque no encuentres nada. ¿Se quedan así, o se descuentan al volver?
-30. **Arma nueva con la pistola de serie en la mano:** se cambia sola y la pistola se queda en el suelo. ¿Así, o que vaya siempre a la mochila y la cambies tú con Tab?
-31. **Iconos de los objetos:** por ahora son emojis (🥫 🩹 💣 🧥…) sobre una casilla del color de su tipo. ¿Valen, o se dibujan en pixel art como el resto?
-32. **Lo que se rompe a golpes suelta las cosas al suelo** (y se recogen solas si caben); solo lo que se rebusca con E abre la ventana. ¿Así, o todo con ventana?
+### Decisiones (repasadas el 8-12-2026)
+29. **Balas gratis:** se descuentan al volver; al almacén solo va lo que encuentres. Hecho.
+30. **Arma de fuego nueva:** va siempre a la mochila y la cambias tú con Tab. Hecho.
+31. **Iconos:** dibujados en pixel art (los 19 objetos nuevos; materiales, munición y armas usan su dibujo del suelo). Hecho.
+32. **Romper a golpes:** se queda así, lo que cae se recoge al pasar; solo lo rebuscado con E abre la ventana.
 
 ## Ideas para más adelante
 

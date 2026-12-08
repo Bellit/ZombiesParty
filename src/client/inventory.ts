@@ -36,6 +36,8 @@ const ICON: Record<ItemId, string> = {
 };
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+/** Iconos en pixel art como imágenes (los pone la escena al crear las texturas). */
+export const ICON_URL = new Map<ItemId, string>();
 const meleeDur = (m: MeleeId) => MELEE[m].durability;
 
 /** «Hacha 64 %», «Balas ×45». */
@@ -94,7 +96,13 @@ function slot(s: ItemStack | null, key?: string): HTMLButtonElement {
   }
   const def = ITEMS[s.id];
   b.style.setProperty('--tint', hex(ITEM_COLOR[def.kind]));
-  b.append(el('span', 'slot-ico', ICON[s.id]));
+  const url = ICON_URL.get(s.id);
+  if (url) {
+    const img = el('img', 'slot-img');
+    img.src = url;
+    img.alt = '';
+    b.append(img);
+  } else b.append(el('span', 'slot-ico', ICON[s.id]));
   if (s.n > 1) b.append(el('span', 'slot-n', String(s.n)));
   const full = fullDur(s.id, meleeDur);
   if (full && s.dur !== undefined) {
@@ -172,7 +180,7 @@ export class BagUi {
     const bag = p.bag!;
     const fill = bagFill(bag);
     const using = p.using ? `${p.using.row}:${p.using.i}:${Math.floor((p.using.t / p.using.total) * 10)}` : '';
-    const sig = JSON.stringify([bag.quick, fill, using, p.armor, p.boostT > 0]);
+    const sig = JSON.stringify([bag.quick, fill, using, p.armor, Math.ceil(p.boostT)]);
     if (sig === this.quickSig) return;
     this.quickSig = sig;
     const box = $('quickbar');
@@ -186,15 +194,15 @@ export class BagUi {
       b.addEventListener('click', () => this.onOp({ op: 'use', row: 'quick', i }));
       box.append(b);
     });
-    const info = el('span', 'quick-info', `🎒 ${fill.used}/${fill.total} · Tab`);
+    const info = el('span', 'quick-info', `Mochila ${fill.used}/${fill.total} · Tab`);
     box.append(info);
     for (const slotName of ['head', 'body'] as const) {
       const a = p.armor[slotName];
       if (!a) continue;
       const pct = Math.ceil(((a.dur ?? 0) / ARMOR[a.id as ArmorId].dur) * 100);
-      box.append(el('span', 'quick-armor', `${ICON[a.id]} ${pct} %`));
+      box.append(el('span', 'quick-armor', `${ITEMS[a.id].label} ${pct} %`));
     }
-    if (p.boostT > 0) box.append(el('span', 'quick-armor', '💉'));
+    if (p.boostT > 0) box.append(el('span', 'quick-armor', `Adrenalina ${Math.ceil(p.boostT)} s`));
   }
 
   private renderBag(p: PlayerState): void {

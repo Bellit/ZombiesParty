@@ -6,6 +6,7 @@ import { generateProps } from './props';
 import { generateZombieTextures } from './zombies';
 import { generateWalls } from './walls';
 import { make, OUTLINE, px, shade, type G } from './pixel';
+import { generateItemIcons } from './item-icons';
 
 /**
  * Gráficos provisionales generados por código. Cada clave de textura se
@@ -361,6 +362,7 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 1, 7, 12, 1, 0xb0b0b0);
   });
 
+  generateItemIcons(scene);
   generateDefenseTextures(scene);
   generateZombieTextures(scene);
   generateProps(scene);

@@ -45,7 +45,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Mochilas:** riñonera (6 casillas y 2 de uso rápido), escolar (10 y 3) y de montaña (15 y 5). Las dos grandes se encuentran en coches, autobuses y cofres. Cambiar de mochila pasa todo a la nueva si cabe.
 - **Pilas por casilla:** 60 balas, 20 cartuchos, 20 de rifle; 10 de madera, metal o tela; 5 de electrónica, gasolina o químicos; 3 latas, 5 frutas, 4 vendas, 2 adrenalinas, 3 granadas. Las armas, la ropa y las mochilas, una por casilla.
 - **La munición y los materiales se gastan de la mochila:** disparar quita balas de ahí y el coche de la salida se lleva su gasolina de ahí.
-- **En la mano:** un arma de fuego y una cuerpo a cuerpo, más el bate de repuesto. Si encuentras un arma de fuego con la pistola de serie en la mano, la cambias sola (la pistola se queda en el suelo); si no, va a la mochila.
+- **En la mano:** un arma de fuego y una cuerpo a cuerpo, más el bate de repuesto. Las armas que encuentras van a la mochila y se cambian con Tab (la cuerpo a cuerpo va a la mano si solo llevas el bate).
 - **Uso rápido (teclas 1–5, o clic):** lata (25 de vida en 5 s), fruta (10 en 3 s), venda (35 de golpe tras 2,5 s; un golpe la corta), adrenalina (+35 % de velocidad 12 s) y granada (se lanza hacia el cursor hasta 8 m; mecha de 1,2 s; se ve el círculo de la explosión). Comer o vendarse te frena a la mitad, y disparar lo corta.
 - **Ropa:** chaqueta (cuerpo, −15 % de daño), chaleco (cuerpo, −35 %) y casco (cabeza, −20 %); como mucho −60 %. Cada golpe la gasta hasta que se rompe. Si tienes el hueco libre, te la pones al cogerla.
 - **Bolsillo seguro:** 1 casilla. Si mueres, es lo único que vuelve.
@@ -54,7 +54,8 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Mochila llena:** lo que no cabe se queda en el suelo y avisa.
 - **Objetos nuevos:** tela y químicos (materiales); lata, fruta, venda, adrenalina y granada; trastos para desmontar (tostadora, radio, sábanas, tubería, batería de coche, productos de limpieza, ropa vieja, herramientas viejas).
 - **Desmontar:** en la pantalla «Equipo», botón «Desmontar» en cada trasto del almacén. Ejemplo: radio → 3 de electrónica y 1 de metal.
-- **Al volver:** todo lo que llevas va al almacén (también las 30 balas gratis que no gastes). Si mueres, solo lo del bolsillo.
+- **Al volver:** todo lo que llevas va al almacén, menos las 30 balas gratis (se descuentan). Si mueres, solo lo del bolsillo.
+- **Iconos:** en pixel art, en la mochila, la ventana de rebuscar, el equipo y en el suelo.
 - **Guardados antiguos:** el almacén de la fase A se pasa solo al nuevo (recursos, munición y armas).
 
 ## Equipo

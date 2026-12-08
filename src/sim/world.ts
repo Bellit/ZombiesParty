@@ -332,6 +332,15 @@ export class World {
   carried(p: PlayerState): ItemStack[] {
     if (!p.bag) return [];
     const out = bagStacks(p.bag).map((s) => ({ ...s }));
+    // Las balas gratis de la salida no se guardan: se descuentan de lo que traes.
+    let free = RAID.freeAmmo;
+    for (const s of out) {
+      if (s.id !== 'ammo' || free <= 0) continue;
+      const k = Math.min(free, s.n);
+      s.n -= k;
+      free -= k;
+    }
+    for (let i = out.length - 1; i >= 0; i--) if (out[i].n <= 0) out.splice(i, 1);
     for (const g of p.guns) if (g !== 'pistol') out.push({ id: gunItem(g), n: 1 });
     for (const m of p.melees) if (m.weapon !== 'bat') out.push({ id: meleeItem(m.weapon), n: 1, dur: m.dur });
     if (p.armor.head) out.push({ ...p.armor.head });
@@ -1102,9 +1111,8 @@ export class World {
     const def = ITEMS[s.id];
     if (def.kind === 'gun') {
       const g = s.id.slice(4) as GunId;
-      // Con la pistola de serie en la mano, la nueva la sustituye (la pistola se queda en el suelo).
-      if (!p.guns.length || (p.guns[0] === 'pistol' && g !== 'pistol')) {
-        if (p.guns[0] === 'pistol') this.dropItem({ id: gunItem('pistol'), n: 1 }, p.x, p.y, p.level, 3);
+      // Va a la mochila salvo que no lleves ninguna; se cambia con Tab.
+      if (!p.guns.length) {
         p.guns = [g];
         p.gun = g;
         this.events.push({ type: 'weaponFound', playerId: p.id, weapon: g });
@@ -2312,7 +2320,7 @@ export class World {
     const s = this.pickupStack(k);
     if (!s || !p.bag) return k.amount;
     const def = ITEMS[s.id];
-    if (def.kind === 'gun' && (!p.guns.length || p.guns[0] === 'pistol')) return 1;
+    if (def.kind === 'gun' && !p.guns.length) return 1;
     if (def.kind === 'melee' && !p.melees.some((x) => x.weapon !== 'bat')) return 1;
     if (def.kind === 'armor' && !p.armor[ARMOR[s.id as ArmorId].slot]) return 1;
     return bagRoom(p.bag, s);
