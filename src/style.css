@@ -791,12 +791,12 @@ kbd {
   color: var(--ink);
 }
 
-.char-side h3 {
+.char-side h2 {
   margin: 4px 0 8px;
   font-size: 1.1rem;
 }
 
-.char-side h3 span {
+.char-side h2 span {
   font-weight: 400;
   color: var(--accent);
 }
