@@ -29,20 +29,34 @@ export const WallStyle = {
   Market: 6,
   Metal: 7,
   Shop: 8,
+  Flats: 9,
 } as const;
 export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
+
+/** Plantas del mapa: la calle (0) y dos más para el bloque de pisos. */
+export const LEVELS = 3;
+
+/** Escalera: tres escalones en (x, y), (x, y-1), (x, y-2) de la planta l, subiendo hacia el norte. */
+export interface StairDef {
+  l: number;
+  x: number;
+  y: number;
+}
 
 export interface MapDef {
   width: number;
   height: number;
+  levels: number;
+  /** Casillas de todas las plantas seguidas: índice = l·ancho·alto + y·ancho + x. */
   tiles: Uint8Array;
-  /** Estilo de la pared de cada casilla (0 si no es pared). */
+  /** Estilo de la pared de cada casilla (0 si no es pared), con el mismo índice. */
   wallStyle: Uint8Array;
+  stairs: StairDef[];
   /** Puertas de los edificios (huecos en la pared). */
   doors: Vec[];
   /** Edificios: rectángulo (paredes incluidas), estilo y puertas. Para los tejados. */
-  buildings: { r: Rect; style: WallStyleId; doors: Vec[] }[];
-  objects: { x: number; y: number; kind: LootKind }[];
+  buildings: { r: Rect; style: WallStyleId; doors: Vec[]; floors: number }[];
+  objects: { x: number; y: number; l: number; kind: LootKind }[];
   bases: BaseDef[];
   zombieSpawns: Vec[];
   wanderSpots: Vec[];
@@ -58,6 +72,8 @@ interface Building {
   chests?: number;
   /** Valla de jardín alrededor (a 2 casillas), abierta por el lado de la puerta. */
   fence?: boolean;
+  /** Plantas (1 si no se dice). */
+  floors?: number;
 }
 
 /**
@@ -69,12 +85,16 @@ interface Building {
 export function buildTownMap(): MapDef {
   const W = 80;
   const H = 80;
-  const tiles = new Uint8Array(W * H).fill(Tile.Grass);
-  const wallStyle = new Uint8Array(W * H);
+  const N = W * H;
+  // La calle es hierba; las plantas altas, vacío salvo donde hay edificio.
+  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
+  tiles.fill(Tile.Grass, 0, N);
+  const wallStyle = new Uint8Array(N * LEVELS);
   const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const get = (x: number, y: number) => tiles[y * W + x] as TileId;
-  const set = (x: number, y: number, t: TileId) => {
-    if (inside(x, y)) tiles[y * W + x] = t;
+  const at = (x: number, y: number, l = 0) => l * N + y * W + x;
+  const get = (x: number, y: number, l = 0) => tiles[at(x, y, l)] as TileId;
+  const set = (x: number, y: number, t: TileId, l = 0) => {
+    if (inside(x, y)) tiles[at(x, y, l)] = t;
   };
   const fill = (r: Rect, t: TileId) => {
     for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
@@ -129,8 +149,16 @@ export function buildTownMap(): MapDef {
     { r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 9, chests: 1 },
     // Iglesia.
     { r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
-    // Casas del barrio noreste.
-    { r: { x0: 46, y0: 26, x1: 51, y1: 31 }, doors: [{ x: 48, y: 26 }], style: WallStyle.Cream, furniture: 3, fence: true },
+    // Bloque de pisos (base C): tres plantas junto al cruce principal.
+    {
+      r: { x0: 44, y0: 25, x1: 55, y1: 34 },
+      doors: [{ x: 49, y: 34 }, { x: 50, y: 34 }, { x: 44, y: 31 }],
+      style: WallStyle.Flats,
+      furniture: 4,
+      chests: 1,
+      floors: 3,
+    },
+    // Casa del barrio noreste.
     { r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 3, chests: 1, fence: true },
     // Casas del suroeste, a los dos lados de su calle.
     { r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 3, fence: true },
@@ -145,30 +173,63 @@ export function buildTownMap(): MapDef {
     { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1 },
   ];
 
-  const blocked = new Set<number>(); // casillas que deben quedar libres (puertas y su entorno)
-  const keepFree = (x: number, y: number) => blocked.add(y * W + x);
+  const blocked = new Set<number>(); // casillas que deben quedar libres (puertas, escaleras y su entorno)
+  const keepFree = (x: number, y: number, l = 0) => blocked.add(at(x, y, l));
   const doors: Vec[] = [];
   for (const b of buildings) {
-    fill(b.r, Tile.Floor);
-    const wall = (x: number, y: number) => {
-      set(x, y, Tile.Wall);
-      if (inside(x, y)) wallStyle[y * W + x] = b.style;
-    };
-    for (let x = b.r.x0; x <= b.r.x1; x++) {
-      wall(x, b.r.y0);
-      wall(x, b.r.y1);
-    }
-    for (let y = b.r.y0; y <= b.r.y1; y++) {
-      wall(b.r.x0, y);
-      wall(b.r.x1, y);
+    // Cada planta: suelo dentro y pared alrededor (las puertas, solo en la calle).
+    for (let l = 0; l < (b.floors ?? 1); l++) {
+      for (let y = b.r.y0; y <= b.r.y1; y++) {
+        for (let x = b.r.x0; x <= b.r.x1; x++) {
+          const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
+          set(x, y, edge ? Tile.Wall : Tile.Floor, l);
+          if (edge && inside(x, y)) wallStyle[at(x, y, l)] = b.style;
+        }
+      }
     }
     for (const d of b.doors) {
       set(d.x, d.y, Tile.Floor);
-      wallStyle[d.y * W + d.x] = 0;
+      wallStyle[at(d.x, d.y)] = 0;
       doors.push(d);
       for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(d.x + dx, d.y + dy);
     }
   }
+
+  // ---- Interior del bloque de pisos: escaleras y tabiques.
+  const stairs: StairDef[] = [];
+  /** Tres escalones subiendo hacia el norte desde (x, y) en la planta l. */
+  const stair = (l: number, x: number, y: number) => {
+    for (let k = 0; k < 3; k++) set(x, y - k, Tile.Stairs, l);
+    set(x, y - 3, Tile.StairUp, l);
+    // Arriba: rellano, primer escalón (para bajar) y el hueco de la escalera.
+    set(x, y - 3, Tile.Floor, l + 1);
+    set(x, y - 2, Tile.StairDown, l + 1);
+    set(x, y - 1, Tile.Void, l + 1);
+    set(x, y, Tile.Void, l + 1);
+    stairs.push({ l, x, y });
+    for (let k = -1; k <= 4; k++) {
+      keepFree(x, y - 3 + k, l);
+      keepFree(x, y - 3 + k, l + 1);
+    }
+    keepFree(x, y + 1, l);
+  };
+  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[]) => {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (gaps.some((g) => g.x === x && g.y === y)) continue;
+        set(x, y, Tile.Wall, l);
+        wallStyle[at(x, y, l)] = WallStyle.Flats;
+      }
+    }
+    for (const g of gaps) for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) keepFree(g.x + j, g.y + k, l);
+  };
+  // Planta baja: portal abierto. Escalera al oeste, junto a la puerta lateral.
+  stair(0, 46, 31);
+  // Primera planta: dos pisos separados por un tabique con dos pasos; la escalera al ático, al este.
+  innerWall(1, 50, 26, 50, 33, [{ x: 50, y: 27 }, { x: 50, y: 32 }]);
+  stair(1, 53, 32);
+  // Ático: un dormitorio al suroeste.
+  innerWall(2, 45, 30, 49, 30, [{ x: 47, y: 30 }]);
 
   const bases: BaseDef[] = [
     {
@@ -187,6 +248,14 @@ export function buildTownMap(): MapDef {
       zone: { x0: 45, y0: 44, x1: 62, y1: 61 },
       spawn: { x: 56.5, y: 53.5 },
     },
+    {
+      id: 'bloque',
+      name: 'Bloque de pisos',
+      pros: ['Tres plantas: si cae una, te retiras a la de arriba', 'Escaleras estrechas, fáciles de tapar', 'Muchos muebles y cofres dentro'],
+      cons: ['Junto al cruce: llegan zombies por todos lados', 'Tres entradas en la planta baja', 'Poco sitio fuera para construir'],
+      zone: { x0: 42, y0: 23, x1: 58, y1: 36 },
+      spawn: { x: 51.5, y: 31.5 },
+    },
   ];
   for (const b of bases) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(Math.floor(b.spawn.x) + dx, Math.floor(b.spawn.y) + dy);
@@ -194,12 +263,14 @@ export function buildTownMap(): MapDef {
 
   const objects: MapDef['objects'] = [];
   const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind): boolean => {
+  const place = (x: number, y: number, kind: LootKind, l = 0): boolean => {
     if (!inside(x, y)) return false;
-    const i = y * W + x;
-    if (taken.has(i) || blocked.has(i) || get(x, y) === Tile.Wall) return false;
+    const i = at(x, y, l);
+    const t = get(x, y, l);
+    const free = t !== Tile.Wall && t !== Tile.Void && t !== Tile.Stairs && t !== Tile.StairUp && t !== Tile.StairDown;
+    if (taken.has(i) || blocked.has(i) || !free) return false;
     taken.add(i);
-    objects.push({ x, y, kind });
+    objects.push({ x, y, l, kind });
     return true;
   };
   const onGrass = (x: number, y: number, kind: LootKind) => inside(x, y) && get(x, y) === Tile.Grass && place(x, y, kind);
@@ -295,19 +366,21 @@ export function buildTownMap(): MapDef {
     place(x, y, 'scrap');
   }
 
-  // ---- Muebles y cofres dentro de los edificios.
+  // ---- Muebles y cofres dentro de los edificios (en cada planta).
   for (const b of buildings) {
-    const fillInside = (kind: LootKind, count: number) => {
-      let placed = 0;
-      let tries = 0;
-      while (placed < count && tries++ < 80) {
-        const x = rng.int(b.r.x0 + 1, b.r.x1 - 1);
-        const y = rng.int(b.r.y0 + 1, b.r.y1 - 1);
-        if (place(x, y, kind)) placed++;
-      }
-    };
-    fillInside('chest', b.chests ?? 0);
-    fillInside('furniture', b.furniture);
+    for (let l = 0; l < (b.floors ?? 1); l++) {
+      const fillInside = (kind: LootKind, count: number) => {
+        let placed = 0;
+        let tries = 0;
+        while (placed < count && tries++ < 80) {
+          const x = rng.int(b.r.x0 + 1, b.r.x1 - 1);
+          const y = rng.int(b.r.y0 + 1, b.r.y1 - 1);
+          if (place(x, y, kind, l)) placed++;
+        }
+      };
+      fillInside('chest', b.chests ?? 0);
+      fillInside('furniture', b.furniture);
+    }
   }
 
   // ---- Naturaleza: bosque al noroeste y al sureste, árboles sueltos y arbustos.
@@ -345,7 +418,7 @@ export function buildTownMap(): MapDef {
   const wanderSpots: Vec[] = [
     { x: 54.5, y: 23.5 },
     { x: 72.5, y: 36.5 },
-    { x: 44.5, y: 34.5 },
+    { x: 60.5, y: 33.5 },
     { x: 12.5, y: 45.5 },
     { x: 24.5, y: 60.5 },
     { x: 10.5, y: 65.5 },
@@ -370,7 +443,7 @@ export function buildTownMap(): MapDef {
       const x = horizontal ? r.x0 + k : side ? r.x1 + 1 : r.x0 - 1;
       const y = horizontal ? (side ? r.y1 + 1 : r.y0 - 1) : r.y0 + k;
       if (!inside(x, y) || get(x, y) !== Tile.Sidewalk) continue;
-      const i = y * W + x;
+      const i = at(x, y);
       // Dentro de las bases no: ahí se construye.
       if (taken.has(i) || blocked.has(i) || inBase(x, y)) continue;
       taken.add(i);
@@ -381,10 +454,12 @@ export function buildTownMap(): MapDef {
   return {
     width: W,
     height: H,
+    levels: LEVELS,
     tiles,
     wallStyle,
+    stairs,
     doors,
-    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors })),
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1 })),
     objects,
     bases,
     zombieSpawns,

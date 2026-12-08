@@ -118,6 +118,17 @@ const STYLES: Record<WallStyleId, Style> = {
     inside: 0xe8e0cc,
     detail: (P, face) => band(34, 40, 0x2f8a4a, 0x246e3a)(P, face),
   },
+  [WallStyle.Flats]: {
+    top: 0x8a6a58,
+    south: 0xd89a7a,
+    east: 0xb47c62,
+    inside: 0xe4dcc8,
+    // Revoque color salmón con una moldura entre plantas.
+    detail: (P, face) => {
+      band(0, 3, 0x9a6a54, 0x7e5644)(P, face);
+      band(40, 44, 0xece4d4, 0xc8c0b0)(P, face);
+    },
+  },
 };
 
 function drawWall(g: G, style: WallStyleId, south: FaceId, east: FaceId): void {

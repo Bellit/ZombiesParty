@@ -86,7 +86,14 @@ El núcleo de la base como condición de derrota queda para más adelante (de mo
 - [x] Jefes a mitad de las oleadas 10 (más flojo) y 20: un bruto gigante con barra de vida en pantalla. Cada cierto tiempo da un pisotón que daña las defensas cercanas y llama a corredores.
 - [x] Noche durante las oleadas; amanece en la pausa. Ves en un círculo alrededor de ti y con una linterna hacia donde apuntas. Dan luz las farolas, las torretas, las trampas de fuego y los disparos.
 
+## Hito 4 — Bloque de pisos (hecho)
+- [x] Base nueva: un bloque de pisos de 3 plantas junto al cruce principal (sustituye a la casa crema del noreste).
+- [x] Plantas: se sube y se baja por escaleras. Los zombies también suben, pero las escaleras son un cuello de botella: si cae la planta baja, te retiras a la de arriba.
+- [x] Se construye en todas las plantas (barricadas en lo alto de la escalera, torretas arriba).
+- [x] Solo luchas contra lo que está en tu planta: disparos, golpes, torretas, explosiones y ácido no atraviesan los suelos.
+- [x] Vista: las plantas de encima de la tuya desaparecen; desde fuera se ve el edificio entero con su tejado.
+- Menús y desbloqueos entre partidas (más bases, armas, modo infinito tras ganar): en otra tanda.
+
 ## Hitos siguientes (orientativo)
-4. Bases nuevas (supermercado, iglesia, granero) hasta 5, diferenciadas, menús y desbloqueos.
 5. Multijugador con Colyseus y salas con código.
 6. Arte definitivo, sonido y despliegue.

@@ -61,6 +61,7 @@ import {
 interface Circle {
   x: number;
   y: number;
+  level: number;
 }
 
 /**
@@ -112,8 +113,8 @@ export class World {
     this.height = map.height;
     this.tiles = map.tiles.slice();
     this.rng = new Rng(seed);
-    this.flow = new FlowField(this.width, this.height);
-    for (const o of map.objects) this.placeLoot(o.x, o.y, o.kind);
+    this.flow = new FlowField(this.width, this.height, map.levels);
+    for (const o of map.objects) this.placeLoot(o.x, o.y, o.l, o.kind);
   }
 
   // ---------------------------------------------------------------- partida
@@ -131,6 +132,7 @@ export class World {
       id,
       x: s.x + this.rng.range(-0.3, 0.3),
       y: s.y + this.rng.range(-0.3, 0.3),
+      level: 0,
       hp: PLAYER.hp,
       maxHp: PLAYER.hp,
       aimX: s.x + 1,
@@ -218,12 +220,12 @@ export class World {
 
     for (const [i, d] of this.depleted) {
       if (d.back > this.wave) continue;
-      const [cx, cy] = this.cellOf(i);
+      const [cx, cy, l] = this.cellOf(i);
       const o = this.objects.get(i);
       if (o && !o.built && o.kind === d.kind && o.searched) {
         o.searched = false; // vehículo o cofre que se vuelve a llenar
-      } else if (!o && !this.occupied(cx, cy)) {
-        this.placeLoot(cx, cy, d.kind);
+      } else if (!o && !this.occupied(cx, cy, l)) {
+        this.placeLoot(cx, cy, l, d.kind);
       } else {
         continue; // ocupado (una defensa, alguien encima): se reintenta en la siguiente pausa
       }
@@ -235,30 +237,31 @@ export class World {
     for (let tries = 0; tries < 200 && boxes < LOOT_RESPAWN.ammoBoxes; tries++) {
       const x = this.rng.int(1, this.width - 2);
       const y = this.rng.int(1, this.height - 2);
-      if (!farFromBase(x, y) || this.objects.has(this.idx(x, y)) || this.occupied(x, y)) continue;
-      const t = this.tileAt(x, y);
+      if (!farFromBase(x, y) || this.objects.has(this.idx(x, y, 0)) || this.occupied(x, y, 0)) continue;
+      const t = this.tileAt(x, y, 0);
       if (t !== Tile.Grass && t !== Tile.Sidewalk) continue;
       let open = true;
       for (let dy = -1; dy <= 1 && open; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
-          if (this.tileAt(x + dx, y + dy) === Tile.Wall) open = false;
+          if (this.tileAt(x + dx, y + dy, 0) === Tile.Wall) open = false;
         }
       }
       if (!open) continue;
-      this.placeLoot(x, y, 'ammoBox');
+      this.placeLoot(x, y, 0, 'ammoBox');
       boxes++;
     }
     this.flowTimer = 0;
   }
 
-  private placeLoot(x: number, y: number, kind: LootKind): void {
+  private placeLoot(x: number, y: number, l: number, kind: LootKind): void {
     const hp = LOOT[kind].hp;
-    this.objects.set(this.idx(x, y), { kind, hp, maxHp: hp, built: false });
+    this.objects.set(this.idx(x, y, l), { kind, hp, maxHp: hp, built: false });
   }
 
-  /** Hay algún jugador o zombie (o un objeto recogible) en esa casilla. */
-  private occupied(cx: number, cy: number): boolean {
-    const hit = (e: Circle, r: number) => e.x + r > cx && e.x - r < cx + 1 && e.y + r > cy && e.y - r < cy + 1;
+  /** Hay algún jugador o zombie (o un objeto recogible) en esa casilla de esa planta. */
+  private occupied(cx: number, cy: number, l: number): boolean {
+    const hit = (e: Circle, r: number) =>
+      e.level === l && e.x + r > cx && e.x - r < cx + 1 && e.y + r > cy && e.y - r < cy + 1;
     for (const p of this.players.values()) if (p.alive && hit(p, PLAYER.radius)) return true;
     for (const z of this.zombies) if (hit(z, z.r)) return true;
     for (const k of this.pickups) if (hit(k, 0.2)) return true;
@@ -335,6 +338,7 @@ export class World {
     p.x += mx * PLAYER.speed * dt;
     p.y += my * PLAYER.speed * dt;
     this.resolveCollision(p, PLAYER.radius, 'player');
+    this.takeStairs(p);
 
     p.aimX = input.aimX;
     p.aimY = input.aimY;
@@ -378,10 +382,10 @@ export class World {
     for (let cy = py - 1; cy <= py + 1; cy++) {
       for (let cx = px - 1; cx <= px + 1; cx++) {
         if (!this.inBounds(cx, cy)) continue;
-        const i = this.idx(cx, cy);
+        const i = this.idx(cx, cy, p.level);
         const o = this.objects.get(i);
         if (!o || o.built || o.searched || !LOOT[o.kind as LootKind].search) continue;
-        const d = this.distToCell(cx, cy, p.x, p.y);
+        const d = this.distToCell(cx, cy, p.level, p.x, p.y);
         if (d < bestD) {
           bestD = d;
           best = i;
@@ -401,9 +405,9 @@ export class World {
     }
     if (p.search) {
       const o = this.objects.get(p.search.cell);
-      const [cx, cy] = this.cellOf(p.search.cell);
-      // Se corta si te alejas o si el objeto ya no está.
-      if (!o || o.searched || this.distToCell(cx, cy, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
+      const [cx, cy, l] = this.cellOf(p.search.cell);
+      // Se corta si te alejas, cambias de planta o el objeto ya no está.
+      if (!o || o.searched || l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
         p.search = null;
         this.events.push({ type: 'searchStopped', playerId: p.id });
         return;
@@ -424,12 +428,12 @@ export class World {
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
     const kind = o.kind as LootKind;
     o.searched = true;
-    this.depleted.set(this.idx(cx, cy), { kind, back: this.wave + LOOT_RESPAWN.waves });
-    this.events.push({ type: 'searched', playerId: p.id, cx, cy, kind });
+    this.depleted.set(this.idx(cx, cy, p.level), { kind, back: this.wave + LOOT_RESPAWN.waves });
+    this.events.push({ type: 'searched', playerId: p.id, cx, cy, l: p.level, kind });
     // El botín sale junto al jugador para que lo recoja al momento.
     const x = (p.x + cx + 0.5) / 2;
     const y = (p.y + cy + 0.5) / 2;
-    this.dropLoot(kind, x, y);
+    this.dropLoot(kind, x, y, p.level);
     if (kind === 'chest') this.maybeDropWeapon(p, x, y);
   }
 
@@ -441,19 +445,19 @@ export class World {
       ...(Object.keys(MELEE) as MeleeId[]).filter((m) => !p.melees.some((it) => it.weapon === m)),
     ];
     if (options.length === 0) return;
-    this.dropPickup('weapon', 1, x, y, undefined, this.rng.pick(options));
+    this.dropPickup('weapon', 1, x, y, p.level, undefined, this.rng.pick(options));
   }
 
-  private dropLoot(kind: LootKind, x: number, y: number): void {
+  private dropLoot(kind: LootKind, x: number, y: number, l: number): void {
     for (const drop of LOOT[kind].drops) {
       if (this.rng.next() > drop.chance) continue;
       const n = this.rng.int(drop.min, drop.max);
       for (let k = 0; k < n; k++) {
         const amount = isAmmo(drop.kind) ? AMMO[AMMO_GUN[drop.kind]].amount : 1;
-        this.dropPickup(drop.kind, amount, x, y);
+        this.dropPickup(drop.kind, amount, x, y, l);
       }
     }
-    this.maybeDropBlueprint(x, y);
+    this.maybeDropBlueprint(x, y, l);
   }
 
   private aimDir(p: PlayerState): { dx: number; dy: number } {
@@ -486,14 +490,14 @@ export class World {
     for (let t = 0; t < gun.range; t += 0.05) {
       const cx = Math.floor(ox + dx * t);
       const cy = Math.floor(oy + dy * t);
-      if (!this.inBounds(cx, cy) || this.tileAt(cx, cy) === Tile.Wall) {
+      if (this.solid(cx, cy, p.level)) {
         tStop = t;
         break;
       }
-      const o = this.objects.get(this.idx(cx, cy));
+      const o = this.objects.get(this.idx(cx, cy, p.level));
       if (o && !o.built) {
         tStop = t;
-        objCell = this.idx(cx, cy);
+        objCell = this.idx(cx, cy, p.level);
         break;
       }
     }
@@ -501,7 +505,7 @@ export class World {
     // Zombies en la línea, del más cercano al más lejano.
     const hits: { z: ZombieState; t: number }[] = [];
     for (const z of this.zombies) {
-      if (z.hp <= 0) continue;
+      if (z.hp <= 0 || z.level !== p.level) continue;
       const hr = hitRadius(z);
       const r2 = hr * hr;
       const zx = z.x - ox;
@@ -525,6 +529,7 @@ export class World {
       y0: oy,
       x1: ox + dx * endT,
       y1: oy + dy * endT,
+      l: p.level,
       hit: struck.length > 0 || objCell >= 0,
     });
   }
@@ -539,10 +544,11 @@ export class World {
     const m = MELEE[item.weapon];
     p.meleeCd = m.cooldown;
     const { dx, dy } = this.aimDir(p);
-    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, angle: Math.atan2(dy, dx), weapon: item.weapon });
+    this.events.push({ type: 'melee', playerId: p.id, x: p.x, y: p.y, l: p.level, angle: Math.atan2(dy, dx), weapon: item.weapon });
     let hit = false;
     const minDot = Math.cos(m.arc / 2);
     for (const z of this.zombies) {
+      if (z.level !== p.level) continue;
       const zx = z.x - p.x;
       const zy = z.y - p.y;
       const d = Math.hypot(zx, zy);
@@ -556,14 +562,14 @@ export class World {
       const cx = Math.floor(p.x + dx * reach);
       const cy = Math.floor(p.y + dy * reach);
       if (!this.inBounds(cx, cy)) break;
-      const i = this.idx(cx, cy);
+      const i = this.idx(cx, cy, p.level);
       const o = this.objects.get(i);
       if (o && !o.built) {
         this.damageObject(i, m.damage * m.objects);
         hit = true;
         break;
       }
-      if (this.tileAt(cx, cy) === Tile.Wall) break;
+      if (this.solid(cx, cy, p.level)) break;
     }
     if (hit) this.wearMelee(p, item);
   }
@@ -588,7 +594,7 @@ export class World {
     p.melees.splice(p.melees.indexOf(item), 1);
     p.meleeSlot = 0;
     const { dx, dy } = this.aimDir(p);
-    this.dropPickup('weapon', 1, p.x + dx * 0.9, p.y + dy * 0.9, undefined, item.weapon, item.dur);
+    this.dropPickup('weapon', 1, p.x + dx * 0.9, p.y + dy * 0.9, p.level, undefined, item.weapon, item.dur);
   }
 
   /** ¿Hay armas cuerpo a cuerpo gastadas y material para repararlas? */
@@ -604,7 +610,8 @@ export class World {
     if (!this.base) return { ok: false, repair: false, reason: 'Sin base' };
     if (!this.inBounds(a.cx, a.cy)) return { ok: false, repair: false, reason: 'Fuera del mapa' };
     const dist = Math.hypot(a.cx + 0.5 - p.x, a.cy + 0.5 - p.y);
-    const existing = this.objects.get(this.idx(a.cx, a.cy));
+    const l = p.level;
+    const existing = this.objects.get(this.idx(a.cx, a.cy, l));
 
     if (a.demolish) {
       if (!existing?.built) return { ok: false, repair: false, reason: 'Ahí no hay ninguna defensa tuya' };
@@ -650,10 +657,15 @@ export class World {
       return { ok: false, repair: false, reason: 'Solo se construye dentro de la base' };
     }
     if (existing) return { ok: false, repair: false, reason: 'Casilla ocupada' };
-    if (this.tileAt(a.cx, a.cy) === Tile.Wall) return { ok: false, repair: false, reason: 'Casilla ocupada' };
+    const tile = this.tileAt(a.cx, a.cy, l);
+    if (tile === Tile.Wall) return { ok: false, repair: false, reason: 'Casilla ocupada' };
+    if (tile === Tile.Void) return { ok: false, repair: false, reason: 'Ahí no hay suelo' };
+    if (tile === Tile.Stairs || tile === Tile.StairUp || tile === Tile.StairDown) {
+      return { ok: false, repair: false, reason: 'En la escalera no: construye arriba o abajo de ella' };
+    }
     if (dist > PLAYER.buildRange) return { ok: false, repair: false, reason: 'Demasiado lejos' };
     const overlaps = (e: Circle, r: number) =>
-      e.x + r > a.cx && e.x - r < a.cx + 1 && e.y + r > a.cy && e.y - r < a.cy + 1;
+      e.level === l && e.x + r > a.cx && e.x - r < a.cx + 1 && e.y + r > a.cy && e.y - r < a.cy + 1;
     for (const pl of this.players.values()) {
       if (pl.alive && overlaps(pl, PLAYER.radius)) return { ok: false, repair: false, reason: 'Hay alguien en medio' };
     }
@@ -673,7 +685,7 @@ export class World {
       this.events.push({ type: 'actionFailed', playerId: p.id, reason: check.reason ?? 'No se puede' });
       return;
     }
-    const i = this.idx(a.cx, a.cy);
+    const i = this.idx(a.cx, a.cy, p.level);
     if (a.demolish) {
       this.demolish(p, a.cx, a.cy);
       return;
@@ -707,7 +719,7 @@ export class World {
         }
         if (fixed) this.events.push({ type: 'weaponsRepaired', playerId: p.id });
       }
-      this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy });
+      this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy, l: p.level });
     } else {
       const def = BUILDABLES[a.kind];
       for (const [r, n] of Object.entries(def.cost) as [Resource, number][]) p.inventory[r] -= n;
@@ -723,7 +735,7 @@ export class World {
       }
       this.objects.set(i, o);
       this.flowTimer = 0; // los zombies recalculan su camino
-      this.events.push({ type: 'built', cx: a.cx, cy: a.cy, kind: a.kind });
+      this.events.push({ type: 'built', cx: a.cx, cy: a.cy, l: p.level, kind: a.kind });
     }
   }
 
@@ -732,7 +744,7 @@ export class World {
    * parte proporcional a su vida. Una torreta devuelve también sus balas.
    */
   private demolish(p: PlayerState, cx: number, cy: number): void {
-    const i = this.idx(cx, cy);
+    const i = this.idx(cx, cy, p.level);
     const o = this.objects.get(i)!;
     const kind = o.kind as BuildKind;
     const fraction = o.hp / o.maxHp;
@@ -742,7 +754,7 @@ export class World {
     if (kind === 'turret' && o.ammo) p.ammo.pistol = Math.min(AMMO.pistol.max, p.ammo.pistol + o.ammo);
     this.objects.delete(i);
     this.flowTimer = 0;
-    this.events.push({ type: 'demolished', cx, cy, kind });
+    this.events.push({ type: 'demolished', cx, cy, l: p.level, kind });
   }
 
   // --------------------------------------------------------------- zombies
@@ -765,7 +777,7 @@ export class World {
     return 'walker';
   }
 
-  private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker'): void {
+  private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker', level = 0): void {
     const w = Math.max(1, this.wave);
     const def = ZOMBIE_KINDS[kind];
     const hp = kind === 'boss' ? (BOSS.waves[this.wave] ?? BOSS.waves[FINAL_WAVE]) : Math.round(ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
@@ -777,6 +789,7 @@ export class World {
       specialCd: kind === 'boss' ? BOSS.stompEvery : this.rng.range(0.5, SPITTER.cooldown),
       x,
       y,
+      level,
       vx: 0,
       vy: 0,
       hp,
@@ -794,22 +807,40 @@ export class World {
   private recomputeFlow(): void {
     const targets: number[] = [];
     for (const p of this.players.values()) {
-      if (p.alive) targets.push(this.idx(Math.floor(p.x), Math.floor(p.y)));
+      if (p.alive) targets.push(this.idx(Math.floor(p.x), Math.floor(p.y), p.level));
     }
     if (targets.length === 0) return;
     this.flow.compute(targets, (i) => {
-      if (this.tiles[i] === Tile.Wall) return Infinity;
+      const t = this.tiles[i];
+      if (t === Tile.Wall || t === Tile.Void) return Infinity;
       const o = this.objects.get(i);
       if (!o) return 1;
       return o.built ? BUILDABLES[o.kind as BuildKind].flowCost : Infinity;
+    }, (i) => this.stairLink(i), (i, j) => {
+      const [cx, cy, l] = this.cellOf(i);
+      const [nx, ny] = this.cellOf(j);
+      return this.stairStep(cx, cy, nx, ny, l);
     });
   }
 
-  private nearestPlayer(x: number, y: number): { p: PlayerState | null; d: number } {
+  /**
+   * Para el campo de distancias (que va del jugador hacia fuera): desde (l, c) se llega
+   * a la otra planta si alguien en esa otra planta cambiaría de planta al pisar c.
+   */
+  private stairLink(i: number): number {
+    const n = this.width * this.height;
+    const l = Math.floor(i / n);
+    if (l > 0 && this.tiles[i - n] === Tile.StairUp) return i - n;
+    if (l + 1 < this.map.levels && this.tiles[i + n] === Tile.StairDown) return i + n;
+    return -1;
+  }
+
+  /** Jugador vivo más cercano en esa planta. */
+  private nearestPlayer(x: number, y: number, l: number): { p: PlayerState | null; d: number } {
     let best: PlayerState | null = null;
     let bestD = Infinity;
     for (const p of this.players.values()) {
-      if (!p.alive) continue;
+      if (!p.alive || p.level !== l) continue;
       const d = Math.hypot(p.x - x, p.y - y);
       if (d < bestD) {
         bestD = d;
@@ -821,6 +852,7 @@ export class World {
 
   private updateZombies(dt: number): void {
     const dist = this.flow.dist;
+    const anyAlive = [...this.players.values()].some((p) => p.alive);
     for (const z of this.zombies) {
       z.attackCd = Math.max(0, z.attackCd - dt);
       z.hurtTimer = Math.max(0, z.hurtTimer - dt);
@@ -829,10 +861,11 @@ export class World {
       if (z.hp <= 0) continue;
       const def = ZOMBIE_KINDS[z.kind];
       z.specialCd = Math.max(0, z.specialCd - dt);
-      const { p, d } = this.nearestPlayer(z.x, z.y);
+      // Solo ven a quien está en su planta; a los demás los buscan por el campo de distancias.
+      const { p, d } = this.nearestPlayer(z.x, z.y, z.level);
 
       if (!z.aggro && p && d < ZOMBIE.aggroRadius) z.aggro = true;
-      if (!z.aggro || !p) {
+      if (!z.aggro || !anyAlive) {
         // Errante: deambula despacio.
         if (this.rng.next() < dt * 0.5) {
           const a = this.rng.range(0, Math.PI * 2);
@@ -843,21 +876,22 @@ export class World {
         z.x += z.vx * dt;
         z.y += z.vy * dt;
         this.resolveCollision(z, z.r);
+        this.takeStairs(z);
         continue;
       }
 
       // El jefe pisotea cada cierto tiempo si tiene a alguien cerca.
-      if (z.kind === 'boss' && z.specialCd === 0 && d < 7) {
+      if (z.kind === 'boss' && p && z.specialCd === 0 && d < 7) {
         z.specialCd = BOSS.stompEvery;
         this.stomp(z);
       }
 
       // El escupidor dispara de lejos por encima de todo y se aparta si te acercas.
       let keepAway = false;
-      if (z.kind === 'spitter' && d <= SPITTER.range) {
+      if (z.kind === 'spitter' && p && d <= SPITTER.range) {
         if (z.specialCd === 0) {
           z.specialCd = SPITTER.cooldown;
-          this.spits.push({ id: this.nextId++, x0: z.x, y0: z.y, x1: p.x, y1: p.y, t: 0, dur: SPITTER.flight });
+          this.spits.push({ id: this.nextId++, x0: z.x, y0: z.y, x1: p.x, y1: p.y, level: z.level, t: 0, dur: SPITTER.flight });
         }
         if (d >= SPITTER.keepAway) {
           z.vx = 0;
@@ -867,7 +901,7 @@ export class World {
         keepAway = true;
       }
 
-      if (!keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3)) {
+      if (p && !keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3)) {
         z.vx = 0;
         z.vy = 0;
         z.attacking = true;
@@ -882,7 +916,7 @@ export class World {
         continue;
       }
 
-      if (keepAway) {
+      if (p && keepAway) {
         const m = d || 1;
         z.vx = ((z.x - p.x) / m) * z.speed * slow;
         z.vy = ((z.y - p.y) / m) * z.speed * slow;
@@ -892,13 +926,17 @@ export class World {
         continue;
       }
 
-      let tx = p.x;
-      let ty = p.y;
+      // Si te ve de cerca va derecho; si no, baja por el campo de distancias (escaleras incluidas).
+      let tx = p ? p.x : z.x;
+      let ty = p ? p.y : z.y;
       let wallCell = -1;
-      if (!(d < 4 && this.lineOfSight(z.x, z.y, p.x, p.y))) {
+      const l = z.level;
+      const zcx = Math.floor(z.x);
+      const direct = p && d < 4 && this.lineOfSight(l, z.x, z.y, p.x, p.y) && this.stairStep(zcx, Math.floor(z.y), Math.floor(p.x), Math.floor(p.y), l);
+      if (!direct) {
         const cx = Math.floor(z.x);
         const cy = Math.floor(z.y);
-        const here = dist[this.idx(cx, cy)];
+        const here = dist[this.idx(cx, cy, l)];
         let best = here;
         let bx = -1;
         let by = -1;
@@ -908,8 +946,9 @@ export class World {
             const nx = cx + dx;
             const ny = cy + dy;
             if (!this.inBounds(nx, ny)) continue;
-            if (dx !== 0 && dy !== 0 && (this.blocks(nx, cy, 'zombie') || this.blocks(cx, ny, 'zombie'))) continue;
-            const nd = dist[this.idx(nx, ny)];
+            if (dx !== 0 && dy !== 0 && (this.blocks(nx, cy, l, 'zombie') || this.blocks(cx, ny, l, 'zombie'))) continue;
+            if (!this.stairStep(cx, cy, nx, ny, l)) continue;
+            const nd = dist[this.idx(nx, ny, l)];
             if (nd < best) {
               best = nd;
               bx = nx;
@@ -920,15 +959,15 @@ export class World {
         if (bx >= 0) {
           tx = bx + 0.5;
           ty = by + 0.5;
-          const o = this.objects.get(this.idx(bx, by));
-          if (o?.built && BUILDABLES[o.kind as BuildKind].blocksZombies) wallCell = this.idx(bx, by);
+          const o = this.objects.get(this.idx(bx, by, l));
+          if (o?.built && BUILDABLES[o.kind as BuildKind].blocksZombies) wallCell = this.idx(bx, by, l);
         }
       }
 
       if (wallCell >= 0) {
         const [wx, wy] = this.cellOf(wallCell);
         // Golpea cuando está pegado a la pieza real (las defensas no llenan la casilla).
-        if (this.distToCell(wx, wy, z.x, z.y) < z.r + 0.08) {
+        if (this.distToCell(wx, wy, l, z.x, z.y) < z.r + 0.08) {
           z.vx = 0;
           z.vy = 0;
           z.attacking = true;
@@ -952,6 +991,7 @@ export class World {
       z.x += z.vx * dt;
       z.y += z.vy * dt;
       this.resolveCollision(z, z.r);
+      this.takeStairs(z);
     }
   }
 
@@ -959,15 +999,15 @@ export class World {
   private explode(z: ZombieState): void {
     const self = z.hp > 0; // reventó al tocar algo (no cuenta como muerte tuya)
     z.hp = 0;
-    if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, kind: z.kind });
+    if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind });
     const r = EXPLODER.radius;
-    this.events.push({ type: 'explosion', x: z.x, y: z.y, r });
+    this.events.push({ type: 'explosion', x: z.x, y: z.y, l: z.level, r });
     for (const pl of this.players.values()) {
-      if (Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, EXPLODER.playerDamage);
+      if (pl.level === z.level && Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, EXPLODER.playerDamage);
     }
-    this.damageBuiltAround(z.x, z.y, r, EXPLODER.objectDamage);
+    this.damageBuiltAround(z.x, z.y, z.level, r, EXPLODER.objectDamage);
     for (const o of this.zombies) {
-      if (o !== z && Math.hypot(o.x - z.x, o.y - z.y) < r) {
+      if (o !== z && o.level === z.level && Math.hypot(o.x - z.x, o.y - z.y) < r) {
         const d = Math.hypot(o.x - z.x, o.y - z.y) || 1;
         this.damageZombie(o, EXPLODER.zombieDamage, ((o.x - z.x) / d) * 0.4, ((o.y - z.y) / d) * 0.4);
       }
@@ -977,10 +1017,10 @@ export class World {
   /** Pisotón del jefe: daña defensas y jugadores cercanos y llama a corredores. */
   private stomp(z: ZombieState): void {
     const r = BOSS.stompRadius;
-    this.events.push({ type: 'stomp', x: z.x, y: z.y, r });
-    this.damageBuiltAround(z.x, z.y, r, BOSS.stompObjectDamage);
+    this.events.push({ type: 'stomp', x: z.x, y: z.y, l: z.level, r });
+    this.damageBuiltAround(z.x, z.y, z.level, r, BOSS.stompObjectDamage);
     for (const pl of this.players.values()) {
-      if (Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, BOSS.stompPlayerDamage);
+      if (pl.level === z.level && Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, BOSS.stompPlayerDamage);
     }
     for (let i = 0; i < BOSS.calls; i++) {
       const s = this.rng.pick(this.waveSpawns());
@@ -989,11 +1029,11 @@ export class World {
   }
 
   /** Daña las defensas construidas cuyas casillas tocan el círculo. */
-  private damageBuiltAround(x: number, y: number, r: number, dmg: number): void {
+  private damageBuiltAround(x: number, y: number, l: number, r: number, dmg: number): void {
     for (let cy = Math.floor(y - r); cy <= Math.floor(y + r); cy++) {
       for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
-        if (!this.inBounds(cx, cy) || this.distToCell(cx, cy, x, y) > r) continue;
-        const i = this.idx(cx, cy);
+        if (!this.inBounds(cx, cy) || this.distToCell(cx, cy, l, x, y) > r) continue;
+        const i = this.idx(cx, cy, l);
         if (this.objects.get(i)?.built) this.damageObject(i, dmg);
       }
     }
@@ -1004,11 +1044,11 @@ export class World {
     for (const sp of this.spits) {
       sp.t += dt;
       if (sp.t < sp.dur) continue;
-      this.events.push({ type: 'acid', x: sp.x1, y: sp.y1, r: SPITTER.radius });
+      this.events.push({ type: 'acid', x: sp.x1, y: sp.y1, l: sp.level, r: SPITTER.radius });
       for (const pl of this.players.values()) {
-        if (Math.hypot(pl.x - sp.x1, pl.y - sp.y1) < SPITTER.radius) this.hurtPlayer(pl, SPITTER.damage);
+        if (pl.level === sp.level && Math.hypot(pl.x - sp.x1, pl.y - sp.y1) < SPITTER.radius) this.hurtPlayer(pl, SPITTER.damage);
       }
-      this.damageBuiltAround(sp.x1, sp.y1, SPITTER.radius * 0.5, SPITTER.objectDamage);
+      this.damageBuiltAround(sp.x1, sp.y1, sp.level, SPITTER.radius * 0.5, SPITTER.objectDamage);
     }
     this.spits = this.spits.filter((sp) => sp.t < sp.dur);
   }
@@ -1016,7 +1056,7 @@ export class World {
   /** Daña al zombie si pisa unos pinchos. Devuelve true si está encima. */
   private applySpikes(z: ZombieState, dt: number): boolean {
     z.trapCd = Math.max(0, z.trapCd - dt);
-    const i = this.idx(Math.floor(z.x), Math.floor(z.y));
+    const i = this.idx(Math.floor(z.x), Math.floor(z.y), z.level);
     const o = this.objects.get(i);
     if (o?.kind !== 'spikes') return false;
     if (z.trapCd === 0) {
@@ -1033,15 +1073,15 @@ export class World {
   private updateFireTraps(dt: number): void {
     for (const [i, o] of this.objects) {
       if (o.kind !== 'fireTrap') continue;
-      const [cx, cy] = this.cellOf(i);
+      const [cx, cy, l] = this.cellOf(i);
       const r = FIRE_TRAP.reach;
       const inside = (z: ZombieState) =>
-        z.hp > 0 && z.x > cx - r && z.x < cx + 1 + r && z.y > cy - r && z.y < cy + 1 + r;
+        z.hp > 0 && z.level === l && z.x > cx - r && z.x < cx + 1 + r && z.y > cy - r && z.y < cy + 1 + r;
       if ((o.burn ?? 0) <= 0) {
         o.burn = 0;
         if ((o.ammo ?? 0) <= 0) continue;
         const stepped = this.zombies.some(
-          (z) => z.hp > 0 && Math.floor(z.x) === cx && Math.floor(z.y) === cy,
+          (z) => z.hp > 0 && z.level === l && Math.floor(z.x) === cx && Math.floor(z.y) === cy,
         );
         if (!stepped) continue;
         o.ammo = (o.ammo ?? 0) - 1;
@@ -1062,16 +1102,16 @@ export class World {
     for (const [i, o] of this.objects) {
       if (o.kind !== 'turret') continue;
       o.cd = Math.max(0, (o.cd ?? 0) - dt);
-      const [cx, cy] = this.cellOf(i);
+      const [cx, cy, l] = this.cellOf(i);
       const tx = cx + 0.5;
       const ty = cy + 0.5;
       let target: ZombieState | null = null;
       let best = TURRET.range;
       for (const z of this.zombies) {
-        if (z.hp <= 0) continue;
+        if (z.hp <= 0 || z.level !== l) continue;
         const d = Math.hypot(z.x - tx, z.y - ty);
         // Dispara por encima de las defensas, pero no a través de edificios ni objetos.
-        if (d < best && this.clearShot(tx, ty, z.x, z.y)) {
+        if (d < best && this.clearShot(l, tx, ty, z.x, z.y)) {
           best = d;
           target = z;
         }
@@ -1090,6 +1130,7 @@ export class World {
         y0: ty + dy * 0.35,
         x1: target.x,
         y1: target.y,
+        l,
         hit: true,
       });
       this.damageZombie(target, TURRET.damage, dx * 0.08, dy * 0.08);
@@ -1097,15 +1138,15 @@ export class World {
   }
 
   /** Línea de tiro que solo cortan los muros de edificios y los objetos saqueables. */
-  private clearShot(x0: number, y0: number, x1: number, y1: number): boolean {
+  private clearShot(l: number, x0: number, y0: number, x1: number, y1: number): boolean {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.ceil(d / 0.25);
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
       const cx = Math.floor(x0 + (x1 - x0) * t);
       const cy = Math.floor(y0 + (y1 - y0) * t);
-      if (this.tileAt(cx, cy) === Tile.Wall) return false;
-      const o = this.objects.get(this.idx(cx, cy));
+      if (this.solid(cx, cy, l)) return false;
+      const o = this.objects.get(this.idx(cx, cy, l));
       if (o && !o.built) return false;
     }
     return true;
@@ -1137,12 +1178,12 @@ export class World {
     z.x += kx * kb;
     z.y += ky * kb;
     this.resolveCollision(z, z.r);
-    this.events.push({ type: 'zombieHit', x: z.x, y: z.y });
+    this.events.push({ type: 'zombieHit', x: z.x, y: z.y, l: z.level });
     if (z.hp <= 0) {
       this.kills++;
-      this.events.push({ type: 'zombieDied', x: z.x, y: z.y, kind: z.kind });
+      this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind });
       if (z.kind === 'exploder') this.explode(z);
-      if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y);
+      if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y, z.level);
     }
   }
 
@@ -1152,6 +1193,7 @@ export class World {
       const a = zs[i];
       for (let j = i + 1; j < zs.length; j++) {
         const b = zs[j];
+        if (b.level !== a.level) continue;
         const minD = a.r + b.r;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -1168,7 +1210,7 @@ export class World {
       }
       // Los zombies no atraviesan a los jugadores.
       for (const p of this.players.values()) {
-        if (!p.alive) continue;
+        if (!p.alive || p.level !== a.level) continue;
         const dx = a.x - p.x;
         const dy = a.y - p.y;
         const min = a.r + PLAYER.radius;
@@ -1187,20 +1229,20 @@ export class World {
   private damageObject(i: number, dmg: number): void {
     const o = this.objects.get(i);
     if (!o) return;
-    const [cx, cy] = this.cellOf(i);
-    this.events.push({ type: 'objectHit', cx, cy, kind: o.kind });
+    const [cx, cy, l] = this.cellOf(i);
+    this.events.push({ type: 'objectHit', cx, cy, l, kind: o.kind });
     // Vehículos y cofres no se rompen: se rebuscan con E.
     if (!o.built && LOOT[o.kind as LootKind].search) return;
     o.hp -= dmg;
     if (o.hp > 0) return;
     this.objects.delete(i);
     this.flowTimer = 0;
-    this.events.push({ type: 'objectBroken', cx, cy, kind: o.kind });
+    this.events.push({ type: 'objectBroken', cx, cy, l, kind: o.kind });
     if (o.built) return;
     const kind = o.kind as LootKind;
     // Las cajas de munición sueltas no vuelven: aparecen otras nuevas en cada pausa.
     if (kind !== 'ammoBox') this.depleted.set(i, { kind, back: this.wave + LOOT_RESPAWN.waves });
-    this.dropLoot(kind, cx + 0.5, cy + 0.5);
+    this.dropLoot(kind, cx + 0.5, cy + 0.5, l);
   }
 
   /** Planos que aún pueden salir: sin desbloquear, sin tirar ya y con su oleada alcanzada. */
@@ -1212,7 +1254,7 @@ export class World {
       .map(([kind]) => kind);
   }
 
-  private maybeDropBlueprint(x: number, y: number): void {
+  private maybeDropBlueprint(x: number, y: number, l: number): void {
     const options = this.availableBlueprints();
     if (options.length === 0) return;
     const chance = BLUEPRINT_DROP.chance + BLUEPRINT_DROP.pityStep * this.blueprintMisses;
@@ -1221,7 +1263,7 @@ export class World {
       return;
     }
     this.blueprintMisses = 0;
-    this.dropPickup('blueprint', 1, x, y, this.rng.pick(options));
+    this.dropPickup('blueprint', 1, x, y, l, this.rng.pick(options));
   }
 
   private dropPickup(
@@ -1229,6 +1271,7 @@ export class World {
     amount: number,
     x: number,
     y: number,
+    level: number,
     build?: BuildKind,
     weapon?: WeaponId,
     dur?: number,
@@ -1244,6 +1287,7 @@ export class World {
       amount,
       x: x + this.rng.range(-0.45, 0.45),
       y: y + this.rng.range(-0.45, 0.45),
+      level,
     };
     // Que no quede dentro de un muro.
     this.resolveCollision(p, 0.15);
@@ -1256,7 +1300,7 @@ export class World {
         k.delay = Math.max(0, k.delay - dt);
         return true;
       }
-      const { p, d } = this.nearestPlayer(k.x, k.y);
+      const { p, d } = this.nearestPlayer(k.x, k.y, k.level);
       if (!p) return true;
       if (d < PLAYER.pickupRadius) {
         this.collect(p, k);
@@ -1300,34 +1344,43 @@ export class World {
     } else {
       p.inventory[k.kind] += k.amount;
     }
-    this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y });
+    this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y, l: k.level });
   }
 
   // ------------------------------------------------------------- utilidades
 
-  /** Casilla (x, y) de un índice. */
-  cellOf(i: number): [number, number] {
-    const cx = i % this.width;
-    return [cx, (i - cx) / this.width];
+  /** Casilla (x, y) y planta de un índice. */
+  cellOf(i: number): [number, number, number] {
+    const n = this.width * this.height;
+    const l = Math.floor(i / n);
+    const r = i - l * n;
+    const cx = r % this.width;
+    return [cx, (r - cx) / this.width, l];
   }
 
-  idx(cx: number, cy: number): number {
-    return cy * this.width + cx;
+  idx(cx: number, cy: number, l: number): number {
+    return l * this.width * this.height + cy * this.width + cx;
   }
 
   inBounds(cx: number, cy: number): boolean {
     return cx >= 0 && cy >= 0 && cx < this.width && cy < this.height;
   }
 
-  tileAt(cx: number, cy: number): number {
-    return this.tiles[this.idx(cx, cy)];
+  tileAt(cx: number, cy: number, l: number): number {
+    return this.tiles[this.idx(cx, cy, l)];
+  }
+
+  /** Pared de edificio o vacío de una planta alta: nada pasa ni se ve a través. */
+  solid(cx: number, cy: number, l: number): boolean {
+    if (!this.inBounds(cx, cy)) return true;
+    const t = this.tileAt(cx, cy, l);
+    return t === Tile.Wall || t === Tile.Void;
   }
 
   /** ¿La casilla frena a este tipo de entidad? (Algo ocupa al menos parte de ella.) */
-  blocks(cx: number, cy: number, mover: Mover): boolean {
-    if (!this.inBounds(cx, cy)) return true;
-    const i = this.idx(cx, cy);
-    if (this.tiles[i] === Tile.Wall) return true;
+  blocks(cx: number, cy: number, l: number, mover: Mover): boolean {
+    if (this.solid(cx, cy, l)) return true;
+    const i = this.idx(cx, cy, l);
     const o = this.objects.get(i);
     if (!o) return false;
     if (!o.built) return true;
@@ -1336,10 +1389,10 @@ export class World {
   }
 
   /** ¿Una defensa en (cx, cy) se uniría con lo que hay en esta casilla vecina? */
-  private connectsTo(cx: number, cy: number): boolean {
+  private connectsTo(cx: number, cy: number, l: number): boolean {
     if (!this.inBounds(cx, cy)) return false;
-    if (this.tileAt(cx, cy) === Tile.Wall) return true;
-    const o = this.objects.get(this.idx(cx, cy));
+    if (this.tileAt(cx, cy, l) === Tile.Wall) return true;
+    const o = this.objects.get(this.idx(cx, cy, l));
     return !!o?.built && BUILDABLES[o.kind as BuildKind].connects;
   }
 
@@ -1348,14 +1401,14 @@ export class World {
    * Se usa igual para la colisión y para el dibujo, así lo que ves es lo que choca.
    * Con `asKind` se calcula para una defensa que aún no existe (vista previa).
    */
-  connections(cx: number, cy: number, asKind?: BuildKind): number {
-    const kind = asKind ?? (this.objects.get(this.idx(cx, cy))?.kind as BuildKind | undefined);
+  connections(cx: number, cy: number, l: number, asKind?: BuildKind): number {
+    const kind = asKind ?? (this.objects.get(this.idx(cx, cy, l))?.kind as BuildKind | undefined);
     if (!kind || !BUILDABLES[kind]?.connects) return 0;
     let m = 0;
-    if (this.connectsTo(cx, cy - 1)) m |= Conn.N;
-    if (this.connectsTo(cx + 1, cy)) m |= Conn.E;
-    if (this.connectsTo(cx, cy + 1)) m |= Conn.S;
-    if (this.connectsTo(cx - 1, cy)) m |= Conn.W;
+    if (this.connectsTo(cx, cy - 1, l)) m |= Conn.N;
+    if (this.connectsTo(cx + 1, cy, l)) m |= Conn.E;
+    if (this.connectsTo(cx, cy + 1, l)) m |= Conn.S;
+    if (this.connectsTo(cx - 1, cy, l)) m |= Conn.W;
     return m;
   }
 
@@ -1367,18 +1420,18 @@ export class World {
   }
 
   /** Cajas (en coordenadas de la casilla, 0..1) que ocupa lo que hay en ella. */
-  private cellBoxes(cx: number, cy: number): Box[] {
+  private cellBoxes(cx: number, cy: number, l: number): Box[] {
     if (!this.inBounds(cx, cy)) return FULL;
-    const o = this.objects.get(this.idx(cx, cy));
+    const o = this.objects.get(this.idx(cx, cy, l));
     if (!o?.built) return FULL;
     const def = BUILDABLES[o.kind as BuildKind];
     const a = def.inset;
     const b = 1 - a;
     if (o.kind === 'door') {
-      return this.doorAxis(this.connections(cx, cy)) === 'x' ? [[0, a, 1, b]] : [[a, 0, b, 1]];
+      return this.doorAxis(this.connections(cx, cy, l)) === 'x' ? [[0, a, 1, b]] : [[a, 0, b, 1]];
     }
     const boxes: Box[] = [[a, a, b, b]];
-    const m = this.connections(cx, cy);
+    const m = this.connections(cx, cy, l);
     if (m & Conn.N) boxes.push([a, 0, b, a]);
     if (m & Conn.S) boxes.push([a, b, b, 1]);
     if (m & Conn.W) boxes.push([0, a, a, b]);
@@ -1387,9 +1440,9 @@ export class World {
   }
 
   /** Distancia de un punto a lo que ocupa la casilla. */
-  private distToCell(cx: number, cy: number, x: number, y: number): number {
+  private distToCell(cx: number, cy: number, l: number, x: number, y: number): number {
     let best = Infinity;
-    for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy)) {
+    for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy, l)) {
       const px = Math.max(cx + u0, Math.min(x, cx + u1));
       const py = Math.max(cy + v0, Math.min(y, cy + v1));
       best = Math.min(best, Math.hypot(x - px, y - py));
@@ -1397,18 +1450,19 @@ export class World {
     return best;
   }
 
-  private lineOfSight(x0: number, y0: number, x1: number, y1: number): boolean {
+  private lineOfSight(l: number, x0: number, y0: number, x1: number, y1: number): boolean {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.ceil(d / 0.25);
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
-      if (this.blocks(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t), 'zombie')) return false;
+      if (this.blocks(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t), l, 'zombie')) return false;
     }
     return true;
   }
 
   /** Saca un círculo de lo que le bloquea y lo mantiene dentro del mapa. */
   private resolveCollision(e: Circle, r: number, mover: Mover = 'zombie'): void {
+    const l = e.level;
     for (let iter = 0; iter < 2; iter++) {
       const x0 = Math.floor(e.x - r);
       const x1 = Math.floor(e.x + r);
@@ -1416,8 +1470,18 @@ export class World {
       const y1 = Math.floor(e.y + r);
       for (let cy = y0; cy <= y1; cy++) {
         for (let cx = x0; cx <= x1; cx++) {
-          if (!this.blocks(cx, cy, mover)) continue;
-          for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy)) {
+          if (!this.inBounds(cx, cy)) continue;
+          // Barandillas: a una escalera solo se entra por sus extremos.
+          if (this.isStair(cx, cy, l)) {
+            const t = this.tileAt(cx, cy, l);
+            const inside = Math.floor(e.x) === cx;
+            for (const [u0, v0, u1, v1] of t === Tile.StairUp ? RAILS_TOP : RAILS) {
+              // Quien ya va por la escalera choca con las barandillas desde dentro; quien está fuera, desde fuera.
+              if (inside || u0 === u1) pushOut(e, r, cx + u0, cy + v0, cx + u1, cy + v1);
+            }
+          }
+          if (!this.blocks(cx, cy, l, mover)) continue;
+          for (const [u0, v0, u1, v1] of this.cellBoxes(cx, cy, l)) {
             pushOut(e, r, cx + u0, cy + v0, cx + u1, cy + v1);
           }
         }
@@ -1425,6 +1489,31 @@ export class World {
     }
     e.x = Math.max(r, Math.min(this.width - r, e.x));
     e.y = Math.max(r, Math.min(this.height - r, e.y));
+  }
+
+  isStair(cx: number, cy: number, l: number): boolean {
+    const t = this.tileAt(cx, cy, l);
+    return t === Tile.Stairs || t === Tile.StairUp || t === Tile.StairDown;
+  }
+
+  /** Paso permitido entre casillas vecinas: en las escaleras solo se va en línea (norte-sur). */
+  private stairStep(cx: number, cy: number, nx: number, ny: number, l: number): boolean {
+    if (cx !== nx) {
+      // Ni de lado ni en diagonal rozando una escalera.
+      if (this.isStair(cx, cy, l) || this.isStair(nx, ny, l)) return false;
+      return cy === ny || (!this.isStair(nx, cy, l) && !this.isStair(cx, ny, l));
+    }
+    // Al último escalón (el que sube) solo se llega desde el de debajo, no desde el norte.
+    if (this.tileAt(cx, cy, l) === Tile.StairUp) return ny === cy + 1;
+    if (this.inBounds(nx, ny) && this.tileAt(nx, ny, l) === Tile.StairUp) return cy === ny + 1;
+    return true;
+  }
+
+  /** Al pisar el rellano de arriba de una escalera se sube; al pisar su primer escalón desde arriba, se baja. */
+  private takeStairs(e: Circle): void {
+    const t = this.tileAt(Math.floor(e.x), Math.floor(e.y), e.level);
+    if (t === Tile.StairUp) e.level++;
+    else if (t === Tile.StairDown) e.level--;
   }
 }
 
@@ -1437,6 +1526,9 @@ function hitRadius(z: ZombieState): number {
 /** [x0, y0, x1, y1] dentro de la casilla. */
 type Box = [number, number, number, number];
 const FULL: Box[] = [[0, 0, 1, 1]];
+/** Barandillas (cajas sin grosor) a los lados de una escalera; arriba también cierra el norte. */
+const RAILS: Box[] = [[0, 0, 0, 1], [1, 0, 1, 1]];
+const RAILS_TOP: Box[] = [...RAILS, [0, 0, 1, 0]];
 
 /** Empuja un círculo fuera de una caja alineada con los ejes. */
 function pushOut(e: Circle, r: number, bx0: number, by0: number, bx1: number, by1: number): void {

@@ -13,6 +13,14 @@ export const Tile = {
   Floor: 3,
   Wall: 4,
   Asphalt: 5,
+  /** Fuera de un edificio en las plantas altas (o hueco de escalera): no se pisa. */
+  Void: 6,
+  /** Tramo de escalera; sube hacia el norte (y menor). */
+  Stairs: 7,
+  /** Rellano al final de la escalera: al pisarlo subes a la planta de arriba. */
+  StairUp: 8,
+  /** Primer escalón visto desde arriba: al pisarlo bajas a la planta de abajo. */
+  StairDown: 9,
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
@@ -70,6 +78,8 @@ export interface PlayerState {
   id: string;
   x: number;
   y: number;
+  /** Planta en la que está (0 = calle). */
+  level: number;
   hp: number;
   maxHp: number;
   aimX: number;
@@ -100,6 +110,7 @@ export interface ZombieState {
   kind: ZombieKind;
   /** Radio de choque (depende del tipo). */
   r: number;
+  level: number;
   x: number;
   y: number;
   vx: number;
@@ -126,6 +137,7 @@ export interface SpitState {
   y0: number;
   x1: number;
   y1: number;
+  level: number;
   t: number;
   dur: number;
 }
@@ -144,6 +156,7 @@ export interface PickupState {
   amount: number;
   x: number;
   y: number;
+  level: number;
 }
 
 export interface BuildAction {
@@ -179,28 +192,28 @@ export interface PlayerInput {
 export type Phase = 'menu' | 'prep' | 'wave' | 'won' | 'lost';
 
 export type GameEvent =
-  | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; hit: boolean }
-  | { type: 'melee'; playerId: string; x: number; y: number; angle: number; weapon: MeleeId }
-  | { type: 'zombieHit'; x: number; y: number }
-  | { type: 'zombieDied'; x: number; y: number; kind: ZombieKind }
-  | { type: 'explosion'; x: number; y: number; r: number }
-  | { type: 'acid'; x: number; y: number; r: number }
-  | { type: 'stomp'; x: number; y: number; r: number }
+  | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; l: number; hit: boolean }
+  | { type: 'melee'; playerId: string; x: number; y: number; l: number; angle: number; weapon: MeleeId }
+  | { type: 'zombieHit'; x: number; y: number; l: number }
+  | { type: 'zombieDied'; x: number; y: number; l: number; kind: ZombieKind }
+  | { type: 'explosion'; x: number; y: number; l: number; r: number }
+  | { type: 'acid'; x: number; y: number; l: number; r: number }
+  | { type: 'stomp'; x: number; y: number; l: number; r: number }
   | { type: 'bossSpawned' }
-  | { type: 'objectHit'; cx: number; cy: number; kind: ObjectKind }
-  | { type: 'objectBroken'; cx: number; cy: number; kind: ObjectKind }
-  | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number }
+  | { type: 'objectHit'; cx: number; cy: number; l: number; kind: ObjectKind }
+  | { type: 'objectBroken'; cx: number; cy: number; l: number; kind: ObjectKind }
+  | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number; l: number }
   | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
   | { type: 'weaponFound'; playerId: string; weapon: WeaponId }
   | { type: 'weaponBroken'; playerId: string; weapon: MeleeId }
   | { type: 'weaponsRepaired'; playerId: string }
-  | { type: 'searched'; playerId: string; cx: number; cy: number; kind: LootKind }
+  | { type: 'searched'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }
-  | { type: 'built'; cx: number; cy: number; kind: BuildKind }
-  | { type: 'repaired'; cx: number; cy: number }
-  | { type: 'demolished'; cx: number; cy: number; kind: BuildKind }
+  | { type: 'built'; cx: number; cy: number; l: number; kind: BuildKind }
+  | { type: 'repaired'; cx: number; cy: number; l: number }
+  | { type: 'demolished'; cx: number; cy: number; l: number; kind: BuildKind }
   | { type: 'actionFailed'; playerId: string; reason: string }
   | { type: 'waveStarted'; wave: number }
   | { type: 'prepStarted'; wave: number }

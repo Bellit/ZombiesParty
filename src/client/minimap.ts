@@ -39,10 +39,12 @@ export class Minimap {
       [Tile.Floor]: '#9c6b43',
       [Tile.Wall]: '#e8dcc0',
       [Tile.Asphalt]: '#55585f',
+      [Tile.Stairs]: '#9c6b43',
+      [Tile.StairUp]: '#9c6b43',
     };
     for (let y = 0; y < w.height; y++) {
       for (let x = 0; x < w.width; x++) {
-        c.fillStyle = colors[w.tileAt(x, y)] ?? '#000';
+        c.fillStyle = colors[w.tileAt(x, y, 0)] ?? '#000';
         const p = this.pos(x, y);
         c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
       }
@@ -51,7 +53,8 @@ export class Minimap {
     c.fillStyle = '#2f5a28';
     for (const [i, o] of w.objects) {
       if (o.kind !== 'tree') continue;
-      const p = this.pos(...w.cellOf(i));
+      const [ox, oy] = w.cellOf(i);
+      const p = this.pos(ox, oy);
       c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
     }
   }

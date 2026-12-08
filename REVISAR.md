@@ -108,6 +108,19 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 17. **Escupidores:** siguen escupiendo por encima de los muros; hay que salir a por ellos (decidido el 8-12-2026).
 18. **Noche más oscura** (decidido el 8-12-2026): fuera de las luces casi no se ve nada. Hecho.
 
+## Hito 4 (8-12-2026)
+
+### Hecho
+- **Bloque de pisos**, la base nueva junto al cruce principal (donde estaba la casa crema del noreste): tres plantas, tres entradas en la planta baja, muebles y cofres en cada planta.
+- **Escaleras:** una de la planta baja a la primera y otra de la primera a la segunda, en puntas opuestas del edificio. Tienen barandillas: solo se entra por abajo o por arriba. Los zombies (también el bruto y el jefe) las suben y bajan siguiéndote.
+- **Cada planta va por su lado:** disparos, golpes, torretas, trampas, explosiones, pisotones y ácido solo afectan a lo de su planta. Los zombies solo atacan a quien está en su planta; a los demás los buscan por las escaleras.
+- **Construir en cualquier planta:** el cursor apunta al suelo de la planta en la que estás. En la escalera y en el hueco de la escalera no se puede.
+- **Vista por plantas:** desde fuera se ve el edificio entero con su azotea. Al entrar desaparece la azotea y las plantas de encima de la tuya; desde arriba ves la planta de abajo por el hueco de la escalera, y la calle.
+
+### Dudas
+19. **Lo de otras plantas:** los zombies de las plantas de encima no se ven hasta que subes. ¿Algún aviso (por ejemplo, un icono en el borde) de que hay zombies arriba?
+20. **Escaleras tapadas:** ahora no se puede construir en la escalera, pero sí justo arriba o abajo. ¿Basta, o quieres poder poner una barricada en el propio tramo?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
@@ -115,3 +128,4 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Un sonido distinto para cada defensa al recibir golpes.
 - Coches de policía en la comisaría y una gasolinera con marquesina.
 - Que el autobús ocupe dos casillas (ahora ocupa una y se sale un poco del dibujo).
+- Las farolas y los zombies muy altos pegados a la fachada sur del bloque se dibujan un poco por detrás de las plantas de arriba.

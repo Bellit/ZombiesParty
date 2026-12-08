@@ -25,6 +25,7 @@ const ROOF: Record<WallStyleId, RoofStyle> = {
   [WallStyle.Market]: { color: 0xb8b4ac, flat: true },
   [WallStyle.Metal]: { color: 0x7d8794, flat: true },
   [WallStyle.Shop]: { color: 0x2f6a3e, flat: false },
+  [WallStyle.Flats]: { color: 0x9a948a, flat: true },
 };
 
 type P3 = [number, number, number];
@@ -37,7 +38,11 @@ interface Roof {
   x1: number;
   y1: number;
   doors: { x: number; y: number }[];
+  floors: number;
 }
+
+/** Separación de profundidad entre plantas: todo lo de una planta se pinta encima de la de abajo. */
+export const LEVEL_DEPTH = 10_000;
 
 export class Roofs {
   private readonly roofs: Roof[] = [];
@@ -45,20 +50,31 @@ export class Roofs {
   constructor(scene: Phaser.Scene, map: MapDef) {
     for (const b of map.buildings) {
       const g = scene.add.graphics();
-      // Encima de todas las paredes del edificio, por debajo de lo que está más al sur.
-      g.setDepth(depthOf(b.r.x1 + 1, b.r.y1 + 1) + 5);
+      // Encima de todas las paredes del edificio (de su última planta), por debajo de lo que está más al sur.
+      g.setDepth((b.floors - 1) * LEVEL_DEPTH + depthOf(b.r.x1 + 1, b.r.y1 + 1) + 5);
       const style = ROOF[b.style];
-      if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color);
-      else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color);
-      this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors });
+      const z = b.floors * WALL_H;
+      if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
+      else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
+      this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors, floors: b.floors });
     }
   }
 
-  update(px: number, py: number, dt: number): void {
-    const playerDepth = depthOf(px, py);
+  /** Estás dentro (o en la puerta) de un edificio de varias plantas: se cortan las de encima. */
+  insideTall(px: number, py: number): boolean {
+    return this.roofs.some((r) => r.floors > 1 && this.open(r, px, py));
+  }
+
+  private open(r: Roof, px: number, py: number): boolean {
+    const inside = px > r.x0 - 0.3 && px < r.x1 + 1.3 && py > r.y0 - 0.3 && py < r.y1 + 1.3;
+    return inside || r.doors.some((d) => Math.hypot(d.x + 0.5 - px, d.y + 0.5 - py) < 2.5);
+  }
+
+  update(px: number, py: number, level: number, dt: number): void {
+    const playerDepth = level * LEVEL_DEPTH + depthOf(px, py);
     for (const r of this.roofs) {
       const inside = px > r.x0 - 0.3 && px < r.x1 + 1.3 && py > r.y0 - 0.3 && py < r.y1 + 1.3;
-      const atDoor = r.doors.some((d) => Math.hypot(d.x + 0.5 - px, d.y + 0.5 - py) < 2.5);
+      const atDoor = level === 0 && r.doors.some((d) => Math.hypot(d.x + 0.5 - px, d.y + 0.5 - py) < 2.5);
       // Detrás del edificio: el jugador queda tapado por el tejado.
       const behind = !inside && playerDepth < r.g.depth && px > r.x0 - 3 && py > r.y0 - 3 && px < r.x1 + 2 && py < r.y1 + 2;
       const target = inside || atDoor ? 0 : behind ? 0.45 : 1;
@@ -90,13 +106,12 @@ function edge(g: Phaser.GameObjects.Graphics, a: P3, b: P3, color: number, width
 }
 
 /** Tejado a cuatro aguas con alero, tejas en las caras que se ven y cumbrera. */
-function drawHip(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number): void {
+function drawHip(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number, z: number): void {
   const e = 0.25; // alero
   const ax0 = x0 - e;
   const ay0 = y0 - e;
   const ax1 = x1 + e;
   const ay1 = y1 + e;
-  const z = WALL_H;
   const w = ax1 - ax0;
   const d = ay1 - ay0;
   const alongX = w >= d;
@@ -145,8 +160,7 @@ function drawHip(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: num
 }
 
 /** Azotea plana con pretil, rejilla de ventilación y bordes marcados. */
-function drawFlat(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number): void {
-  const z = WALL_H;
+function drawFlat(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, color: number, z: number): void {
   const p = 0.3; // grosor del pretil
   const top = z + 5;
   // Pretil exterior y suelo de la azotea un poco más bajo.

@@ -16,9 +16,9 @@ import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
-import { Face, type FaceId, wallKey, wallOrigin } from './walls';
+import { Face, type FaceId, WALL_H, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
-import { Roofs } from './roofs';
+import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { type Light, Lighting } from './lighting';
 
@@ -26,6 +26,9 @@ import { type Light, Lighting } from './lighting';
 const GUN_HEIGHT = 18;
 const FX_DEPTH = 1_000_000;
 const OUTLINE_COLOR = 0x1a1c2c;
+/** Altura en pantalla de una planta y separación de profundidad entre plantas. */
+const FH = WALL_H;
+const LV = LEVEL_DEPTH;
 
 interface ActorView {
   shadow: Phaser.GameObjects.Image;
@@ -35,6 +38,8 @@ interface ActorView {
 
 interface ObjectView {
   img: Phaser.GameObjects.Image;
+  /** Planta en la que está. */
+  l: number;
   kind: CellObject['kind'];
   baseX: number;
   shake: number;
@@ -56,6 +61,7 @@ interface Tracer {
 
 interface Swing {
   weapon: keyof typeof MELEE;
+  l: number;
   x: number;
   y: number;
   angle: number;
@@ -80,12 +86,19 @@ export class GameScene extends Phaser.Scene {
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
   private depletedViews = new Map<number, Phaser.GameObjects.Image>();
   private searchPrompt!: Phaser.GameObjects.Text;
-  private wallImages: Phaser.GameObjects.Image[] = [];
+  private wallImages: { img: Phaser.GameObjects.Image; l: number }[] = [];
+  /** Suelos de las plantas de arriba (índice = planta) y escaleras dibujadas. */
+  private slabs: Phaser.GameObjects.RenderTexture[] = [];
+  private stairGfx: { g: Phaser.GameObjects.Graphics; l: number }[] = [];
+  /** Opacidad de cada planta: las de encima de la tuya se ocultan cuando estás dentro del bloque. */
+  private levelAlpha: number[] = [];
+  /** Planta en la que estás. */
+  private viewLevel = 0;
   private zoneLayers = new Map<string, Phaser.GameObjects.Container>();
   private splats: Phaser.GameObjects.Image[] = [];
   private tracers: Tracer[] = [];
   /** Ondas de explosiones y pisotones (en casillas). */
-  private rings: { x: number; y: number; r: number; ttl: number; max: number; color: number }[] = [];
+  private rings: { x: number; y: number; l: number; r: number; ttl: number; max: number; color: number }[] = [];
   private swings: Swing[] = [];
 
   private bars!: Phaser.GameObjects.Graphics;
@@ -159,6 +172,10 @@ export class GameScene extends Phaser.Scene {
     this.objectViews = new Map();
     this.depletedViews = new Map();
     this.wallImages = [];
+    this.slabs = [];
+    this.stairGfx = [];
+    this.levelAlpha = [];
+    this.viewLevel = 0;
     this.zoneLayers = new Map();
     this.splats = [];
     this.tracers = [];
@@ -173,6 +190,35 @@ export class GameScene extends Phaser.Scene {
     this.pendingAction = null;
     this.ended = false;
     this.inputs.clear();
+  }
+
+  // ------------------------------------------------------------- plantas
+
+  /** Altura en px sobre el suelo: la planta y, en una escalera, lo que llevas subido. */
+  private lift(x: number, y: number, l: number): number {
+    const w = this.world;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (w.inBounds(cx, cy) && w.tileAt(cx, cy, l) === Tile.Stairs) {
+      const st = w.map.stairs.find((d) => d.l === l && d.x === cx && cy <= d.y && cy >= d.y - 2);
+      if (st) return l * FH + Phaser.Math.Clamp((st.y + 1 - y) / 3, 0, 1) * FH;
+    }
+    return l * FH;
+  }
+
+  private scr(x: number, y: number, l: number): { x: number; y: number } {
+    const s = toScreen(x, y);
+    s.y -= this.lift(x, y, l);
+    return s;
+  }
+
+  private dep(x: number, y: number, l: number): number {
+    return l * LV + depthOf(x, y);
+  }
+
+  /** Se ve lo de tu planta y lo de abajo (lo de abajo lo tapan los suelos donde toca). */
+  private shown(l: number): boolean {
+    return l <= this.viewLevel;
   }
 
   // ------------------------------------------------------------ escenario
@@ -192,10 +238,27 @@ export class GameScene extends Phaser.Scene {
       }
     }
     rt.endDraw();
+    // Suelos de las plantas de arriba, cada uno en su franja de profundidad.
+    for (let l = 1; l < this.world.map.levels; l++) {
+      const slab = this.add
+        .renderTexture(ox, -l * FH, (W + H) * (TILE_W / 2), (W + H) * (TILE_H / 2))
+        .setOrigin(0)
+        .setDepth(l * LV - 1000);
+      slab.beginDraw();
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (this.world.tileAt(x, y, l) !== Tile.Floor) continue;
+          const sc = toScreen(x, y);
+          slab.batchDrawFrame(GROUND_KEYS.floor, undefined, sc.x - TILE_W / 2 - ox, sc.y);
+        }
+      }
+      slab.endDraw();
+      this.slabs[l] = slab;
+    }
   }
 
   private groundKey(x: number, y: number): string {
-    const t = this.world.tileAt(x, y);
+    const t = this.world.tileAt(x, y, 0);
     switch (t) {
       case Tile.Road:
         if (y === 23 && (x < 22 || x > 24)) return GROUND_KEYS.roadLineX;
@@ -205,6 +268,9 @@ export class GameScene extends Phaser.Scene {
         return GROUND_KEYS.sidewalk;
       case Tile.Floor:
       case Tile.Wall:
+      case Tile.Stairs:
+      case Tile.StairUp:
+      case Tile.StairDown:
         return GROUND_KEYS.floor;
       case Tile.Asphalt:
         return GROUND_KEYS.asphalt;
@@ -252,28 +318,31 @@ export class GameScene extends Phaser.Scene {
     }
     const lights: Light[] = [...this.lampLights];
     for (const p of this.world.players.values()) {
-      const s = toScreen(p.x, p.y);
+      if (!this.shown(p.level)) continue;
+      const s = this.scr(p.x, p.y, p.level);
       lights.push({ x: s.x, y: s.y - 6, r: p.alive ? 105 : 60, power: 0.95 });
       if (!p.alive) continue;
       // Linterna hacia donde apunta (el ángulo en pantalla).
-      const a = toScreen(p.aimX, p.aimY);
+      const a = this.scr(p.aimX, p.aimY, p.level);
       lights.push({ x: s.x, y: s.y - 8, r: 280, power: 0.9, angle: Math.atan2(a.y - s.y, a.x - s.x) });
     }
     for (const [i, o] of this.world.objects) {
       if (o.kind !== 'turret' && o.kind !== 'fireTrap') continue;
-      const [cx, cy] = this.world.cellOf(i);
-      const s = toScreen(cx + 0.5, cy + 0.5);
+      const [cx, cy, l] = this.world.cellOf(i);
+      if (!this.shown(l)) continue;
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
       if (o.kind === 'turret') lights.push({ x: s.x, y: s.y, r: 55, power: 0.5 });
       else if ((o.burn ?? 0) > 0) lights.push({ x: s.x, y: s.y, r: 120 + Math.sin(time * 20 + i) * 10, power: 1 });
     }
     for (const t of this.tracers) if (t.flash) lights.push({ x: t.x0, y: t.y0 + GUN_HEIGHT, r: 110, power: 0.8 });
     for (const r of this.rings) {
-      const s = toScreen(r.x, r.y);
+      const s = this.scr(r.x, r.y, r.l);
       lights.push({ x: s.x, y: s.y, r: 260, power: r.ttl / r.max });
     }
     for (const sp of this.world.spits) {
+      if (!this.shown(sp.level)) continue;
       const t = Math.min(1, sp.t / sp.dur);
-      const s = toScreen(sp.x0 + (sp.x1 - sp.x0) * t, sp.y0 + (sp.y1 - sp.y0) * t);
+      const s = this.scr(sp.x0 + (sp.x1 - sp.x0) * t, sp.y0 + (sp.y1 - sp.y0) * t, sp.level);
       lights.push({ x: s.x, y: s.y, r: 40, power: 0.6 });
     }
     this.lighting.draw(lights);
@@ -282,32 +351,79 @@ export class GameScene extends Phaser.Scene {
   private createWalls(): void {
     const o = wallOrigin();
     const w = this.world;
-    const isWall = (x: number, y: number) => w.inBounds(x, y) && w.tileAt(x, y) === Tile.Wall;
-    // Cara que mira a (nx, ny): interior si da a un suelo de edificio, ventana cada dos casillas de un tramo recto.
-    const face = (x: number, y: number, nx: number, ny: number, along: [number, number], k: number): FaceId => {
-      if (!w.inBounds(nx, ny) || isWall(nx, ny)) return Face.Plain;
-      if (w.tileAt(nx, ny) === Tile.Floor) return Face.Inside;
-      const straight = isWall(x - along[0], y - along[1]) && isWall(x + along[0], y + along[1]);
-      return straight && k % 2 === 1 ? Face.Window : Face.Plain;
-    };
-    for (let y = 0; y < w.height; y++) {
-      for (let x = 0; x < w.width; x++) {
-        if (!isWall(x, y)) continue;
-        const key = wallKey(
-          w.map.wallStyle[w.idx(x, y)],
-          face(x, y, x, y + 1, [1, 0], x),
-          face(x, y, x + 1, y, [0, 1], y),
-        );
-        const s = toScreen(x + 0.5, y + 0.5);
-        const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(depthOf(x + 0.5, y + 0.5));
-        this.wallImages.push(img);
+    const indoor = new Set<number>([Tile.Floor, Tile.Stairs, Tile.StairUp, Tile.StairDown]);
+    for (let l = 0; l < w.map.levels; l++) {
+      const isWall = (x: number, y: number) => w.inBounds(x, y) && w.tileAt(x, y, l) === Tile.Wall;
+      // Cara que mira a (nx, ny): interior si da a un suelo de edificio, ventana cada dos casillas de un tramo recto.
+      const face = (x: number, y: number, nx: number, ny: number, along: [number, number], k: number): FaceId => {
+        if (!w.inBounds(nx, ny) || isWall(nx, ny)) return Face.Plain;
+        if (indoor.has(w.tileAt(nx, ny, l))) return Face.Inside;
+        const straight = isWall(x - along[0], y - along[1]) && isWall(x + along[0], y + along[1]);
+        return straight && k % 2 === 1 ? Face.Window : Face.Plain;
+      };
+      for (let y = 0; y < w.height; y++) {
+        for (let x = 0; x < w.width; x++) {
+          if (!isWall(x, y)) continue;
+          const key = wallKey(
+            w.map.wallStyle[w.idx(x, y, l)],
+            face(x, y, x, y + 1, [1, 0], x),
+            face(x, y, x + 1, y, [0, 1], y),
+          );
+          const s = this.scr(x + 0.5, y + 0.5, l);
+          const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(this.dep(x + 0.5, y + 0.5, l));
+          this.wallImages.push({ img, l });
+        }
       }
     }
+    for (const st of w.map.stairs) this.stairGfx.push({ g: this.drawStair(st.l, st.x, st.y), l: st.l });
     // Felpudos en las puertas.
     for (const d of w.map.doors) {
       const s = toScreen(d.x, d.y);
       this.add.image(s.x, s.y, 'doormat').setOrigin(0.5, 0).setDepth(-690);
     }
+  }
+
+  /**
+   * Tramo de escalera de la planta l: sube hacia el norte desde el borde sur de (x, y)
+   * hasta el borde sur de (x, y - 3), donde empieza la planta de arriba.
+   */
+  private drawStair(l: number, x: number, y: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics().setDepth(l * LV + depthOf(x, y - 2) - 5);
+    const pt = (px: number, py: number, z: number) => {
+      const s = toScreen(px, py);
+      return new Phaser.Math.Vector2(s.x, s.y - l * FH - z);
+    };
+    const quad = (pts: [number, number, number][], color: number) => {
+      g.fillStyle(color, 1);
+      g.fillPoints(pts.map(([a, b, c]) => pt(a, b, c)), true);
+    };
+    const steps = 9;
+    const run = 3 / steps;
+    const rise = FH / steps;
+    const y0 = y + 1;
+    // Lateral este (se ve) en forma de cuña escalonada.
+    for (let i = 0; i < steps; i++) {
+      const ya = y0 - i * run;
+      quad([[x + 1, ya, 0], [x + 1, ya - run, 0], [x + 1, ya - run, (i + 1) * rise], [x + 1, ya, (i + 1) * rise]], 0x6a5040);
+    }
+    // Peldaños de atrás adelante: huella y tabica.
+    for (let i = steps - 1; i >= 0; i--) {
+      const ya = y0 - i * run;
+      const z = (i + 1) * rise;
+      quad([[x, ya - run, z], [x + 1, ya - run, z], [x + 1, ya, z], [x, ya, z]], i % 2 ? 0xb89470 : 0xc8a47e);
+      quad([[x, ya, z - rise], [x + 1, ya, z - rise], [x + 1, ya, z], [x, ya, z]], 0x8a6a50);
+    }
+    // Barandilla en el lado oeste.
+    g.lineStyle(2, 0x3a3c48, 1);
+    const a = pt(x + 0.06, y0, 22);
+    const b = pt(x + 0.06, y0 - 3, FH + 22);
+    g.lineBetween(a.x, a.y, b.x, b.y);
+    for (let i = 0; i <= 3; i++) {
+      const p0 = pt(x + 0.06, y0 - i, (i / 3) * FH);
+      const p1 = pt(x + 0.06, y0 - i, (i / 3) * FH + 22);
+      g.lineBetween(p0.x, p0.y, p1.x, p1.y);
+    }
+    return g;
   }
 
   private createEmitters(): void {
@@ -439,7 +555,9 @@ export class GameScene extends Phaser.Scene {
   private cursorWorld(offset = 0): { x: number; y: number } {
     const p = this.input.activePointer;
     const wp = this.cameras.main.getWorldPoint(p.x, p.y);
-    return toWorld(wp.x, wp.y + offset);
+    const me = this.world.players.get(this.localId);
+    const up = me ? this.lift(me.x, me.y, me.level) : 0;
+    return toWorld(wp.x, wp.y + offset + up);
   }
 
   private cursorCell(): { x: number; y: number } {
@@ -536,12 +654,13 @@ export class GameScene extends Phaser.Scene {
   private onEvent(e: GameEvent): void {
     switch (e.type) {
       case 'shot': {
-        const a = toScreen(e.x0, e.y0);
-        const b = toScreen(e.x1, e.y1);
+        if (!this.shown(e.l)) break;
+        const a = this.scr(e.x0, e.y0, e.l);
+        const b = this.scr(e.x1, e.y1, e.l);
         const turret = e.playerId === 'turret';
         if (turret) {
           // Fogonazo en la boca del cañón y retroceso de la cabeza.
-          const v = this.objectViews.get(Math.floor(e.y0) * this.world.width + Math.floor(e.x0));
+          const v = this.objectViews.get(this.world.idx(Math.floor(e.x0), Math.floor(e.y0), e.l));
           if (v) v.recoil = 1;
           const ang = Math.atan2(b.y - GUN_HEIGHT - (a.y - TURRET_GUN_Z), b.x - a.x);
           const mx = a.x + Math.cos(ang) * 18;
@@ -555,39 +674,40 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'melee':
-        this.swings.push({ x: e.x, y: e.y, angle: e.angle, ttl: 0.14, weapon: e.weapon });
+        this.swings.push({ x: e.x, y: e.y, l: e.l, angle: e.angle, ttl: 0.14, weapon: e.weapon });
         break;
       case 'zombieHit': {
-        const s = toScreen(e.x, e.y);
+        if (!this.shown(e.l)) break;
+        const s = this.scr(e.x, e.y, e.l);
         this.emitters.blood.explode(5, s.x, s.y - 16);
         break;
       }
       case 'zombieDied': {
-        const s = toScreen(e.x, e.y);
+        const s = this.scr(e.x, e.y, e.l);
         const big = e.kind === 'brute' || e.kind === 'boss';
-        this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
-        this.addSplat(s.x, s.y);
+        if (this.shown(e.l)) this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
+        this.addSplat(s.x, s.y, e.l);
         if (e.kind === 'boss') this.hud.banner('¡El bruto gigante ha caído!', 'Acaba con los que quedan');
         break;
       }
       case 'explosion': {
-        const s = toScreen(e.x, e.y);
-        this.emitters.boom.explode(50, s.x, s.y - 12);
-        this.addSplat(s.x, s.y, 0x2a2420);
-        this.rings.push({ x: e.x, y: e.y, r: e.r, ttl: 0.3, max: 0.3, color: 0xffb347 });
+        const s = this.scr(e.x, e.y, e.l);
+        if (this.shown(e.l)) this.emitters.boom.explode(50, s.x, s.y - 12);
+        this.addSplat(s.x, s.y, e.l, 0x2a2420);
+        this.rings.push({ x: e.x, y: e.y, l: e.l, r: e.r, ttl: 0.3, max: 0.3, color: 0xffb347 });
         this.shake(e.x, e.y, 0.012);
         break;
       }
       case 'acid': {
-        const s = toScreen(e.x, e.y);
-        this.emitters.acid.explode(16, s.x, s.y - 4);
-        this.addSplat(s.x, s.y, 0x7ad83a);
+        const s = this.scr(e.x, e.y, e.l);
+        if (this.shown(e.l)) this.emitters.acid.explode(16, s.x, s.y - 4);
+        this.addSplat(s.x, s.y, e.l, 0x7ad83a);
         break;
       }
       case 'stomp': {
-        const s = toScreen(e.x, e.y);
-        this.emitters.dust.explode(40, s.x, s.y);
-        this.rings.push({ x: e.x, y: e.y, r: e.r, ttl: 0.45, max: 0.45, color: 0xd8c8a0 });
+        const s = this.scr(e.x, e.y, e.l);
+        if (this.shown(e.l)) this.emitters.dust.explode(40, s.x, s.y);
+        this.rings.push({ x: e.x, y: e.y, l: e.l, r: e.r, ttl: 0.45, max: 0.45, color: 0xd8c8a0 });
         this.shake(e.x, e.y, 0.02);
         break;
       }
@@ -595,26 +715,28 @@ export class GameScene extends Phaser.Scene {
         this.hud.banner('¡Bruto gigante!', 'Pisotea las defensas y llama a los corredores', true);
         break;
       case 'objectHit': {
-        const v = this.objectViews.get(this.world.idx(e.cx, e.cy));
+        const v = this.objectViews.get(this.world.idx(e.cx, e.cy, e.l));
         if (v) v.shake = 0.15;
-        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        if (!this.shown(e.l)) break;
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.debris(e.kind).explode(4, s.x, s.y - 14);
         break;
       }
       case 'objectBroken': {
-        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        if (!this.shown(e.l)) break;
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.debris(e.kind).explode(18, s.x, s.y - 10);
         this.emitters.dust.explode(10, s.x, s.y - 6);
         break;
       }
       case 'pickup': {
         if (e.playerId !== this.localId) break;
-        const s = toScreen(e.x, e.y);
+        const s = this.scr(e.x, e.y, e.l);
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, PICKUP_COLOR[e.kind]);
         break;
       }
       case 'searched': {
-        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(10, s.x, s.y - 10);
         break;
       }
@@ -640,7 +762,7 @@ export class GameScene extends Phaser.Scene {
         this.hud.banner('¡Plano encontrado!', `Ya puedes construir: ${def.label.toLowerCase()} (tecla ${def.key})`);
         const p = this.world.players.get(e.playerId);
         if (p) {
-          const s = toScreen(p.x, p.y);
+          const s = this.scr(p.x, p.y, p.level);
           this.floatText(s.x, s.y - 34, `Plano: ${def.label.toLowerCase()}`, '#8fbaff');
           this.emitters.spark.explode(14, s.x, s.y - 20);
         }
@@ -654,12 +776,12 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'built':
       case 'repaired': {
-        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(12, s.x, s.y - 4);
         break;
       }
       case 'demolished': {
-        const s = toScreen(e.cx + 0.5, e.cy + 0.5);
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(16, s.x, s.y - 4);
         this.emitters[e.kind === 'barricade' || e.kind === 'spikes' ? 'wood' : 'metal'].explode(8, s.x, s.y - 10);
         break;
@@ -707,8 +829,8 @@ export class GameScene extends Phaser.Scene {
     if (d < 12) this.cameras.main.shake(220, intensity * (1 - d / 12));
   }
 
-  private addSplat(x: number, y: number, tint?: number): void {
-    const img = this.add.image(x, y, 'splat').setDepth(-700).setFlipX(Math.random() < 0.5);
+  private addSplat(x: number, y: number, l: number, tint?: number): void {
+    const img = this.add.image(x, y, 'splat').setDepth(l * LV - 700).setFlipX(Math.random() < 0.5).setData('l', l);
     if (tint !== undefined) img.setTint(tint);
     this.splats.push(img);
     if (this.splats.length > 60) this.splats.shift()?.destroy();
@@ -733,6 +855,8 @@ export class GameScene extends Phaser.Scene {
   // ------------------------------------------------------------ dibujado
 
   private syncViews(time: number, dt: number): void {
+    const me = this.world.players.get(this.localId);
+    this.viewLevel = me?.level ?? 0;
     this.syncObjects(dt);
     this.syncPlayers(time);
     this.syncZombies(time);
@@ -740,9 +864,9 @@ export class GameScene extends Phaser.Scene {
     this.drawFx(dt);
     this.drawBars();
     this.updateGhost();
+    this.updateLevels(dt);
     this.fadeOccluders();
-    const me = this.world.players.get(this.localId);
-    if (me) this.roofs.update(me.x, me.y, dt);
+    if (me) this.roofs.update(me.x, me.y, me.level, dt);
     this.updateLighting(time, dt);
   }
 
@@ -751,15 +875,15 @@ export class GameScene extends Phaser.Scene {
     for (const [i, o] of this.world.objects) {
       seen.add(i);
       let v = this.objectViews.get(i);
-      const [cx, cy] = this.world.cellOf(i);
-      const look = this.objectLook(o.kind, cx, cy);
+      const [cx, cy, l] = this.world.cellOf(i);
+      const look = this.objectLook(o.kind, cx, cy, l);
       if (!v || v.kind !== o.kind) {
         this.destroyObjectView(v);
-        const s = toScreen(cx + 0.5, cy + 0.5);
+        const s = this.scr(cx + 0.5, cy + 0.5, l);
         const img = this.add.image(s.x, s.y, look.key).setOrigin(look.ox, look.oy);
         // Los pinchos van a ras de suelo: siempre por debajo de quien los pisa.
-        img.setDepth(o.kind === 'spikes' || o.kind === 'fireTrap' ? -650 : depthOf(cx + 0.5, cy + 0.5));
-        v = { img, kind: o.kind, baseX: s.x, shake: 0 };
+        img.setDepth(o.kind === 'spikes' || o.kind === 'fireTrap' ? l * LV - 650 : this.dep(cx + 0.5, cy + 0.5, l));
+        v = { img, l, kind: o.kind, baseX: s.x, shake: 0 };
         if (o.kind === 'turret') {
           v.head = this.add
             .image(s.x, s.y - TURRET_GUN_Z, 'turret_head')
@@ -793,8 +917,8 @@ export class GameScene extends Phaser.Scene {
         v.img.clearTint();
       }
       // Trampa de fuego encendida.
-      if (o.kind === 'fireTrap' && (o.burn ?? 0) > 0 && Math.random() < dt * 40) {
-        const s = toScreen(cx + 0.2 + Math.random() * 0.6, cy + 0.2 + Math.random() * 0.6);
+      if (o.kind === 'fireTrap' && (o.burn ?? 0) > 0 && this.shown(l) && Math.random() < dt * 40) {
+        const s = this.scr(cx + 0.2 + Math.random() * 0.6, cy + 0.2 + Math.random() * 0.6, l);
         this.emitters.fire.explode(2, s.x, s.y - 4);
       }
     }
@@ -811,9 +935,9 @@ export class GameScene extends Phaser.Scene {
   private syncDepleted(): void {
     for (const [i, d] of this.world.depleted) {
       if (this.depletedViews.has(i) || this.world.objects.has(i)) continue;
-      const [cx, cy] = this.world.cellOf(i);
-      const s = toScreen(cx + 0.5, cy + 0.5);
-      const img = this.add.image(s.x, s.y, d.kind === 'tree' ? 'stump' : 'rubble').setOrigin(0.5, 0.7).setDepth(-660);
+      const [cx, cy, l] = this.world.cellOf(i);
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
+      const img = this.add.image(s.x, s.y, d.kind === 'tree' ? 'stump' : 'rubble').setOrigin(0.5, 0.7).setDepth(l * LV - 660).setData('l', l);
       this.depletedViews.set(i, img);
     }
     for (const [i, img] of this.depletedViews) {
@@ -829,17 +953,17 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Textura y origen de un objeto en una casilla (las defensas dependen de sus vecinos). */
-  private objectLook(kind: ObjectKind, cx: number, cy: number): { key: string; ox: number; oy: number } {
+  private objectLook(kind: ObjectKind, cx: number, cy: number, l: number): { key: string; ox: number; oy: number } {
     if (kind in BUILDABLES) {
       const k = kind as BuildKind;
-      const mask = this.world.connections(cx, cy, k);
-      const open = k === 'door' && this.someoneIn(cx, cy);
+      const mask = this.world.connections(cx, cy, l, k);
+      const open = k === 'door' && this.someoneIn(cx, cy, l);
       const o = defenseOrigin(k);
       return { key: defenseKey(k, mask, open), ox: o.x, oy: o.y };
     }
     if (kind === 'fence') {
       const o = fenceOrigin();
-      return { key: fenceKey(this.fenceMask(cx, cy)), ox: o.x, oy: o.y };
+      return { key: fenceKey(this.fenceMask(cx, cy, l)), ox: o.x, oy: o.y };
     }
     const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy));
     if (prop) return prop;
@@ -852,7 +976,7 @@ export class GameScene extends Phaser.Scene {
   private vehicleAxis(cx: number, cy: number): boolean | undefined {
     const road = (x: number, y: number) => {
       if (!this.world.inBounds(x, y)) return 0;
-      const t = this.world.tileAt(x, y);
+      const t = this.world.tileAt(x, y, 0);
       return t === Tile.Road || t === Tile.Asphalt ? 1 : 0;
     };
     const ex = road(cx - 1, cy) + road(cx + 1, cy) + road(cx - 2, cy) + road(cx + 2, cy);
@@ -862,16 +986,16 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Vecinos que también son valla (para unir los tramos). */
-  private fenceMask(cx: number, cy: number): number {
+  private fenceMask(cx: number, cy: number, l: number): number {
     const is = (x: number, y: number) =>
-      this.world.inBounds(x, y) && this.world.objects.get(this.world.idx(x, y))?.kind === 'fence';
+      this.world.inBounds(x, y) && this.world.objects.get(this.world.idx(x, y, l))?.kind === 'fence';
     return (is(cx, cy - 1) ? 1 : 0) | (is(cx + 1, cy) ? 2 : 0) | (is(cx, cy + 1) ? 4 : 0) | (is(cx - 1, cy) ? 8 : 0);
   }
 
   /** Algún jugador está cruzando esta casilla (para abrir las puertas). */
-  private someoneIn(cx: number, cy: number): boolean {
+  private someoneIn(cx: number, cy: number, l: number): boolean {
     for (const p of this.world.players.values()) {
-      if (p.alive && p.x > cx - 0.35 && p.x < cx + 1.35 && p.y > cy - 0.35 && p.y < cy + 1.35) return true;
+      if (p.alive && p.level === l && p.x > cx - 0.35 && p.x < cx + 1.35 && p.y > cy - 0.35 && p.y < cy + 1.35) return true;
     }
     return false;
   }
@@ -896,9 +1020,15 @@ export class GameScene extends Phaser.Scene {
         v = this.makeActor('player_0', true);
         this.players.set(p.id, v);
       }
-      const s = toScreen(p.x, p.y);
-      const depth = depthOf(p.x, p.y);
-      v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
+      const s = this.scr(p.x, p.y, p.level);
+      const depth = this.dep(p.x, p.y, p.level);
+      const vis = p.id === this.localId || this.shown(p.level);
+      v.shadow.setPosition(s.x, s.y).setDepth(depth - 1).setVisible(vis);
+      v.body.setVisible(vis);
+      if (!vis) {
+        v.gun?.setVisible(false);
+        continue;
+      }
       if (!p.alive) {
         v.body.setTexture('player_dead').setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
         v.gun?.setVisible(false);
@@ -943,8 +1073,12 @@ export class GameScene extends Phaser.Scene {
         v.shadow.setScale((z.r / 0.3) * Math.max(1, scale * 0.8));
         this.zombieViews.set(z.id, v);
       }
-      const s = toScreen(z.x, z.y);
-      const depth = depthOf(z.x, z.y);
+      const vis = this.shown(z.level);
+      v.shadow.setVisible(vis);
+      v.body.setVisible(vis);
+      if (!vis) continue;
+      const s = this.scr(z.x, z.y, z.level);
+      const depth = this.dep(z.x, z.y, z.level);
       const moving = Math.hypot(z.vx, z.vy) > 0.05;
       const frame = moving ? Math.floor(time * 5 + z.id) % 2 : 0;
       const sway = z.attacking ? Math.sin(time * 18) * 2 : 0;
@@ -975,8 +1109,9 @@ export class GameScene extends Phaser.Scene {
         img = this.add.image(0, 0, k.kind === 'weapon' ? `pk_weapon_${k.weapon}` : `pk_${k.kind}`).setOrigin(0.5, 1);
         this.pickupViews.set(k.id, img);
       }
-      const s = toScreen(k.x, k.y);
-      img.setPosition(s.x, s.y - 2 - Math.abs(Math.sin(time * 3 + k.id)) * 3).setDepth(depthOf(k.x, k.y));
+      img.setVisible(this.shown(k.level));
+      const s = this.scr(k.x, k.y, k.level);
+      img.setPosition(s.x, s.y - 2 - Math.abs(Math.sin(time * 3 + k.id)) * 3).setDepth(this.dep(k.x, k.y, k.level));
       // Los planos se ven de lejos: más grandes y con un brillo que late.
       if (k.kind === 'blueprint') {
         const pulse = 0.5 + 0.5 * Math.sin(time * 6);
@@ -1006,14 +1141,15 @@ export class GameScene extends Phaser.Scene {
     }
     // Escupitajos: bola verde que vuela en parábola, con su sombra en el suelo.
     for (const sp of this.world.spits) {
+      if (!this.shown(sp.level)) continue;
       const t = Math.min(1, sp.t / sp.dur);
       const x = sp.x0 + (sp.x1 - sp.x0) * t;
       const y = sp.y0 + (sp.y1 - sp.y0) * t;
-      const s = toScreen(x, y);
+      const s = this.scr(x, y, sp.level);
       const h = 20 + Math.sin(t * Math.PI) * 70;
       g.fillStyle(0x000000, 0.25);
       g.fillEllipse(s.x, s.y, 10, 5);
-      const land = toScreen(sp.x1, sp.y1);
+      const land = this.scr(sp.x1, sp.y1, sp.level);
       g.lineStyle(1, 0x9cff4a, 0.35 + 0.4 * t);
       g.strokeEllipse(land.x, land.y, 52, 26);
       g.fillStyle(OUTLINE_COLOR, 1);
@@ -1026,20 +1162,22 @@ export class GameScene extends Phaser.Scene {
     // Ondas: elipse isométrica que crece y se apaga.
     this.rings = this.rings.filter((r) => (r.ttl -= dt) > 0);
     for (const r of this.rings) {
+      if (!this.shown(r.l)) continue;
       const k = 1 - r.ttl / r.max;
-      const s = toScreen(r.x, r.y);
+      const s = this.scr(r.x, r.y, r.l);
       const rad = r.r * k;
       g.lineStyle(3, r.color, 1 - k);
       g.strokeEllipse(s.x, s.y, rad * TILE_W * 1.4, rad * TILE_H * 1.4);
     }
     this.swings = this.swings.filter((s) => (s.ttl -= dt) > 0);
     for (const s of this.swings) {
+      if (!this.shown(s.l)) continue;
       const pts: Phaser.Math.Vector2[] = [];
       const m = MELEE[s.weapon];
       const half = m.arc / 2;
       for (let i = 0; i <= 8; i++) {
         const a = s.angle - half + (i / 8) * m.arc;
-        const p = toScreen(s.x + Math.cos(a) * (m.range - 0.15), s.y + Math.sin(a) * (m.range - 0.15));
+        const p = this.scr(s.x + Math.cos(a) * (m.range - 0.15), s.y + Math.sin(a) * (m.range - 0.15), s.l);
         pts.push(new Phaser.Math.Vector2(p.x, p.y - 14));
       }
       const color = s.weapon === 'axe' ? 0xffd8a0 : s.weapon === 'machete' ? 0xd8f0ff : 0xffffff;
@@ -1059,22 +1197,24 @@ export class GameScene extends Phaser.Scene {
     };
     for (const z of this.world.zombies) {
       // El jefe lleva su barra en el marcador.
-      if (z.hp >= z.maxHp || z.kind === 'boss') continue;
-      const s = toScreen(z.x, z.y);
+      if (z.hp >= z.maxHp || z.kind === 'boss' || !this.shown(z.level)) continue;
+      const s = this.scr(z.x, z.y, z.level);
       const big = z.kind === 'brute';
       bar(s.x, s.y - (big ? 58 : 48), big ? 32 : 22, z.hp / z.maxHp, 0x8fc46a);
     }
     for (const [i, o] of this.world.objects) {
       if (o.hp >= o.maxHp) continue;
-      const [cx, cy] = this.world.cellOf(i);
-      const s = toScreen(cx + 0.5, cy + 0.5);
+      const [cx, cy, l] = this.world.cellOf(i);
+      if (!this.shown(l)) continue;
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
       bar(s.x, s.y - this.objectHeight(o.kind) - 22, 30, o.hp / o.maxHp, o.built ? 0x8fc46a : 0xb9b4a6);
     }
     // Munición de las torretas, siempre visible (amarilla; roja si está vacía).
     for (const [i, o] of this.world.objects) {
       if (o.kind !== 'turret') continue;
-      const [cx, cy] = this.world.cellOf(i);
-      const s = toScreen(cx + 0.5, cy + 0.5);
+      const [cx, cy, l] = this.world.cellOf(i);
+      if (!this.shown(l)) continue;
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
       const f = (o.ammo ?? 0) / TURRET.maxAmmo;
       const y = s.y - DEFENSE_H.turret - 16;
       if (f > 0) bar(s.x, y, 30, f, 0xe6c84a);
@@ -1083,8 +1223,9 @@ export class GameScene extends Phaser.Scene {
     // Cargas de gasolina de las trampas de fuego.
     for (const [i, o] of this.world.objects) {
       if (o.kind !== 'fireTrap') continue;
-      const [cx, cy] = this.world.cellOf(i);
-      const s = toScreen(cx + 0.5, cy + 0.5);
+      const [cx, cy, l] = this.world.cellOf(i);
+      if (!this.shown(l)) continue;
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
       const f = (o.ammo ?? 0) / FIRE_TRAP.maxCharges;
       if (f > 0) bar(s.x, s.y - 18, 24, f, 0xf06a5c);
       else bar(s.x, s.y - 18, 24, 1, 0x5a5f6b);
@@ -1098,15 +1239,15 @@ export class GameScene extends Phaser.Scene {
     this.searchPrompt.setVisible(false);
     if (!p || !p.alive || !this.playing) return;
     if (p.search) {
-      const s = toScreen(p.x, p.y);
+      const s = this.scr(p.x, p.y, p.level);
       bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);
       return;
     }
     const target = this.world.searchTarget(p);
     if (target === null) return;
     const o = this.world.objects.get(target)!;
-    const [cx, cy] = this.world.cellOf(target);
-    const s = toScreen(cx + 0.5, cy + 0.5);
+    const [cx, cy, l] = this.world.cellOf(target);
+    const s = this.scr(cx + 0.5, cy + 0.5, l);
     this.searchPrompt
       .setText(`E  rebuscar ${LOOT[o.kind as LootKind].label}`)
       .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
@@ -1122,43 +1263,68 @@ export class GameScene extends Phaser.Scene {
     }
     const c = this.cursorCell();
     const check = this.world.checkAction(p, { cx: c.x, cy: c.y, kind: this.buildKind });
+    const L = p.level;
     const top = toScreen(c.x, c.y);
+    top.y -= L * FH;
     const color = check.ok ? (check.repair ? 0x6ab0ff : 0x7ee07e) : 0xe06060;
-    this.ghost.setVisible(true).setPosition(top.x, top.y).setTint(color);
+    this.ghost.setVisible(true).setPosition(top.x, top.y).setTint(color).setDepth(L * LV - 800);
     if (check.repair) {
       this.ghostPreview.setVisible(false);
       return;
     }
-    const look = this.objectLook(this.buildKind, c.x, c.y);
-    const s = toScreen(c.x + 0.5, c.y + 0.5);
+    const look = this.objectLook(this.buildKind, c.x, c.y, L);
+    const s = this.scr(c.x + 0.5, c.y + 0.5, L);
     this.ghostPreview
       .setVisible(true)
       .setTexture(look.key)
       .setOrigin(look.ox, look.oy)
       .setPosition(s.x, s.y)
-      .setDepth(depthOf(c.x + 0.5, c.y + 0.5) + 0.1)
+      .setDepth(this.dep(c.x + 0.5, c.y + 0.5, L) + 0.1)
       .setTint(check.ok ? 0xffffff : 0xff8080);
     // La zona de la base se resalta mientras se construye.
     this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.6);
+  }
+
+  /**
+   * Dentro del bloque, las plantas de encima de la tuya desaparecen (con un fundido);
+   * desde fuera se ve el edificio entero con su azotea.
+   */
+  private updateLevels(dt: number): void {
+    const me = this.world.players.get(this.localId);
+    const cut = me ? this.roofs.insideTall(me.x, me.y) : false;
+    const k = Math.min(1, dt * 10);
+    for (let l = 0; l < this.world.map.levels; l++) {
+      const target = l <= this.viewLevel || !cut ? 1 : 0;
+      const a = this.levelAlpha[l] ?? 1;
+      this.levelAlpha[l] = dt > 0 ? a + (target - a) * k : target;
+      const show = this.levelAlpha[l] > 0.02;
+      this.slabs[l]?.setAlpha(this.levelAlpha[l]).setVisible(show);
+    }
+    for (const st of this.stairGfx) st.g.setAlpha(this.levelAlpha[st.l]).setVisible(this.levelAlpha[st.l] > 0.02);
+    for (const img of [...this.splats, ...this.depletedViews.values()]) img.setVisible(this.shown(img.getData('l') ?? 0));
   }
 
   /** Muros que tapan al jugador se vuelven semitransparentes. */
   private fadeOccluders(): void {
     const p = this.world.players.get(this.localId);
     if (!p) return;
-    const s = toScreen(p.x, p.y);
-    const depth = depthOf(p.x, p.y);
-    const fade = (img: Phaser.GameObjects.Image, tall: boolean) => {
+    const s = this.scr(p.x, p.y, p.level);
+    const depth = this.dep(p.x, p.y, p.level);
+    const fade = (img: Phaser.GameObjects.Image, tall: boolean, l: number) => {
       const hides =
         tall &&
         img.depth > depth &&
         Math.abs(img.x - s.x) < 44 &&
         s.y < img.y + 8 &&
         s.y > img.y - img.displayHeight + 10;
-      img.setAlpha(hides ? 0.4 : 1);
+      const a = (hides ? 0.4 : 1) * (this.levelAlpha[l] ?? 1);
+      img.setAlpha(a).setVisible(a > 0.02);
     };
-    for (const img of this.wallImages) fade(img, true);
-    for (const v of this.objectViews.values()) fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade' || v.kind === 'door');
+    for (const w of this.wallImages) fade(w.img, true, w.l);
+    for (const v of this.objectViews.values()) {
+      fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade' || v.kind === 'door', v.l);
+      v.head?.setAlpha(v.img.alpha).setVisible(v.img.visible);
+    }
     if (!this.buildMode) this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.25);
   }
 }
