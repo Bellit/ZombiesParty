@@ -83,8 +83,19 @@ export class Minimap {
       c.closePath();
       c.stroke();
     }
+    // Salidas en verde.
+    for (const e of w.raid?.exits ?? []) {
+      const p = this.pos(e.x, e.y);
+      c.fillStyle = '#1a1c2c';
+      c.fillRect(Math.floor(p.x) - 3, Math.floor(p.y) - 3, 7, 7);
+      c.fillStyle = e.fuel > 0 ? '#b8f05a' : '#4ad07a';
+      c.fillRect(Math.floor(p.x) - 2, Math.floor(p.y) - 2, 5, 5);
+    }
+    // En una salida solo ves los zombies cercanos (o los de la horda).
+    const meNow = w.players.get(playerId);
     c.fillStyle = '#e05050';
     for (const zb of w.zombies) {
+      if (w.raid && meNow && w.phase !== 'horde' && Math.hypot(zb.x - meNow.x, zb.y - meNow.y) > 14) continue;
       const p = this.pos(zb.x, zb.y);
       c.fillRect(Math.floor(p.x) - 1, Math.floor(p.y), 2, 2);
     }

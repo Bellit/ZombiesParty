@@ -62,6 +62,12 @@ export interface MapDef {
   wanderSpots: Vec[];
   /** Farolas en las aceras (solo decoran y dan luz de noche; no estorban). */
   lamps: Vec[];
+  /** Para las salidas: entradas posibles, salidas en los bordes y dónde buscar el coche especial. */
+  raid: {
+    entries: { id: string; label: string; x: number; y: number }[];
+    edges: { id: string; label: string; x: number; y: number }[];
+    carNear: Vec;
+  };
 }
 
 interface Building {
@@ -465,5 +471,23 @@ export function buildTownMap(): MapDef {
     zombieSpawns,
     wanderSpots,
     lamps,
+    raid: {
+      entries: [
+        { id: 'oeste', label: 'Carretera del oeste', x: 2.5, y: 39.5 },
+        { id: 'este', label: 'Carretera del este', x: W - 2.5, y: 39.5 },
+        { id: 'norte', label: 'Carretera del norte', x: 39.5, y: 2.5 },
+        { id: 'sur', label: 'Carretera del sur', x: 39.5, y: H - 2.5 },
+      ],
+      edges: [
+        { id: 'oeste', label: 'Carretera del oeste', x: 1, y: 39.5 },
+        { id: 'este', label: 'Carretera del este', x: W - 1, y: 39.5 },
+        { id: 'norte', label: 'Carretera del norte', x: 39.5, y: 1 },
+        { id: 'sur', label: 'Carretera del sur', x: 39.5, y: H - 1 },
+        { id: 'casas', label: 'Calle de las casas', x: 1, y: 62.5 },
+        { id: 'taller', label: 'Calle del taller', x: 63.5, y: H - 1 },
+        { id: 'super', label: 'Calle del súper', x: W - 1, y: 20.5 },
+      ],
+      carNear: { x: 40, y: 40 },
+    },
   };
 }

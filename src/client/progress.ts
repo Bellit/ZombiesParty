@@ -1,5 +1,5 @@
 import { CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
-import type { WeaponId } from '../sim/types';
+import type { BuildKind, GunId, MeleeId, Resource, WeaponId } from '../sim/types';
 import {
   CHARACTER_ORDER,
   CHARACTERS,
@@ -45,10 +45,52 @@ export interface Progress {
   challengeWaves: Partial<Record<ChallengeId, number>>;
   /** Ganada una partida con los cuatro desafíos a la vez. */
   allChallengesWon: boolean;
+  /** Almacén de la base: lo traído de las salidas. */
+  stash: Stash;
+  /** Salidas hechas y de cuántas has vuelto. */
+  raids: { played: number; extracted: number };
+  /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
+  mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
   options: GameOptions;
   /** Última base elegida. */
   lastBase?: string;
+}
+
+/** Lo que hay guardado en la base. */
+export interface Stash {
+  res: Record<Resource, number>;
+  ammo: Record<GunId, number>;
+  guns: Partial<Record<GunId, number>>;
+  melees: Partial<Record<MeleeId, number>>;
+  blueprints: BuildKind[];
+}
+
+export function emptyStash(): Stash {
+  return {
+    res: { wood: 0, metal: 0, parts: 0, fuel: 0 },
+    ammo: { pistol: 0, shotgun: 0, rifle: 0 },
+    guns: {},
+    melees: {},
+    blueprints: [],
+  };
+}
+
+/** Lo traído de una salida, para sumarlo al almacén y enseñarlo al volver. */
+export interface Haul {
+  res: Partial<Record<Resource, number>>;
+  ammo: Partial<Record<GunId, number>>;
+  guns: GunId[];
+  melees: MeleeId[];
+  blueprints: BuildKind[];
+}
+
+export function addHaul(s: Stash, h: Haul): void {
+  for (const [k, n] of Object.entries(h.res) as [Resource, number][]) s.res[k] += n;
+  for (const [k, n] of Object.entries(h.ammo) as [GunId, number][]) s.ammo[k] += n;
+  for (const g of h.guns) s.guns[g] = (s.guns[g] ?? 0) + 1;
+  for (const m of h.melees) s.melees[m] = (s.melees[m] ?? 0) + 1;
+  for (const b of h.blueprints) if (!s.blueprints.includes(b)) s.blueprints.push(b);
 }
 
 const KEY = 'zombiesparty.progress.v1';
@@ -70,6 +112,9 @@ function empty(): Progress {
     character: 'survivor',
     upgrades: { ...DEFAULT_LOADOUT.upgrades },
     looks: {},
+    stash: emptyStash(),
+    raids: { played: 0, extracted: 0 },
+    mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };
 }
@@ -87,6 +132,8 @@ export function loadProgress(): Progress {
     }
     p.options = { ...DEFAULT_OPTIONS, ...p.options };
     p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
+    const st = emptyStash();
+    p.stash = { ...st, ...p.stash, res: { ...st.res, ...p.stash?.res }, ammo: { ...st.ammo, ...p.stash?.ammo } };
     return p;
   } catch {
     return empty();

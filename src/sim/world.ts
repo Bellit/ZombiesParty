@@ -12,6 +12,8 @@ import {
   SPIKES,
   TURRET,
   WAVES,
+  RAID,
+  NOISE,
   ZOMBIE,
   BLUEPRINT_DROP,
   BLUEPRINTS,
@@ -65,6 +67,8 @@ import {
   type KillSource,
   type VehicleKind,
   type VehicleState,
+  type RaidState,
+  type ExitDef,
 } from './types';
 
 interface Circle {
@@ -121,6 +125,18 @@ export class World {
   private flowTimer = 0;
   private readonly rng: Rng;
   private readonly flow: FlowField;
+  /** Salida en curso (modo extracción); null en el asedio. */
+  raid: RaidState | null = null;
+  /** Segundos desde que empezó la salida. */
+  elapsed = 0;
+  /** Ruido acumulado (atrae zombies de fuera) y dónde fue el último. */
+  private heat = 0;
+  private lastNoise: { x: number; y: number; l: number } | null = null;
+  private minute = 0;
+  private duskDone = false;
+  /** Campo de distancias hacia los sitios que los zombies van a mirar. */
+  private readonly huntFlow: FlowField;
+  private huntTimer = 0;
 
   constructor(
     readonly map: MapDef,
@@ -131,6 +147,7 @@ export class World {
     this.tiles = map.tiles.slice();
     this.rng = new Rng(seed);
     this.flow = new FlowField(this.width, this.height, map.levels);
+    this.huntFlow = new FlowField(this.width, this.height, map.levels);
     for (const o of map.objects) this.placeLoot(o.x, o.y, o.l, o.kind);
   }
 
@@ -144,8 +161,54 @@ export class World {
     this.startPrep();
   }
 
+  /**
+   * Empieza una salida al pueblo: entras por una carretera al azar, hay dos salidas en
+   * bordes lejanos y un coche que sale con gasolina. Zombies sueltos por el mapa.
+   */
+  startRaid(options: GameOptions = DEFAULT_OPTIONS): void {
+    this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
+    const r = this.map.raid;
+    const entry = this.rng.pick(r.entries);
+    const far = r.edges
+      .filter((e) => e.id !== entry.id)
+      .sort((a, b) => Math.hypot(b.x - entry.x, b.y - entry.y) - Math.hypot(a.x - entry.x, a.y - entry.y));
+    const first = far[0];
+    const second = far.find((e) => e !== first && Math.hypot(e.x - first.x, e.y - first.y) >= 30 && Math.hypot(e.x - entry.x, e.y - entry.y) >= 25) ?? far[1];
+    const exits: ExitDef[] = [first, second].map((e) => ({ id: e.id, label: e.label, x: e.x, y: e.y, r: RAID.exitRadius, fuel: 0 }));
+    // El coche de la salida especial: el aparcado más cerca del centro, no junto a la entrada.
+    let car: { i: number; d: number } | null = null;
+    for (const [i, o] of this.objects) {
+      if (o.kind !== 'car') continue;
+      const [cx, cy, l] = this.cellOf(i);
+      if (l !== 0 || Math.hypot(cx - entry.x, cy - entry.y) < 14) continue;
+      const d = Math.hypot(cx + 0.5 - r.carNear.x, cy + 0.5 - r.carNear.y);
+      if (!car || d < car.d) car = { i, d };
+    }
+    if (car) {
+      const [cx, cy] = this.cellOf(car.i);
+      exits.push({ id: 'coche', label: 'Coche', x: cx + 0.5, y: cy + 0.5, r: RAID.exitRadius, fuel: RAID.carFuel });
+    }
+    this.raid = { zone: 'pueblo', entry: { x: entry.x, y: entry.y }, exits, duration: RAID.duration };
+    this.phase = 'raid';
+    this.timer = RAID.duration;
+    this.wave = 1;
+    // Zombies sueltos, lejos de la entrada.
+    const spots = [...this.map.wanderSpots];
+    for (let tries = 0; tries < 400 && spots.length < 40; tries++) {
+      const x = this.rng.int(1, this.width - 2);
+      const y = this.rng.int(1, this.height - 2);
+      if (!this.blocks(x, y, 0, 'zombie') && !this.objects.has(this.idx(x, y, 0))) spots.push({ x: x + 0.5, y: y + 0.5 });
+    }
+    const ok = spots.filter((s) => Math.hypot(s.x - entry.x, s.y - entry.y) > 18);
+    for (let i = 0; i < RAID.startWanderers && ok.length > 0; i++) {
+      const s = ok.splice(Math.floor(this.rng.next() * ok.length), 1)[0];
+      this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), false);
+    }
+    this.events.push({ type: 'prepStarted', wave: 0 });
+  }
+
   addPlayer(id: string, loadout: Loadout = DEFAULT_LOADOUT): PlayerState {
-    const s = this.base?.spawn ?? { x: this.width / 2, y: this.height / 2 };
+    const s = this.raid?.entry ?? this.base?.spawn ?? { x: this.width / 2, y: this.height / 2 };
     const mods = modsFor(loadout);
     const p: PlayerState = {
       id,
@@ -160,7 +223,7 @@ export class World {
       aimX: s.x + 1,
       aimY: s.y,
       ammo: { pistol: Math.round(AMMO.pistol.start * mods.startAmmo), shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
-      inventory: { wood: 4, metal: 0, parts: 0, fuel: 0 },
+      inventory: { wood: this.raid ? 0 : 4, metal: 0, parts: 0, fuel: 0 },
       guns: ['pistol'],
       gun: 'pistol',
       melees: [{ weapon: 'bat', dur: 0 }],
@@ -172,6 +235,8 @@ export class World {
       hurtTimer: 0,
       search: null,
       vehicle: null,
+      extract: 0,
+      extracted: false,
     };
     // Arma extra elegida en el menú.
     const extra = this.options.extraWeapon;
@@ -217,8 +282,9 @@ export class World {
   }
 
   step(dt: number, inputs: ReadonlyMap<string, PlayerInput>): void {
-    if (this.phase !== 'prep' && this.phase !== 'wave') return;
+    if (this.phase !== 'prep' && this.phase !== 'wave' && this.phase !== 'raid' && this.phase !== 'horde') return;
     this.time += dt;
+    const firstEvent = this.events.length;
 
     for (const p of this.players.values()) {
       const input = inputs.get(p.id);
@@ -230,6 +296,13 @@ export class World {
       this.flowTimer = 0.25;
       this.recomputeFlow();
     }
+    if (this.raid) {
+      this.huntTimer -= dt;
+      if (this.huntTimer <= 0) {
+        this.huntTimer = 1;
+        this.recomputeHuntFlow();
+      }
+    }
 
     this.updateZombies(dt);
     this.updateSpits(dt);
@@ -238,7 +311,201 @@ export class World {
     this.separate();
     this.zombies = this.zombies.filter((z) => z.hp > 0);
     this.updatePickups(dt);
-    this.updatePhase(dt);
+    if (this.raid) {
+      this.noiseFromEvents(firstEvent);
+      this.updateRaid(dt);
+    } else {
+      this.updatePhase(dt);
+    }
+  }
+
+  // ---------------------------------------------------------------- salida
+
+  /** ¿Está en marcha una salida (modo extracción)? */
+  get raiding(): boolean {
+    return this.raid !== null;
+  }
+
+  /** Los ruidos de este paso: disparos, golpes, roturas, explosiones… atraen a los zombies. */
+  private noiseFromEvents(from: number): void {
+    for (let i = from; i < this.events.length; i++) {
+      const e = this.events[i];
+      switch (e.type) {
+        case 'shot': {
+          const p = this.players.get(e.playerId);
+          if (p) this.noise(e.x0, e.y0, e.l, NOISE[p.gun]);
+          break;
+        }
+        case 'melee':
+          this.noise(e.x, e.y, e.l, NOISE.melee);
+          break;
+        case 'objectHit':
+          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.hit);
+          break;
+        case 'objectBroken':
+          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.broken);
+          break;
+        case 'explosion':
+          this.noise(e.x, e.y, e.l, NOISE.explosion);
+          break;
+        case 'vehicle':
+          if (e.on) {
+            const p = this.players.get(e.playerId);
+            if (p) this.noise(p.x, p.y, 0, NOISE.car);
+          }
+          break;
+      }
+    }
+  }
+
+  /** Un ruido: los zombies que lo oyen y no persiguen a nadie van a mirar qué ha sido. */
+  noise(x: number, y: number, l: number, r: number): void {
+    if (!this.raid) return;
+    this.heat += r;
+    this.lastNoise = { x, y, l };
+    for (const z of this.zombies) {
+      if (z.aggro || z.hp <= 0) continue;
+      const reach = z.level === l ? r : r * 0.45;
+      if (Math.hypot(z.x - x, z.y - y) > reach) continue;
+      z.hunt = true;
+      z.tx = x + this.rng.range(-1.2, 1.2);
+      z.ty = y + this.rng.range(-1.2, 1.2);
+      z.tl = l;
+      z.searchT = 0;
+    }
+    this.huntTimer = Math.min(this.huntTimer, 0.25);
+  }
+
+  /** ¿Ve este zombie al jugador? De día ve más lejos; de noche, menos; un coche se ve de lejos. */
+  private sees(z: ZombieState, p: PlayerState, d: number): boolean {
+    if (z.level !== p.level) return false;
+    if (d < RAID.closeSense) return true;
+    const night = this.phase === 'horde' || this.timer <= RAID.duskAt;
+    const range = p.vehicle !== null ? RAID.sightCar : night ? RAID.sightNight : RAID.sightDay;
+    if (d > range) return false;
+    return this.lineOfSight(z.level, z.x, z.y, p.x, p.y);
+  }
+
+  /** Un sitio para que aparezca un zombie sin que lo veas: lejos de todos y fuera de su vista. */
+  private hiddenSpot(near?: { x: number; y: number }): Vec | null {
+    const cands: Vec[] = [...this.map.zombieSpawns, ...this.map.wanderSpots];
+    for (let i = 0; i < 40; i++) {
+      const x = this.rng.int(1, this.width - 2);
+      const y = this.rng.int(1, this.height - 2);
+      if (!this.blocks(x, y, 0, 'zombie') && !this.objects.has(this.idx(x, y, 0))) cands.push({ x: x + 0.5, y: y + 0.5 });
+    }
+    const alive = [...this.players.values()].filter((p) => p.alive);
+    const ok = cands.filter((c) => {
+      if (near) {
+        const d = Math.hypot(c.x - near.x, c.y - near.y);
+        if (d < 10 || d > 28) return false;
+      }
+      return alive.every((p) => {
+        const d = Math.hypot(c.x - p.x, c.y - p.y);
+        return d >= 15 && (d > 24 || !this.lineOfSight(0, c.x, c.y, p.x, p.y));
+      });
+    });
+    return ok.length > 0 ? this.rng.pick(ok) : null;
+  }
+
+  /** Reloj de la salida: más zombies con el tiempo y con el ruido, anochecer, horda y salidas. */
+  private updateRaid(dt: number): void {
+    const players = [...this.players.values()];
+    const extracted = players.filter((p) => p.extracted).length;
+    if (players.length > 0 && !players.some((p) => p.alive)) {
+      this.phase = extracted > 0 ? 'won' : 'lost';
+      this.events.push({ type: 'gameOver', won: extracted > 0 });
+      return;
+    }
+    this.elapsed += dt;
+    this.heat = Math.max(0, this.heat - RAID.heatDecay * dt);
+
+    if (this.phase === 'raid') {
+      this.timer -= dt;
+      // Cada minuto, zombies nuevos y algo peores.
+      const minute = Math.floor(this.elapsed / 60);
+      if (minute > this.minute) {
+        this.minute = minute;
+        this.wave = Math.min(6, 1 + minute);
+        for (let i = 0; i < RAID.perMinute && this.zombies.length < RAID.maxZombies; i++) {
+          const s = this.hiddenSpot();
+          if (s) this.spawnZombie(s.x, s.y, false, this.pickKind());
+        }
+      }
+      // Mucho ruido trae zombies de fuera, que vienen a mirar.
+      if (this.heat >= RAID.heatPerSpawn && this.lastNoise) {
+        this.heat -= RAID.heatPerSpawn;
+        const n = this.lastNoise;
+        const s = this.zombies.length < RAID.maxZombies ? this.hiddenSpot(n) : null;
+        if (s) {
+          this.spawnZombie(s.x, s.y, false, this.pickKind());
+          const z = this.zombies[this.zombies.length - 1];
+          z.hunt = true;
+          z.tx = n.x;
+          z.ty = n.y;
+          z.tl = n.l;
+          this.huntTimer = Math.min(this.huntTimer, 0.25);
+        }
+      }
+      if (!this.duskDone && this.timer <= RAID.duskAt) {
+        this.duskDone = true;
+        this.events.push({ type: 'dusk' });
+      }
+      if (this.timer <= 0) {
+        this.timer = 0;
+        this.phase = 'horde';
+        this.wave = 8;
+        this.spawnTimer = 0;
+        for (const z of this.zombies) z.aggro = true;
+        this.events.push({ type: 'hordeStarted' });
+      }
+    } else {
+      // Horda: no para de llegar gente, y todos saben dónde estás.
+      this.spawnTimer -= dt;
+      if (this.spawnTimer <= 0 && this.zombies.length < RAID.hordeMax) {
+        this.spawnTimer = RAID.hordeInterval;
+        const s = this.hiddenSpot() ?? this.rng.pick(this.map.zombieSpawns);
+        const kind = this.rng.next() < 0.45 ? 'runner' : this.pickKind();
+        this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), true, kind);
+      }
+    }
+
+    // Salidas: quedarse dentro el tiempo justo (el coche, además, con gasolina).
+    for (const p of players) {
+      if (!p.alive) continue;
+      const exit = p.level === 0 ? this.raid!.exits.find((e) => Math.hypot(p.x - e.x, p.y - e.y) <= e.r) : undefined;
+      if (!exit) {
+        p.extract = 0;
+        continue;
+      }
+      if (exit.fuel > 0 && p.inventory.fuel < exit.fuel) {
+        if (p.extract === 0) {
+          p.extract = -1; // avisa una sola vez mientras sigas dentro
+          this.events.push({ type: 'actionFailed', playerId: p.id, reason: `El coche necesita ${exit.fuel} de gasolina` });
+        }
+        continue;
+      }
+      p.extract = Math.max(0, p.extract) + dt;
+      if (p.extract >= RAID.extractTime) {
+        if (exit.fuel > 0) p.inventory.fuel -= exit.fuel;
+        if (p.vehicle !== null) this.leaveVehicle(p);
+        p.extracted = true;
+        p.alive = false;
+        p.search = null;
+        this.events.push({ type: 'extracted', playerId: p.id, exit: exit.label });
+      }
+    }
+  }
+
+  /** Salida al punto de salida más cercano (para el aviso de la pantalla). */
+  exitInfo(p: PlayerState): { exit: ExitDef; d: number } | null {
+    if (!this.raid) return null;
+    let best: { exit: ExitDef; d: number } | null = null;
+    for (const e of this.raid.exits) {
+      const d = Math.hypot(p.x - e.x, p.y - e.y);
+      if (!best || d < best.d) best = { exit: e, d };
+    }
+    return best;
   }
 
   /** Entradas de la oleada: las que no quedan demasiado lejos de la base (el mapa es grande). */
@@ -683,7 +950,7 @@ export class World {
 
   /** Comprueba si el jugador puede construir o reparar en esa casilla. */
   checkAction(p: PlayerState, a: BuildAction): ActionCheck {
-    if (!this.base) return { ok: false, repair: false, reason: 'Sin base' };
+    if (!this.base) return { ok: false, repair: false, reason: this.raid ? 'En una salida no se construye' : 'Sin base' };
     if (!this.inBounds(a.cx, a.cy)) return { ok: false, repair: false, reason: 'Fuera del mapa' };
     const dist = Math.hypot(a.cx + 0.5 - p.x, a.cy + 0.5 - p.y);
     const l = p.level;
@@ -886,6 +1153,12 @@ export class World {
       hurtTimer: 0,
       attacking: false,
       trapCd: 0,
+      hunt: false,
+      tx: x,
+      ty: y,
+      tl: level,
+      searchT: 0,
+      lostT: 0,
     });
   }
 
@@ -895,7 +1168,11 @@ export class World {
       if (p.alive) targets.push(this.idx(Math.floor(p.x), Math.floor(p.y), p.level));
     }
     if (targets.length === 0) return;
-    this.flow.compute(targets, (i) => {
+    this.flowInto(this.flow, targets);
+  }
+
+  private flowInto(field: FlowField, targets: number[]): void {
+    field.compute(targets, (i) => {
       const t = this.tiles[i];
       if (t === Tile.Wall || t === Tile.Void) return Infinity;
       const o = this.objects.get(i);
@@ -949,7 +1226,29 @@ export class World {
       // Solo ven a quien está en su planta; a los demás los buscan por el campo de distancias.
       const { p, d } = this.nearestPlayer(z.x, z.y, z.level);
 
-      if (!z.aggro && p && d < ZOMBIE.aggroRadius) z.aggro = true;
+      if (this.raid) {
+        // En una salida te persiguen si te ven; si te pierden, van a buscarte donde te vieron.
+        if (p && this.sees(z, p, d)) {
+          z.aggro = true;
+          z.lostT = 0;
+          z.hunt = false;
+          z.tx = p.x;
+          z.ty = p.y;
+          z.tl = p.level;
+        } else if (z.aggro && this.phase !== 'horde') {
+          z.lostT += dt;
+          if (z.lostT > RAID.loseAfter) {
+            z.aggro = false;
+            z.hunt = true;
+            z.searchT = 0;
+            this.huntTimer = Math.min(this.huntTimer, 0.25);
+          }
+        }
+        if (!z.aggro && z.hunt) {
+          this.huntMove(z, dt, slow);
+          continue;
+        }
+      } else if (!z.aggro && p && d < ZOMBIE.aggroRadius) z.aggro = true;
       if (!z.aggro || !anyAlive) {
         // Errante: deambula despacio.
         if (this.rng.next() < dt * 0.5) {
@@ -1078,6 +1377,96 @@ export class World {
       this.resolveCollision(z, z.r);
       this.takeStairs(z);
     }
+  }
+
+  /** Va a mirar su sitio: derecho si lo ve, si no por el campo de distancias; al llegar, rebusca. */
+  private huntMove(z: ZombieState, dt: number, slow: number): void {
+    const dx = z.tx - z.x;
+    const dy = z.ty - z.y;
+    const dd = Math.hypot(dx, dy);
+    let mx = 0;
+    let my = 0;
+    let speed = z.speed * 0.8 * slow;
+    if (dd < 1.4 && z.level === z.tl) {
+      // Rebusca por la zona dando vueltas.
+      z.searchT += dt;
+      if (z.searchT > RAID.searchFor) {
+        z.hunt = false;
+        z.vx = 0;
+        z.vy = 0;
+        return;
+      }
+      if (this.rng.next() < dt * 1.2) {
+        const a = this.rng.range(0, Math.PI * 2);
+        z.tx = z.x + Math.cos(a) * 2;
+        z.ty = z.y + Math.sin(a) * 2;
+      }
+      speed = z.speed * 0.45 * slow;
+      mx = dx;
+      my = dy;
+    } else {
+      // Se cansa si tarda mucho en llegar.
+      z.searchT += dt * 0.2;
+      if (z.searchT > RAID.searchFor) {
+        z.hunt = false;
+        return;
+      }
+      if (z.level === z.tl && dd < 10 && this.lineOfSight(z.level, z.x, z.y, z.tx, z.ty)) {
+        mx = dx;
+        my = dy;
+      } else {
+        const dist = this.huntFlow.dist;
+        const cx = Math.floor(z.x);
+        const cy = Math.floor(z.y);
+        const l = z.level;
+        let best = dist[this.idx(cx, cy, l)];
+        let bx = -1;
+        let by = -1;
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            if (ox === 0 && oy === 0) continue;
+            const nx = cx + ox;
+            const ny = cy + oy;
+            if (!this.inBounds(nx, ny)) continue;
+            if (ox !== 0 && oy !== 0 && (this.blocks(nx, cy, l, 'zombie') || this.blocks(cx, ny, l, 'zombie'))) continue;
+            if (!this.stairStep(cx, cy, nx, ny, l)) continue;
+            const nd = dist[this.idx(nx, ny, l)];
+            if (nd < best) {
+              best = nd;
+              bx = nx;
+              by = ny;
+            }
+          }
+        }
+        if (bx < 0) {
+          mx = dx;
+          my = dy;
+        } else {
+          mx = bx + 0.5 - z.x;
+          my = by + 0.5 - z.y;
+        }
+      }
+    }
+    const m = Math.hypot(mx, my) || 1;
+    z.vx = (mx / m) * speed;
+    z.vy = (my / m) * speed;
+    z.x += z.vx * dt;
+    z.y += z.vy * dt;
+    this.resolveCollision(z, z.r);
+    this.takeStairs(z);
+  }
+
+  /** Campo de distancias hacia los sitios que van a mirar los zombies (ruidos, últimas vistas). */
+  private recomputeHuntFlow(): void {
+    const targets = new Set<number>();
+    for (const z of this.zombies) {
+      if (!z.hunt || z.aggro) continue;
+      const cx = Math.min(this.width - 1, Math.max(0, Math.floor(z.tx)));
+      const cy = Math.min(this.height - 1, Math.max(0, Math.floor(z.ty)));
+      targets.add(this.idx(cx, cy, z.tl));
+    }
+    if (targets.size === 0) return;
+    this.flowInto(this.huntFlow, [...targets]);
   }
 
   /** Revienta un explosivo: daña jugadores, defensas y zombies a su alrededor. */
@@ -1265,6 +1654,8 @@ export class World {
     z.hp -= dmg;
     z.hurtTimer = 0.12;
     z.aggro = true;
+    z.lostT = 0;
+    z.hunt = false;
     const kb = ZOMBIE_KINDS[z.kind].knockback;
     z.x += kx * kb;
     z.y += ky * kb;
@@ -1746,6 +2137,14 @@ export class World {
     }
     // Gasolina: un litro cada tantas casillas recorridas.
     v.fuelDist += Math.hypot(v.x - ox, v.y - oy);
+    // El motor se oye: cada segundo en marcha, un ruido.
+    if (this.raid && Math.abs(v.speed) > 1) {
+      v.noiseT = (v.noiseT ?? 0) - dt;
+      if (v.noiseT <= 0) {
+        v.noiseT = 1;
+        this.noise(v.x, v.y, 0, NOISE.car);
+      }
+    }
     if (v.fuelDist >= def.tilesPerFuel) {
       v.fuelDist -= def.tilesPerFuel;
       p.inventory.fuel = Math.max(0, p.inventory.fuel - 1);

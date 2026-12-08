@@ -159,6 +159,51 @@ export const BOSS = {
   calls: 3,
 };
 
+/** Salidas (modo extracción). */
+export const RAID = {
+  /** Segundos hasta que llega la horda. */
+  duration: 420,
+  /** Anochece cuando quedan estos segundos. */
+  duskAt: 60,
+  /** Segundos dentro de un punto de salida para salir. */
+  extractTime: 5,
+  exitRadius: 1.7,
+  /** Gasolina que pide el coche de la salida especial. */
+  carFuel: 2,
+  startWanderers: 16,
+  /** Zombies nuevos cada minuto, y el máximo vivo a la vez antes de la horda. */
+  perMinute: 3,
+  maxZombies: 55,
+  /** Vista de los zombies (casillas): de día, al anochecer y si vas en coche. */
+  sightDay: 9,
+  sightNight: 5.5,
+  sightCar: 13,
+  /** A esta distancia te notan aunque no te vean. */
+  closeSense: 2,
+  /** Sin verte este tiempo, dejan de perseguirte y van a buscarte donde te vieron. */
+  loseAfter: 4,
+  /** Tiempo que rebuscan por la zona de un ruido antes de volver a vagar. */
+  searchFor: 9,
+  /** Ruido acumulado que atrae a un zombie más desde fuera; se olvida poco a poco. */
+  heatPerSpawn: 60,
+  heatDecay: 3,
+  hordeInterval: 0.5,
+  hordeMax: 90,
+};
+
+/** Hasta dónde se oye cada ruido (casillas); los de otra planta, a menos de la mitad. */
+export const NOISE = {
+  pistol: 18,
+  shotgun: 22,
+  rifle: 24,
+  melee: 5,
+  hit: 4,
+  broken: 8,
+  explosion: 26,
+  car: 14,
+  build: 8,
+};
+
 export const WAVES = {
   baseCount: 5,
   /** Solo entran zombies por los puntos a esta distancia de la base como mucho. */

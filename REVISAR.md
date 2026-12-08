@@ -192,6 +192,19 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 25. **Volumen por defecto:** se queda en efectos 80 %, música 50 % y ambiente 60 %.
 26. **Grillos de noche:** se quedan así, solo con menos de 6 zombies vivos.
 
+## Extracción, fase A (8-12-2026)
+
+### Hecho
+- Modo «Salida» en el menú (el de oleadas queda como «Asedio»). Detalles en GDD-EXTRACCION.md.
+- Salida al pueblo de 7 minutos, entrada al azar, dos salidas en bordes lejanos y un coche que sale con 2 de gasolina.
+- Ruido que atrae a los zombies, vista según la luz, persecución y búsqueda donde te vieron; el ruido trae más zombies.
+- Anochecer en el último minuto y horda al acabarse el tiempo.
+- Almacén de la base: lo traído se guarda; si mueres, se pierde.
+
+### Dudas
+27. **Lo que traes no se usa todavía:** el almacén solo guarda; entras siempre con pistola, bate y 60 balas. En la fase B (mochila) elegirás qué llevar. ¿Te vale así mientras tanto?
+28. **Cuánto se oye cada cosa:** pistola 18 casillas, escopeta 22, rifle 24, golpes 5, romper cosas 8, explosiones 26, coche 14. ¿Pruebas y lo ajustamos?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -906,3 +906,18 @@ kbd {
 .audio-ctl .opt {
   justify-self: start;
 }
+
+/* Almacén de la base en el menú (no es un botón) */
+#menu .stash-card {
+  cursor: default;
+}
+
+#menu .stash-card:hover {
+  transform: none;
+  outline: none;
+  box-shadow: 4px 4px 0 var(--edge);
+}
+
+.stash-card ul {
+  columns: 2;
+}

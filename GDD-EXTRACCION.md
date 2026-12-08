@@ -25,6 +25,19 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 7. **Inventario:** rejilla por casillas; cada objeto o pila ocupa una casilla. Una mochila mejor da más casillas.
 8. **Jugadores:** cooperativo con base compartida (hasta 4, salas por código). Primero se hace en solitario y el multijugador después.
 
+## Fase A: cómo quedó
+
+- **Menú:** «Juego: Salida / Asedio». El asedio es el juego de oleadas de antes, hasta que lo sustituyan los asaltos (fase F). En «Salida» se elige zona (el pueblo) y se ve el almacén de la base.
+- **Duración:** 7 minutos hasta la horda. Anochece en el último minuto.
+- **Entrada:** por una de las cuatro carreteras, al azar.
+- **Salidas:** las dos de los bordes más lejanas de la entrada, y un coche cerca del cruce que sale con 2 de gasolina. Para salir, 5 segundos dentro del círculo verde. Salen en el minimapa y abajo se dice cuál queda más cerca.
+- **Zombies:** 16 sueltos al empezar, lejos de la entrada; cada minuto aparecen 3 más, y algo peores, fuera de tu vista.
+- **Ruido:** disparos (18–24 casillas según el arma), golpes (5), romper cosas (8), explosiones (26) y el coche (14 al arrancar y cada segundo en marcha). Los zombies que lo oyen van a ese sitio y rebuscan por la zona unos 9 segundos. Desde otra planta se oye a menos de la mitad. El ruido acumulado trae zombies de fuera que vienen a mirar.
+- **Vista:** te ven a 9 casillas de día, a 5,5 de noche y a 13 si vas en coche, siempre que nada les tape. A menos de 2 te notan aunque no te vean. Si te pierden 4 segundos, van a buscarte donde te vieron.
+- **Horda:** al acabarse el tiempo, todos saben dónde estás y no paran de llegar, muchos corredores.
+- **Al volver:** lo que traes (materiales, munición de más, armas y planos nuevos) va al almacén. Si mueres o abandonas, lo pierdes. Entras siempre con pistola, bate y 60 balas.
+- **Música:** la de tensión mientras saqueas y la cañera con la horda.
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -62,7 +75,7 @@ Cada uno en su parcela, con niveles 1–3:
 
 ## Plan por fases (propuesta)
 
-- **A. Núcleo de la salida.** Una zona (el pueblo actual), temporizador, puntos de salida, horda final, morir pierde lo que llevas, y volver a una base sencilla con lo traído.
+- **A. Núcleo de la salida (hecha, 8-12-2026).** Una zona (el pueblo actual), temporizador, puntos de salida, horda final, morir pierde lo que llevas, y volver a una base sencilla con lo traído.
 - **B. Inventario y objetos.** Mochila por casillas, 2 armas, uso rápido, bolsillo seguro, objetos cotidianos y desmontar en materiales.
 - **C. Base principal.** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar.** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.

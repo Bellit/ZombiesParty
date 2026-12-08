@@ -113,6 +113,9 @@ export interface PlayerState {
   search: { cell: number; t: number; total: number } | null;
   /** Vehículo que conduce, o null si va a pie. */
   vehicle: number | null;
+  /** Salida: segundos que lleva dentro de un punto de salida, y si ya ha salido. */
+  extract: number;
+  extracted: boolean;
 }
 
 export type VehicleKind = 'car' | 'moto';
@@ -138,6 +141,8 @@ export interface VehicleState {
   /** Distancia recorrida desde el último litro de gasolina. */
   fuelDist: number;
   hurtTimer: number;
+  /** Tiempo hasta el siguiente ruido del motor (en una salida). */
+  noiseT?: number;
 }
 
 /** walker = el normal; boss = el bruto gigante de la última oleada. */
@@ -166,6 +171,14 @@ export interface ZombieState {
   trapCd: number;
   /** Escupidor: tiempo hasta el siguiente escupitajo. Jefe: hasta el siguiente pisotón. */
   specialCd: number;
+  /** En una salida: va a mirar un sitio (un ruido o donde te vio por última vez). */
+  hunt: boolean;
+  tx: number;
+  ty: number;
+  tl: number;
+  /** Tiempo buscando por la zona, y tiempo sin verte mientras te persigue. */
+  searchT: number;
+  lostT: number;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
@@ -229,7 +242,26 @@ export interface PlayerInput {
   vehicle?: boolean;
 }
 
-export type Phase = 'menu' | 'prep' | 'wave' | 'won' | 'lost';
+export type Phase = 'menu' | 'prep' | 'wave' | 'raid' | 'horde' | 'won' | 'lost';
+
+/** Punto de salida de una zona: quedarse dentro un rato te saca. */
+export interface ExitDef {
+  id: string;
+  label: string;
+  x: number;
+  y: number;
+  r: number;
+  /** Gasolina que hace falta para salir por aquí (el coche); 0 si nada. */
+  fuel: number;
+}
+
+/** Salida a una zona: por dónde entras, por dónde puedes salir y cuánto dura. */
+export interface RaidState {
+  zone: string;
+  entry: Vec;
+  exits: ExitDef[];
+  duration: number;
+}
 
 export type GameEvent =
   | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; l: number; hit: boolean }
@@ -260,6 +292,9 @@ export type GameEvent =
   | { type: 'vehicleBroken'; playerId: string | null; x: number; y: number }
   | { type: 'waveStarted'; wave: number }
   | { type: 'prepStarted'; wave: number }
+  | { type: 'dusk' }
+  | { type: 'hordeStarted' }
+  | { type: 'extracted'; playerId: string; exit: string }
   | { type: 'gameOver'; won: boolean };
 
 export interface ActionCheck {

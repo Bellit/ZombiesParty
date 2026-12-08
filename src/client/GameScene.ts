@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
   type BuildKind,
   type CellObject,
+  type GunId,
+  type MeleeId,
   type GameEvent,
   type LootKind,
   type ObjectKind,
@@ -24,7 +26,7 @@ import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
-import { counts, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -128,6 +130,9 @@ export class GameScene extends Phaser.Scene {
   private pendingAction: PlayerInput['action'] = null;
   private pendingSwitch = 0;
   private paused = false;
+  /** Con qué entraste a la salida (para saber qué es botín al volver). */
+  private startKit: { ammo: Record<GunId, number>; guns: GunId[]; melees: MeleeId[] } | null = null;
+  private exitUsed = '';
   private lastTick = -1;
   private pendingMelee: 'switch' | 'drop' | null = null;
   private minimap: Minimap | null = null;
@@ -144,7 +149,7 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  create(data?: { baseId?: string; options?: GameOptions }): void {
+  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     this.hud = this.registry.get('hud') as Hud;
     this.resetState();
@@ -176,7 +181,8 @@ export class GameScene extends Phaser.Scene {
     this.focusBase(data?.baseId ?? last.id, false);
     // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
     sound.setEngine(null, 0);
-    if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
+    if (data?.raid) this.startRaid(data.options ?? validOptions(this.progress));
+    else if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
     else {
       sound.setListener(null);
       sound.setMusic('menu');
@@ -186,6 +192,7 @@ export class GameScene extends Phaser.Scene {
         this.progress,
         (id) => this.focusBase(id, true),
         (id, options) => this.startGame(id, options),
+        (options) => this.startRaid(options),
       );
     }
   }
@@ -340,7 +347,9 @@ export class GameScene extends Phaser.Scene {
   /** De noche en las oleadas; amanece en la pausa. Juntamos todas las luces del momento. */
   private updateLighting(time: number, dt: number): void {
     const night = this.world.options.challenges.includes('night');
-    this.lighting.fade(this.world.phase === 'wave' ? 0.94 : night && this.world.phase === 'prep' ? 0.85 : 0, dt);
+    const ph = this.world.phase;
+    const dusk = ph === 'raid' && this.world.timer <= RAID.duskAt ? 0.75 * (1 - this.world.timer / RAID.duskAt) : 0;
+    this.lighting.fade(ph === 'wave' || ph === 'horde' ? 0.94 : night && ph === 'prep' ? 0.85 : dusk, dt);
     const dark = this.lighting.darkness;
     for (const gl of this.lampGlows) gl.setAlpha(dark);
     if (dark <= 0.01) {
@@ -564,7 +573,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get playing(): boolean {
-    return !this.paused && (this.world.phase === 'prep' || this.world.phase === 'wave');
+    const ph = this.world.phase;
+    return !this.paused && (ph === 'prep' || ph === 'wave' || ph === 'raid' || ph === 'horde');
   }
 
   private setPaused(on: boolean): void {
@@ -579,12 +589,12 @@ export class GameScene extends Phaser.Scene {
       this.hud.hidePause();
       return;
     }
-    const baseId = this.world.base!.id;
+    const baseId = this.world.base?.id;
     this.hud.showPause({
       resume: () => this.setPaused(false),
       restart: () => {
         this.finishRun(false);
-        this.scene.restart({ baseId, options: this.world.options });
+        this.scene.restart(baseId ? { baseId, options: this.world.options } : { raid: true, options: this.world.options });
       },
       menu: () => {
         this.finishRun(false);
@@ -595,11 +605,15 @@ export class GameScene extends Phaser.Scene {
 
   private toggleBuild(on = !this.buildMode): void {
     if (!this.playing) return;
+    if (this.world.raiding && on) {
+      this.hud.toast('En una salida no se construye: se construye en la base');
+      return;
+    }
     this.buildMode = on;
   }
 
   private selectBuild(kind: BuildKind): void {
-    if (!this.playing) return;
+    if (!this.playing || this.world.raiding) return;
     if (!this.world.unlocked.has(kind)) {
       this.hud.toast(`Te falta el plano: ${BUILDABLES[kind].label.toLowerCase()}. Rompe objetos para encontrarlo`);
       return;
@@ -677,6 +691,45 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     if (animate) cam.pan(s.x, s.y + 60, 700, 'Sine.easeInOut', true);
     else cam.centerOn(s.x, s.y + 60);
+  }
+
+  /** Salida al pueblo (modo extracción). */
+  private startRaid(options: GameOptions): void {
+    this.world.startRaid(options);
+    this.unlockedBefore = unlockedKeys(this.progress);
+    const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
+    this.startKit = { ammo: { ...p.ammo }, guns: [...p.guns], melees: p.melees.map((m) => m.weapon) };
+    this.progress.raids.played++;
+    saveProgress(this.progress);
+    for (const layer of this.zoneLayers.values()) layer.setVisible(false);
+    this.hud.startGame();
+    this.createExits();
+    sound.setMusic('tense');
+    sound.setAmbient(true, false);
+    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
+    this.syncViews(0, 0);
+    const view = this.players.get(this.localId)!;
+    this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
+    this.handleEvents();
+  }
+
+  /** Puntos de salida: un círculo verde que late, su nombre encima y una luz para la noche. */
+  private createExits(): void {
+    for (const e of this.world.raid?.exits ?? []) {
+      const s = this.scr(e.x, e.y, 0);
+      const g = this.add.graphics().setDepth(-650);
+      const rx = e.r * TILE_W * 0.7;
+      const ry = e.r * TILE_H * 0.7;
+      g.fillStyle(0x4ad07a, 0.18).fillEllipse(s.x, s.y, rx * 2, ry * 2);
+      g.lineStyle(3, 0x4ad07a, 0.9).strokeEllipse(s.x, s.y, rx * 2, ry * 2);
+      this.tweens.add({ targets: g, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      const label = e.fuel > 0 ? `Salida: coche (${e.fuel} de gasolina)` : `Salida: ${e.label.toLowerCase()}`;
+      this.add
+        .text(s.x, s.y - 46, label, { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '14px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
+        .setOrigin(0.5, 1)
+        .setDepth(FX_DEPTH + 3);
+      this.lampLights.push({ x: s.x, y: s.y, r: 110, power: 0.8 });
+    }
   }
 
   private startGame(baseId: string, options: GameOptions): void {
@@ -927,7 +980,26 @@ export class GameScene extends Phaser.Scene {
         sound.setAmbient(true, true);
         this.hud.banner(`Oleada ${e.wave}`, '¡Que vienen! Defiende la base', true);
         break;
+      case 'dusk':
+        sound.setAmbient(true, true);
+        this.hud.banner('Anochece', 'La horda llega en un minuto: ve hacia una salida', true);
+        break;
+      case 'hordeStarted':
+        sound.play('waveStart');
+        sound.setMusic('action');
+        this.hud.banner('¡La horda!', 'Ya no se acaban: corre a una salida', true);
+        break;
+      case 'extracted':
+        if (e.playerId === this.localId) {
+          this.exitUsed = e.exit;
+          sound.play('carStart');
+        }
+        break;
       case 'prepStarted':
+        if (this.world.raiding) {
+          this.hud.banner('Salida al pueblo', `Saquea y llega a una salida antes de ${RAID.duration / 60} minutos. El ruido los atrae`);
+          break;
+        }
         if (e.wave > 0) this.recordWave(e.wave);
         if (e.wave > 0) sound.play('waveClear');
         sound.setMusic('tense');
@@ -949,6 +1021,10 @@ export class GameScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.buildMode = false;
+    if (this.world.raiding) {
+      this.endRaid(won);
+      return;
+    }
     if (won) this.recordWave(FINAL_WAVE);
     this.finishRun(won);
     sound.setMusic('off');
@@ -985,14 +1061,69 @@ export class GameScene extends Phaser.Scene {
     saveProgress(this.progress);
   }
 
+  /** Fin de la salida: si has vuelto, el botín va al almacén; si no, se pierde. */
+  private endRaid(escaped: boolean): void {
+    const haul = this.finishRun(escaped);
+    sound.setMusic('off');
+    sound.setEngine(null, 0);
+    sound.play(escaped ? 'win' : 'lose');
+    const after = unlockedKeys(this.progress);
+    const fresh = UNLOCKS.filter((u) => after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)).map(
+      (u) => `${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}`,
+    );
+    if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
+    this.time.delayedCall(1200, () =>
+      this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, fresh, () => this.scene.restart({})),
+    );
+  }
+
+  /** Lo que el jugador trae que no llevaba al entrar. */
+  private haulOf(): Haul | null {
+    const p = this.world.players.get(this.localId);
+    const kit = this.startKit;
+    if (!p || !kit) return null;
+    const ammo: Haul['ammo'] = {};
+    for (const g of Object.keys(p.ammo) as GunId[]) {
+      const n = p.ammo[g] - (kit.ammo[g] ?? 0);
+      if (n > 0) ammo[g] = n;
+    }
+    const res: Haul['res'] = {};
+    for (const [k, n] of Object.entries(p.inventory) as [keyof typeof p.inventory, number][]) if (n > 0) res[k] = n;
+    const melees = p.melees.map((m) => m.weapon);
+    for (const m of kit.melees) {
+      const i = melees.indexOf(m);
+      if (i >= 0) melees.splice(i, 1);
+    }
+    return {
+      res,
+      ammo,
+      guns: p.guns.filter((g) => !kit.guns.includes(g)),
+      melees,
+      blueprints: [...this.world.unlocked].filter((b) => !STARTING_BUILDS.includes(b)),
+    };
+  }
+
   /** La partida cuenta para logros y puntos de mejora (en fácil, no). */
   private get ranked(): boolean {
     return counts(this.world.options.difficulty);
   }
 
   /** Al acabar (o abandonar) la partida: bajas y victorias, una sola vez. */
-  private finishRun(won: boolean): void {
-    if (this.runSaved || !this.world.base) return;
+  private finishRun(won: boolean): Haul | null {
+    if (this.runSaved) return null;
+    if (this.world.raiding) {
+      // Salida: abandonarla o morir pierde lo que llevas; volver lo guarda.
+      this.runSaved = true;
+      if (this.ranked) this.progress.kills += this.world.kills;
+      const haul = won ? this.haulOf() : null;
+      if (haul) {
+        addHaul(this.progress.stash, haul);
+        this.progress.raids.extracted++;
+      }
+      saveProgress(this.progress);
+      return haul;
+    }
+    if (!this.world.base) return null;
     this.runSaved = true;
     if (this.ranked) this.progress.kills += this.world.kills;
     if (won) {
@@ -1001,6 +1132,7 @@ export class GameScene extends Phaser.Scene {
       if (this.ranked && this.world.options.challenges.length === 4) this.progress.allChallengesWon = true;
     }
     saveProgress(this.progress);
+    return null;
   }
 
   private metallic(kind: CellObject['kind']): boolean {
@@ -1217,7 +1349,7 @@ export class GameScene extends Phaser.Scene {
       }
       const s = this.scr(p.x, p.y, p.level);
       const depth = this.dep(p.x, p.y, p.level);
-      const vis = (p.id === this.localId || this.shown(p.level)) && p.vehicle === null;
+      const vis = (p.id === this.localId || this.shown(p.level)) && p.vehicle === null && !p.extracted;
       v.shadow.setPosition(s.x, s.y).setDepth(depth - 1).setVisible(vis);
       v.body.setVisible(vis);
       if (!vis) {
