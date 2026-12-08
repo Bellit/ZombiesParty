@@ -39,6 +39,7 @@ const ICON: Record<ItemId, string> = {
   hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
   q_insulin: '💊', q_photo: '🖼', q_keys: '🔑', q_diary: '📓', q_tape: '📼', q_ring: '💍', q_cashbox: '💰', q_radio: '📻', q_map: '🗺', q_letter: '✉',
+  q_walkie: '📻', q_seeds: '🌱', q_vaccine: '💉', q_logbook: '📒', q_tractorkey: '🔑', q_honey: '🍯', q_toy: '🧸', q_recipe: '📖', q_eggs: '🥚',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
   gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫',
   melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪',
@@ -377,8 +378,9 @@ function stashEntries(st: Stash): Entry[] {
  * Pantalla de equipo antes de salir: a la izquierda el almacén; a la derecha la mochila,
  * las armas y la ropa. Lo que te llevas sale del almacén (y si mueres, se pierde).
  */
-export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, onBack: () => void): void {
+export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, onBack: () => void, place = 'al pueblo'): void {
   const st = progress.stash;
+  (document.getElementById('loadout-go') as HTMLButtonElement).textContent = `Salir ${place} ▸`;
   // Lo elegido aún no sale del almacén: se aparta aquí y se quita al salir.
   const kit: RaidKit = { bag: 'fanny', items: [], gun: null, melee: null, head: null, body: null };
   const panel = $('loadout');

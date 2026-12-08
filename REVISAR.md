@@ -294,9 +294,16 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 59. **Historia:** varios pasos por zona (3), en orden, uno por salida; el último abre la zona siguiente.
 60. **Eventos:** 1 de cada 3 salidas, como mucho uno por salida, con aviso al empezar o al aparecer.
 
-### Dudas nuevas (E1)
-61. **Repetir misiones:** ahora una misión ya cumplida puede volver a salir en otra salida. ¿Se quedan así, o cada una se hace una sola vez (y cuando se acaban las 20, se repiten)?
-62. **Cómo se viaja a la granja:** ¿al salir de la base eliges zona en el equipo (pueblo o granja), o hay un mapa de zonas para elegir?
+### Hecho (E2, primera parte, 9-12-2026)
+- Mapa de zonas al salir, la granja con su mapa, sus 20 misiones y su historia (abre el polígono), y la historia guardada por zona. Detalles en GDD-EXTRACCION.md.
+
+### Decisiones (repasadas el 9-12-2026)
+61. **Repetir misiones:** se queda así; cualquier misión puede volver a salir en cualquier salida.
+62. **Elegir zona:** con un mapa de zonas al pulsar E en la puerta de la base (abiertas y cerradas, con su peligro, duración y botín); luego, el equipo.
+
+### Dudas nuevas (E2)
+63. **Historia de la granja:** la he escrito yo (casona → walkie del establo → semillas del invernadero, que abren el polígono). ¿Te vale, o quieres cambiar algo de la historia?
+64. **El polígono:** ¿cómo lo imaginas? Por ejemplo: dos o tres naves grandes con estanterías altas y carretillas, un aparcamiento de camiones, y explosivos (bidones) que revientan con disparos.
 
 ## Ideas para más adelante
 

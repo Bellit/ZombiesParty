@@ -33,7 +33,8 @@ import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
 import { buildHomeMap, PILE_SPOT } from '../sim/home-map';
-import { TOWN_STORY } from '../sim/missions';
+import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
+import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
 
@@ -168,7 +169,7 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean; home?: boolean; kit?: RaidKit }): void {
+  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean; home?: boolean; kit?: RaidKit; zone?: ZoneId }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     if (ICON_URL.size === 0) for (const [id, url] of itemIconUrls(this, Object.keys(ITEMS) as ItemId[])) ICON_URL.set(id, url);
     this.hud = this.registry.get('hud') as Hud;
@@ -176,7 +177,9 @@ export class GameScene extends Phaser.Scene {
 
     this.progress = loadProgress();
     this.homeTarget = null;
-    this.world = new World(data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0) : buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
+    const zone: ZoneId = isZone(data?.zone) && ZONES[data.zone].build ? data.zone : 'pueblo';
+    const map = data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0) : data?.raid ? ZONES[zone].build!() : buildTownMap();
+    this.world = new World(map, (Math.random() * 2 ** 32) >>> 0);
 
     this.drawGround();
     this.createZones();
@@ -202,13 +205,18 @@ export class GameScene extends Phaser.Scene {
       this.startHome();
       return;
     }
+    // Una salida (desde la base o el menú) empieza en el mapa de su zona.
+    if (data?.raid) {
+      sound.setEngine(null, 0);
+      this.startRaid(data.options ?? validOptions(this.progress), data.kit, zone);
+      return;
+    }
     const bases = this.world.map.bases;
     const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
     this.focusBase(data?.baseId ?? last.id, false);
     // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
     sound.setEngine(null, 0);
-    if (data?.raid) this.startRaid(data.options ?? validOptions(this.progress), data.kit);
-    else if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
+    if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
     else {
       sound.setListener(null);
       sound.setMusic('menu');
@@ -218,7 +226,7 @@ export class GameScene extends Phaser.Scene {
         this.progress,
         (id) => this.focusBase(id, true),
         (id, options) => this.startGame(id, options),
-        (options) => this.openLoadout(options),
+        (options) => showZones(this.progress, (z) => this.openLoadout(options, false, z), () => this.scene.restart({})),
         () => this.scene.restart({ home: true }),
       );
     }
@@ -261,12 +269,15 @@ export class GameScene extends Phaser.Scene {
     if (!t) return;
     this.paused = true;
     if (t === 'pile') showPile(this.progress, () => this.scene.restart({ home: true }));
-    else if (t === 'gate') this.openLoadout(validOptions(this.progress), true);
+    else if (t === 'gate') {
+      if (this.progress.pile.length > 0) this.openLoadout(validOptions(this.progress), true);
+      else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), () => this.scene.restart({ home: true }));
+    }
     else showBase(this.progress, () => this.scene.restart({ home: true }), t);
   }
 
   /** Antes de salir al pueblo: elegir qué te llevas del almacén. */
-  private openLoadout(options: GameOptions, fromHome = false): void {
+  private openLoadout(options: GameOptions, fromHome = false, zone: ZoneId = 'pueblo'): void {
     // Con cosas en la pila de la puerta no se sale: primero hay que guardarlas o tirarlas.
     if (this.progress.pile.length > 0) {
       showPile(this.progress, () => this.scene.restart(fromHome ? { home: true } : {}), 'No puedes salir hasta vaciar la pila.');
@@ -274,12 +285,10 @@ export class GameScene extends Phaser.Scene {
     }
     showLoadout(
       this.progress,
-      (kit) => {
-        // Desde la base, la salida empieza en el mapa del pueblo.
-        if (fromHome) this.scene.restart({ raid: true, options, kit });
-        else this.startRaid(options, kit);
-      },
+      // La salida empieza en el mapa de su zona.
+      (kit) => this.scene.restart({ raid: true, options, kit, zone }),
       () => this.scene.restart(fromHome ? { home: true } : {}),
+      `a ${ZONES[zone].label.toLowerCase()}`.replace('a el ', 'al '),
     );
   }
 
@@ -401,6 +410,10 @@ export class GameScene extends Phaser.Scene {
         return GROUND_KEYS.floor;
       case Tile.Asphalt:
         return GROUND_KEYS.asphalt;
+      case Tile.Dirt:
+        return GROUND_KEYS.dirt;
+      case Tile.Field:
+        return GROUND_KEYS.field;
       default: {
         const h = (x * 73856093) ^ (y * 19349663);
         return GROUND_KEYS.grass[Math.abs(h) % 3];
@@ -821,8 +834,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Salida al pueblo (modo extracción). */
-  private startRaid(options: GameOptions, kit?: RaidKit): void {
-    this.world.startRaid(options, this.progress.story);
+  private startRaid(options: GameOptions, kit?: RaidKit, zone: ZoneId = 'pueblo'): void {
+    this.world.startRaid(options, this.progress.story[zone] ?? 0, zone);
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
     if (kit) this.world.equipRaid(p, kit);
@@ -1180,7 +1193,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'prepStarted':
         if (this.world.raiding) {
-          this.hud.banner('Salida al pueblo', `Saquea y llega a una salida antes de ${RAID.duration / 60} minutos. El ruido los atrae`);
+          this.hud.banner(ZONES[this.world.raid!.zone as ZoneId].label, `Saquea y llega a una salida antes de ${this.world.raid!.duration / 60} minutos. El ruido los atrae`);
           break;
         }
         if (e.wave > 0) this.recordWave(e.wave);
@@ -1313,11 +1326,13 @@ export class GameScene extends Phaser.Scene {
           for (const it of r) lost.push(...addHaul(st, { items: [it], blueprints: [] }, cap));
           made.push(`Misión cumplida: ${ms.def.title} (${r.map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')})`);
           if (ms.story) {
-            this.progress.story++;
+            const z = this.world.raid!.zone as ZoneId;
+            this.progress.story[z] = (this.progress.story[z] ?? 0) + 1;
             if (ms.def.after) made.push(ms.def.after);
-            if (this.progress.story >= TOWN_STORY.length && !this.progress.zones.includes('granja')) {
-              this.progress.zones.push('granja');
-              made.push('¡Zona desbloqueada: la granja! (Llegará en la siguiente parte de esta fase)');
+            const next = nextZone(z);
+            if (next && this.progress.story[z]! >= ZONES[z].story.length && !this.progress.zones.includes(next)) {
+              this.progress.zones.push(next);
+              made.push(`¡Zona desbloqueada: ${ZONES[next].label.toLowerCase()}!${ZONES[next].build ? ' Elígela en el mapa de zonas al salir.' : ' (Llegará en otra parte de esta fase.)'}`);
             }
           }
         }

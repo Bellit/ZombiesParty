@@ -27,6 +27,10 @@ export const Tile = {
   StairUp: 8,
   /** Primer escalón visto desde arriba: al pisarlo bajas a la planta de abajo. */
   StairDown: 9,
+  /** Camino de tierra (granja). */
+  Dirt: 10,
+  /** Tierra arada con surcos (campos de cultivo). */
+  Field: 11,
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 

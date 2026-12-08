@@ -120,6 +120,15 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Eventos al azar (1 de cada 3 salidas):** un **bruto acorazado** con nombre que deja una caja de metal al morir; una **manada de 7 corredores** que llega a los dos minutos hacia donde estés; o una **caja de suministros** (de metal) soltada por un avión, marcada en naranja. Se avisa al empezar.
 - **Lista de misiones** bajo la vida: historia (★), descubiertas (!) con su estado, cumplidas (✓), cuántas faltan por descubrir y el evento.
 
+## Fase E2 (primera parte): la granja y el mapa de zonas, cómo quedó (9-12-2026)
+
+- **Mapa de zonas:** con <kbd>E</kbd> en la puerta de la base (o «Salir a saquear» en el menú) sale un mapa con la base y las cinco zonas unidas por el camino de la historia: pueblo, granja, polígono, comisaría central y hospital. Las abiertas, con borde amarillo (★ donde sigue la historia); las cerradas, con candado y «se abre al terminar la historia de…»; las que aún no existen, «próximamente». Al elegir una se ve su duración, botín, peligro y el paso de la historia; luego, el equipo («Salir a la granja»).
+- **Zonas:** pueblo 7 min, granja 7, polígono 8, comisaría 9, hospital 10. Cada una con más peso de un tipo de zombi (granja: corredores ×3, que salen desde el primer minuto) y botín extra en todo lo que se rebusca (granja: comida, tela y fruta).
+- **La granja (64 × 64):** carretera al norte, caminos de tierra y un patio central con la casona (con chimenea), el establo y el cobertizo de herramientas; al oeste el gallinero y el invernadero, al sureste la casa del capataz; cuatro campos arados vallados con hileras de cultivo, frutales al este y bosque en los bordes. Suelo nuevo: tierra y campo arado. Salidas por la carretera, por el camino del sur y por las sendas del este y del oeste, y el coche.
+- **Misiones de la granja:** 20 propias (vacuna del establo, cuaderno del capataz, llave del tractor, miel, peluche, recetario, huevos; ir al invernadero, al establo o a casa del capataz; cazar al granjero furioso, la lechera, el espantapájaros o el capataz; matar 6 corredores o 18 zombis; rebuscar frutales, máquinas, baúles o armarios).
+- **Historia de la granja:** 1) llegar a la casona; 2) traer el walkie del establo; 3) traer las semillas del invernadero, que guarda «La jardinera». Al terminarla se abre el polígono (llegará en la siguiente parte).
+- La historia se guarda por zona; la tarjeta del menú dice en qué zona y paso vas.
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -163,7 +172,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
-- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo).** E2: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
+- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 empezada: mapa de zonas y granja).** E2, lo que falta: polígono, comisaría y hospital. Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 

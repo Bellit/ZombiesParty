@@ -16,7 +16,8 @@ export const BAG_IDS: BagId[] = ['fanny', ...BAG_TYPES.flatMap((t) => [1, 2, 3].
 export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle';
 export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle'];
 /** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
-export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter';
+export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
+  | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -28,6 +29,15 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_radio: 'Radio de la policía',
   q_map: 'Mapa con marcas',
   q_letter: 'Carta sin abrir',
+  q_walkie: 'Walkie de la granja',
+  q_seeds: 'Semillas',
+  q_vaccine: 'Vacuna veterinaria',
+  q_logbook: 'Cuaderno del capataz',
+  q_tractorkey: 'Llave del tractor',
+  q_honey: 'Tarro de miel',
+  q_toy: 'Peluche',
+  q_recipe: 'Recetario de la abuela',
+  q_eggs: 'Huevos frescos',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';

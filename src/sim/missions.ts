@@ -173,8 +173,131 @@ export const TOWN_STORY: MissionDef[] = [
   },
 ];
 
-/** Zonas que abre cada historia al terminarla. */
-export const STORY_UNLOCKS: Record<string, string> = { pueblo: 'granja' };
+/** Misiones de la granja. */
+export const FARM_MISSIONS: MissionDef[] = [
+  {
+    id: 'vaccine', title: 'La vacuna del veterinario', kind: 'fetch', place: 'establo', item: 'q_vaccine',
+    clue: 'Una receta del veterinario: «Dejé las vacunas en el establo. Que no se estropeen».',
+    reward: { xp: 35, items: [{ id: 'chemicals', n: 8 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'logbook', title: 'El cuaderno del capataz', kind: 'fetch', place: 'capataz', item: 'q_logbook',
+    clue: 'Una nota clavada en un poste: «Lo apunto todo en el cuaderno. Está en mi casa». El capataz.',
+    reward: { xp: 30, items: [{ id: 'wood', n: 30 }, { id: 'cloth', n: 8 }] },
+  },
+  {
+    id: 'tractor', title: 'La llave del tractor', kind: 'fetch', place: 'cobertizo', item: 'q_tractorkey',
+    clue: 'Un llavero vacío con una chapa: «Tractor. La llave, colgada en el cobertizo».',
+    reward: { xp: 35, items: [{ id: 'fuel', n: 8 }, { id: 'parts', n: 6 }] },
+  },
+  {
+    id: 'honey', title: 'Miel para los niños', kind: 'fetch', place: 'casona', item: 'q_honey',
+    clue: 'Un dibujo de abejas: «La abuela guardaba miel en la despensa de la casona».',
+    reward: { xp: 25, items: [{ id: 'food', n: 4 }, { id: 'fruit', n: 3 }] },
+  },
+  {
+    id: 'toy', title: 'El peluche', kind: 'fetch', place: 'gallinero', item: 'q_toy',
+    clue: 'Un mensaje infantil: «Se me cayó el osito en el gallinero. No puedo dormir sin él».',
+    reward: { xp: 25, items: [{ id: 'cloth', n: 12 }] },
+  },
+  {
+    id: 'recipe', title: 'El recetario de la abuela', kind: 'fetch', place: 'casona', item: 'q_recipe',
+    clue: 'Una página manchada de aceite: «…y el resto de recetas, en el libro de la casona».',
+    reward: { xp: 25, items: [{ id: 'food', n: 3 }, { id: 'chemicals', n: 3 }] },
+  },
+  {
+    id: 'eggs', title: 'Huevos frescos', kind: 'fetch', place: 'gallinero', item: 'q_eggs',
+    clue: 'Una lista de la compra: «Huevos: en el gallinero aún ponen. Coger antes que se pudran».',
+    reward: { xp: 20, items: [{ id: 'food', n: 3 }] },
+  },
+  {
+    id: 'greenhouse', title: 'El invernadero', kind: 'reach', place: 'invernadero',
+    clue: 'Un plano de la finca con un círculo: «Invernadero: comprobar si sigue en pie».',
+    reward: { xp: 20, items: [{ id: 'fruit', n: 4 }, { id: 'chemicals', n: 3 }] },
+  },
+  {
+    id: 'stable', title: 'Revisar el establo', kind: 'reach', place: 'establo',
+    clue: 'Un walkie suelta ruido: «…los caballos… el establo… que alguien mire…».',
+    reward: { xp: 20, items: [{ id: 'wood', n: 20 }] },
+  },
+  {
+    id: 'foreman', title: 'La casa del capataz', kind: 'reach', place: 'capataz',
+    clue: 'Una foto del capataz con su perro. Detrás: «Si no vuelvo, mirad en mi casa».',
+    reward: { xp: 20, items: [{ id: 'shells', n: 8 }] },
+  },
+  {
+    id: 'farmer', title: 'El granjero furioso', kind: 'hunt', place: 'establo', guard: 'brute', guardName: 'El granjero furioso',
+    clue: 'Una horca clavada en la puerta y una nota: «No entréis al establo. Ya no es él».',
+    reward: { xp: 60, items: [{ id: 'metal', n: 20 }, { id: 'grenade', n: 1 }] },
+  },
+  {
+    id: 'milkmaid', title: 'La lechera', kind: 'hunt', place: 'casona', guard: 'spitter', guardName: 'La lechera',
+    clue: 'Una botella de leche agria con una etiqueta: «Sigue en la casona. Escupe».',
+    reward: { xp: 45, items: [{ id: 'chemicals', n: 8 }, { id: 'food', n: 2 }] },
+  },
+  {
+    id: 'scarecrow', title: 'El espantapájaros', kind: 'hunt', place: 'campos', guard: 'runner', guardName: 'El espantapájaros',
+    clue: 'Un sombrero de paja roto: «El espantapájaros se mueve. Corre por los campos».',
+    reward: { xp: 35, items: [{ id: 'cloth', n: 10 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'foremanZ', title: 'El capataz', kind: 'hunt', place: 'capataz', guard: 'brute', guardName: 'El capataz',
+    clue: 'El collar de un perro: «Mi amo no salió de casa. Ya no me reconoce».',
+    reward: { xp: 60, items: [{ id: 'shells', n: 12 }, { id: 'tools', n: 1 }] },
+  },
+  {
+    id: 'farmRunners', title: 'Los jornaleros', kind: 'kills', target: 'runner', n: 6,
+    clue: 'Una lista de jornaleros: «Los temporeros corren mucho. Si caen unos cuantos, se puede trabajar».',
+    reward: { xp: 40, items: [{ id: 'shells', n: 8 }] },
+  },
+  {
+    id: 'farmClean', title: 'Limpiar la finca', kind: 'kills', target: 'any', n: 18,
+    clue: 'Un cartel: «SE VENDE FINCA». Debajo, a mano: «primero hay que limpiarla».',
+    reward: { xp: 45, items: [{ id: 'ammo', n: 40 }] },
+  },
+  {
+    id: 'harvest', title: 'La cosecha', kind: 'searches', target: 'fruitTree', n: 4,
+    clue: 'Un calendario de cosecha: «Ya toca recoger los frutales».',
+    reward: { xp: 30, items: [{ id: 'fruit', n: 6 }] },
+  },
+  {
+    id: 'sheds', title: 'Herramientas', kind: 'searches', target: 'machine', n: 2,
+    clue: 'Un manual de una cosechadora: «Las máquinas guardan piezas que sirven».',
+    reward: { xp: 30, items: [{ id: 'parts', n: 8 }, { id: 'metal', n: 10 }] },
+  },
+  {
+    id: 'chests', title: 'Los ahorros', kind: 'searches', target: 'chest', n: 3,
+    clue: 'Una nota escondida: «Los ahorros de la familia, repartidos en los baúles».',
+    reward: { xp: 30, items: [{ id: 'rifleAmmo', n: 8 }, { id: 'food', n: 2 }] },
+  },
+  {
+    id: 'coats', title: 'Ropa de abrigo', kind: 'searches', target: 'wardrobe', n: 3,
+    clue: 'Una nota: «Llega el frío. Hay que vaciar los armarios de la finca antes del invierno».',
+    reward: { xp: 25, items: [{ id: 'cloth', n: 10 }, { id: 'food', n: 2 }] },
+  },
+];
+
+/** Historia de la granja: el último paso abre el polígono. */
+export const FARM_STORY: MissionDef[] = [
+  {
+    id: 'fstory1', title: 'Historia: la casona', kind: 'reach', place: 'casona',
+    clue: 'El mapa marcaba la casona de la granja. Ve a ver si queda alguien.',
+    after: 'La casona está vacía, pero en el establo hay un walkie encendido.',
+    reward: { xp: 60, items: [{ id: 'food', n: 3 }] },
+  },
+  {
+    id: 'fstory2', title: 'Historia: el walkie del establo', kind: 'fetch', place: 'establo', item: 'q_walkie',
+    clue: 'Trae el walkie del establo a la base para escuchar quién habla.',
+    after: 'Una voz por el walkie: «Estamos en el polígono. Sin semillas no aguantaremos el invierno».',
+    reward: { xp: 80, items: [{ id: 'parts', n: 8 }, { id: 'cloth', n: 10 }] },
+  },
+  {
+    id: 'fstory3', title: 'Historia: las semillas', kind: 'fetch', place: 'invernadero', item: 'q_seeds', guard: 'spitter', guardName: 'La jardinera',
+    clue: 'Las semillas están en el invernadero. Algo se mueve entre las plantas.',
+    after: 'Con las semillas, ya sabes dónde buscarlos: el polígono industrial.',
+    reward: { xp: 120, items: [{ id: 'grenade', n: 2 }, { id: 'fruit', n: 6 }] },
+  },
+];
 
 /** Eventos al azar (uno de cada tres salidas, como mucho uno). */
 export type RaidEventId = 'elite' | 'pack' | 'airdrop';

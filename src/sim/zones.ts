@@ -1,0 +1,112 @@
+/**
+ * Zonas a las que se sale desde la base. Cada una tiene su mapa, su duración, sus
+ * zombis (unos tipos pesan más), su botín extra, sus misiones y su historia; la
+ * historia de una zona abre la siguiente.
+ */
+import { buildFarmMap } from './farm-map';
+import type { ItemId } from './items';
+import { buildTownMap, type MapDef } from './map';
+import { FARM_MISSIONS, FARM_STORY, type MissionDef, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import type { ZombieKind } from './types';
+
+export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital';
+export const ZONE_ORDER: ZoneId[] = ['pueblo', 'granja', 'poligono', 'comisaria', 'hospital'];
+
+export interface ZoneDef {
+  label: string;
+  /** Una línea para el mapa de zonas. */
+  about: string;
+  danger: string;
+  loot: string;
+  /** Segundos hasta la horda. */
+  duration: number;
+  /** null: todavía no está hecha (sale en el mapa como «próximamente»). */
+  build: (() => MapDef) | null;
+  missions: MissionDef[];
+  story: MissionDef[];
+  /** Peso extra de cada tipo de zombi al elegir qué sale. */
+  kinds: Partial<Record<ZombieKind, number>>;
+  /** Botín extra en todo lo que se rebusca. */
+  extra: { item: ItemId; chance: number; min: number; max: number }[];
+  /** Posición en el mapa de zonas (en %). */
+  pos: { x: number; y: number };
+}
+
+export const ZONES: Record<ZoneId, ZoneDef> = {
+  pueblo: {
+    label: 'El pueblo',
+    about: 'Casas, súper, comisaría y gasolinera. Un poco de todo.',
+    danger: 'Zombis de todo tipo',
+    loot: 'Variado',
+    duration: 420,
+    build: buildTownMap,
+    missions: TOWN_MISSIONS,
+    story: TOWN_STORY,
+    kinds: {},
+    extra: [],
+    pos: { x: 42, y: 58 },
+  },
+  granja: {
+    label: 'La granja',
+    about: 'Una finca grande con campos, establo, invernadero y frutales.',
+    danger: 'Muchos corredores',
+    loot: 'Comida, fruta y tela',
+    duration: 420,
+    build: buildFarmMap,
+    missions: FARM_MISSIONS,
+    story: FARM_STORY,
+    kinds: { runner: 3 },
+    extra: [
+      { item: 'food', chance: 0.2, min: 1, max: 1 },
+      { item: 'cloth', chance: 0.25, min: 1, max: 3 },
+      { item: 'fruit', chance: 0.15, min: 1, max: 2 },
+    ],
+    pos: { x: 22, y: 22 },
+  },
+  poligono: {
+    label: 'El polígono',
+    about: 'Naves industriales, almacenes y camiones.',
+    danger: 'Explosivos',
+    loot: 'Metal y electrónica',
+    duration: 480,
+    build: null,
+    missions: [],
+    story: [],
+    kinds: { exploder: 3 },
+    extra: [],
+    pos: { x: 72, y: 30 },
+  },
+  comisaria: {
+    label: 'La comisaría central',
+    about: 'La comisaría de la ciudad, con su armería.',
+    danger: 'Brutos',
+    loot: 'Armas y munición',
+    duration: 540,
+    build: null,
+    missions: [],
+    story: [],
+    kinds: { brute: 3 },
+    extra: [],
+    pos: { x: 78, y: 68 },
+  },
+  hospital: {
+    label: 'El hospital',
+    about: 'Tres plantas de pasillos, quirófanos y farmacia. Con jefe al final.',
+    danger: 'Escupidores y un jefe',
+    loot: 'Medicinas y químicos',
+    duration: 600,
+    build: null,
+    missions: [],
+    story: [],
+    kinds: { spitter: 3 },
+    extra: [],
+    pos: { x: 55, y: 85 },
+  },
+};
+
+/** Zona que abre la historia de cada zona al terminarla. */
+export function nextZone(z: ZoneId): ZoneId | null {
+  return ZONE_ORDER[ZONE_ORDER.indexOf(z) + 1] ?? null;
+}
+
+export const isZone = (z: string | undefined): z is ZoneId => !!z && z in ZONES;

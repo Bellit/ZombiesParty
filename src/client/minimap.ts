@@ -41,6 +41,8 @@ export class Minimap {
       [Tile.Asphalt]: '#55585f',
       [Tile.Stairs]: '#9c6b43',
       [Tile.StairUp]: '#9c6b43',
+      [Tile.Dirt]: '#9a7a52',
+      [Tile.Field]: '#6e5034',
     };
     for (let y = 0; y < w.height; y++) {
       for (let x = 0; x < w.width; x++) {

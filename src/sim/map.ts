@@ -103,7 +103,10 @@ interface Building {
 }
 
 /** Sitios con nombre del pueblo, para las misiones. */
-export type PlaceId = 'gasolinera' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero';
+export type PlaceId =
+  | 'gasolinera' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero'
+  // Granja
+  | 'casona' | 'establo' | 'cobertizo' | 'gallinero' | 'invernadero' | 'capataz' | 'campos' | 'frutales';
 export const PLACE_LABEL: Record<PlaceId, string> = {
   gasolinera: 'la gasolinera',
   comisaria: 'la comisaría',
@@ -114,6 +117,14 @@ export const PLACE_LABEL: Record<PlaceId, string> = {
   casas: 'las casas del suroeste',
   taller: 'el taller mecánico',
   granero: 'el granero',
+  casona: 'la casona',
+  establo: 'el establo',
+  cobertizo: 'el cobertizo de herramientas',
+  gallinero: 'el gallinero',
+  invernadero: 'el invernadero',
+  capataz: 'la casa del capataz',
+  campos: 'los campos',
+  frutales: 'los frutales',
 };
 
 export interface PlaceDef {

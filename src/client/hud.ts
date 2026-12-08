@@ -4,7 +4,9 @@ import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import { type BaseDef, PLACE_LABEL } from '../sim/map';
 import { bagCount } from '../sim/items';
-import { RAID_EVENTS, TOWN_STORY } from '../sim/missions';
+import { RAID_EVENTS } from '../sim/missions';
+import { storyLine, storyZone } from './zones-ui';
+import { ZONES } from '../sim/zones';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
@@ -132,6 +134,7 @@ export class Hud {
     $('char').hidden = true;
     $('base-screen').hidden = true;
     $('pile-screen').hidden = true;
+    $('zones-screen').hidden = true;
     $('menu').hidden = false;
     const opts = validOptions(progress);
     const save = () => {
@@ -310,10 +313,10 @@ export class Hud {
       card.type = 'button';
       card.className = 'base-card';
       const h = document.createElement('h2');
-      h.textContent = 'Pueblo';
+      h.textContent = 'Salir a saquear';
       const ul = document.createElement('ul');
       ul.append(
-        li(`${RAID.duration / 60} minutos hasta la horda`, 'pro'),
+        li('Eliges la zona en el mapa: cada una con sus zombis, su botín y su historia', 'pro'),
         li('Dos salidas en los bordes y un coche que sale con 2 de gasolina', 'pro'),
         li('El ruido atrae a los zombies; si te ven, te persiguen', 'con'),
         li('Si mueres, solo vuelve lo del bolsillo seguro', 'con'),
@@ -329,10 +332,8 @@ export class Hud {
       // Historia principal: en qué paso vas.
       const story = document.createElement('p');
       story.className = 'record story';
-      const step = TOWN_STORY[progress.story];
-      story.textContent = step
-        ? `Historia, paso ${progress.story + 1} de ${TOWN_STORY.length}: ${step.title.replace('Historia: ', '')}`
-        : 'Historia del pueblo terminada: la granja está abierta (llega pronto)';
+      const sz = storyZone(progress);
+      story.textContent = sz ? `${ZONES[sz].label}. ${storyLine(progress, sz)}` : 'Historia terminada por ahora: llegarán más zonas';
       card.append(h, ul, rec, story, go);
       card.addEventListener('click', () => {
         card.blur();

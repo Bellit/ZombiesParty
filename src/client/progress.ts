@@ -1,3 +1,4 @@
+import type { ZoneId } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
 import { AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
@@ -63,10 +64,10 @@ export interface Progress {
   orders: ItemStack[];
   /** Lo que no cupo en el almacén: espera junto a la puerta y no deja salir hasta recogerlo o tirarlo. */
   pile: ItemStack[];
-  /** Pasos de la historia principal cumplidos en el pueblo (3 = terminada). */
-  story: number;
+  /** Pasos de la historia principal cumplidos en cada zona (3 = terminada). */
+  story: Partial<Record<ZoneId, number>>;
   /** Zonas abiertas además del pueblo. */
-  zones: string[];
+  zones: ZoneId[];
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -217,7 +218,7 @@ function empty(): Progress {
     basePaid: {},
     orders: [],
     pile: [],
-    story: 0,
+    story: {},
     zones: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
@@ -237,6 +238,8 @@ export function loadProgress(): Progress {
     }
     p.options = { ...DEFAULT_OPTIONS, ...p.options };
     p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
+    // Antes, la historia era solo la del pueblo.
+    if (typeof (saved.story as unknown) === 'number') p.story = { pueblo: saved.story as unknown as number };
     p.stash = migrateStash(saved.stash as unknown as Record<string, unknown> | undefined);
     return p;
   } catch {

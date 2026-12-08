@@ -38,7 +38,8 @@ import {
   type GameOptions,
   RAID_DROPS,
 } from './constants';
-import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId } from './missions';
+import { type ZoneDef, type ZoneId, ZONES } from './zones';
 import {
   ARMOR,
   CONSUMABLE,
@@ -180,6 +181,8 @@ export class World {
   private huntTimer = 0;
   /** Misiones de esta salida (la de la historia, la primera si la hay). */
   missions: MissionState[] = [];
+  /** Zona de la salida en curso. */
+  zone: ZoneDef = ZONES.pueblo;
   /** Evento al azar de esta salida, y dónde marcarlo (la caja del avión). */
   raidEvent: RaidEventId | null = null;
   eventMark: { x: number; y: number } | null = null;
@@ -213,7 +216,8 @@ export class World {
    * Empieza una salida al pueblo: entras por una carretera al azar, hay dos salidas en
    * bordes lejanos y un coche que sale con gasolina. Zombies sueltos por el mapa.
    */
-  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1): void {
+  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo'): void {
+    this.zone = ZONES[zone];
     this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
     const r = this.map.raid;
     const entry = this.rng.pick(r.entries);
@@ -236,9 +240,9 @@ export class World {
       const [cx, cy] = this.cellOf(car.i);
       exits.push({ id: 'coche', label: 'Coche', x: cx + 0.5, y: cy + 0.5, r: RAID.exitRadius, fuel: RAID.carFuel });
     }
-    this.raid = { zone: 'pueblo', entry: { x: entry.x, y: entry.y }, exits, duration: RAID.duration };
+    this.raid = { zone, entry: { x: entry.x, y: entry.y }, exits, duration: this.zone.duration };
     this.phase = 'raid';
-    this.timer = RAID.duration;
+    this.timer = this.zone.duration;
     this.wave = 1;
     // Zombies sueltos, lejos de la entrada.
     const spots = [...this.map.wanderSpots];
@@ -262,14 +266,14 @@ export class World {
   private setupMissions(storyStep: number, entry: Vec): void {
     this.missions = [];
     const used = new Set<number>();
-    const story = TOWN_STORY[storyStep];
+    const story = this.zone.story[storyStep];
     if (story) {
       const ms = this.newMission(story, true, null);
       this.missions.push(ms);
       this.activate(ms, used);
     }
     // Cinco al azar, cada una con su pista escondida en algo que se rebusca.
-    const pool = [...TOWN_MISSIONS];
+    const pool = [...this.zone.missions];
     const spots = [...this.objects.entries()].filter(([i, o]) => {
       const [cx, cy] = this.cellOf(i);
       return !o.built && LOOT[o.kind as LootKind].search !== undefined && Math.hypot(cx - entry.x, cy - entry.y) > 8;
@@ -433,7 +437,7 @@ export class World {
       const y = this.rng.int(2, this.height - 3);
       if (Math.hypot(x - from.x, y - from.y) < min) continue;
       const t = this.tileAt(x, y, 0);
-      if (t !== Tile.Grass && t !== Tile.Asphalt && t !== Tile.Sidewalk) continue;
+      if (t !== Tile.Grass && t !== Tile.Asphalt && t !== Tile.Sidewalk && t !== Tile.Dirt) continue;
       if (this.objects.has(this.idx(x, y, 0)) || this.blocks(x, y, 0, 'zombie')) continue;
       return { x, y };
     }
@@ -1443,7 +1447,7 @@ export class World {
       if (isAmmo(drop.kind)) add(drop.kind, n * AMMO[AMMO_GUN[drop.kind]].amount);
       else if (drop.kind !== 'blueprint' && drop.kind !== 'weapon' && drop.kind !== 'item') add(drop.kind, n);
     }
-    for (const d of RAID_DROPS[kind] ?? []) {
+    for (const d of [...(RAID_DROPS[kind] ?? []), ...this.zone.extra]) {
       if (this.rng.next() < d.chance) add(d.item, this.rng.int(d.min, d.max));
     }
     if (kind === 'chest' && this.rng.next() < CHEST_WEAPON_CHANCE) {
@@ -1891,12 +1895,13 @@ export class World {
   /** Sorteo del tipo de zombie entre los que ya pueden salir en esta oleada. */
   private pickKind(): ZombieKind {
     const kinds = (Object.keys(ZOMBIE_KINDS) as ZombieKind[]).filter(
-      (k) => ZOMBIE_KINDS[k].weight > 0 && ZOMBIE_KINDS[k].fromWave <= this.wave,
+      (k) => ZOMBIE_KINDS[k].weight > 0 && (ZOMBIE_KINDS[k].fromWave <= this.wave || (this.raid !== null && (this.zone.kinds[k] ?? 0) > 1)),
     );
     // Los especiales ganan peso con las oleadas que llevan saliendo.
     const weight = (k: ZombieKind) => {
       const d = ZOMBIE_KINDS[k];
-      return k === 'walker' ? d.weight : d.weight * (1 + 0.15 * (this.wave - d.fromWave));
+      const zoneW = this.raid ? (this.zone.kinds[k] ?? 1) : 1;
+      return (k === 'walker' ? d.weight : d.weight * (1 + 0.15 * Math.max(0, this.wave - d.fromWave))) * zoneW;
     };
     let roll = this.rng.next() * kinds.reduce((sum, k) => sum + weight(k), 0);
     for (const k of kinds) {

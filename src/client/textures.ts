@@ -81,6 +81,8 @@ export const GROUND_KEYS = {
   sidewalk: 'tile_sidewalk',
   floor: 'tile_floor',
   asphalt: 'tile_asphalt',
+  dirt: 'tile_dirt',
+  field: 'tile_field',
 };
 
 export function generateTextures(scene: Phaser.Scene): void {
@@ -130,6 +132,21 @@ export function generateTextures(scene: Phaser.Scene): void {
   make(scene, GROUND_KEYS.asphalt, T, T / 2, (g) => {
     diamond(g, 0, 0, T, 0x5b5e66);
     speckle(g, rng, T, 60, [0x666a73, 0x50535b, 0x3d3f45]);
+  });
+  make(scene, GROUND_KEYS.dirt, T, T / 2, (g) => {
+    diamond(g, 0, 0, T, 0x9a7a52);
+    speckle(g, rng, T, 70, [0xa88a60, 0x8a6a44, 0x7e6240]);
+  });
+  // Surcos en diagonal, de norte a sur.
+  make(scene, GROUND_KEYS.field, T, T / 2, (g) => {
+    diamond(g, 0, 0, T, 0x6e5034);
+    for (let y = 0; y < T / 2; y++) {
+      for (let x = 0; x < T; x++) {
+        if (!inDiamond(x, y, T, 1)) continue;
+        if ((x - 2 * y + 64) % 8 < 2) px(g, x, y, 1, 1, 0x553c26);
+      }
+    }
+    speckle(g, rng, T, 20, [0x7e5c3c, 0x5a7a3a]);
   });
   make(scene, 'tile_zone', T, T / 2, (g) => {
     diamondOutline(g, 0, 0, T, 0xffffff);
