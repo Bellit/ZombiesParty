@@ -21,7 +21,10 @@ export interface Progress {
   bestWave: Record<string, number>;
   /** Récord de oleadas en el modo infinito, por base. */
   bestEndless: Record<string, number>;
-  /** Zombies eliminados en todas las partidas. */
+  /** Oleadas superadas como mucho en normal o difícil (las de fácil no cuentan para los logros). */
+  rankedWave: number;
+  rankedEndless: number;
+  /** Zombies eliminados en normal o difícil (para los logros y los puntos de mejora). */
   kills: number;
   /** Partidas ganadas en cada dificultad. */
   wins: Partial<Record<Difficulty, number>>;
@@ -48,6 +51,8 @@ function empty(): Progress {
   return {
     bestWave: {},
     bestEndless: {},
+    rankedWave: 0,
+    rankedEndless: 0,
     kills: 0,
     wins: {},
     weapons: [],
@@ -64,7 +69,13 @@ export function loadProgress(): Progress {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return empty();
-    const p = { ...empty(), ...(JSON.parse(raw) as Partial<Progress>) };
+    const saved = JSON.parse(raw) as Partial<Progress>;
+    const p = { ...empty(), ...saved };
+    // Guardados de antes de que fácil dejara de contar: sus récords valen.
+    if (saved.rankedWave === undefined) {
+      p.rankedWave = Math.max(0, ...Object.values(p.bestWave), ...Object.values(p.bestEndless));
+      p.rankedEndless = Math.max(0, ...Object.values(p.bestEndless));
+    }
     p.options = { ...DEFAULT_OPTIONS, ...p.options };
     p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
     return p;
@@ -95,10 +106,16 @@ export interface Unlock {
   done: (p: Progress) => boolean;
 }
 
-const maxWave = (p: Progress) => Math.max(0, ...Object.values(p.bestWave), ...Object.values(p.bestEndless));
-const wins = (p: Progress) => Object.values(p.wins).reduce((a, b) => a + (b ?? 0), 0);
+const maxWave = (p: Progress) => p.rankedWave;
+/** Victorias que cuentan para los logros: en normal o difícil. */
+const wins = (p: Progress) => (p.wins.normal ?? 0) + (p.wins.hard ?? 0);
 const always = () => true;
-const maxEndless = (p: Progress) => Math.max(0, ...Object.values(p.bestEndless));
+const maxEndless = (p: Progress) => p.rankedEndless;
+
+/** ¿Cuenta esta partida para logros y puntos? En fácil no. */
+export function counts(difficulty: Difficulty): boolean {
+  return difficulty !== 'easy';
+}
 
 export const UNLOCKS: Unlock[] = [
   { kind: 'base', target: 'gasolinera', label: 'Gasolinera', how: '', done: always },
@@ -108,7 +125,7 @@ export const UNLOCKS: Unlock[] = [
   { kind: 'difficulty', target: 'normal', label: 'Normal', how: '', done: always },
   { kind: 'difficulty', target: 'hard', label: 'Difícil', how: 'Gana una partida en normal', done: (p) => (p.wins.normal ?? 0) + (p.wins.hard ?? 0) > 0 },
   { kind: 'mode', target: 'normal', label: 'Normal', how: '', done: always },
-  { kind: 'mode', target: 'endless', label: 'Infinito', how: 'Gana una partida', done: (p) => wins(p) > 0 },
+  { kind: 'mode', target: 'endless', label: 'Infinito', how: 'Gana una partida en normal o difícil', done: (p) => wins(p) > 0 },
   ...(['shotgun', 'rifle', 'axe', 'machete'] as WeaponId[]).map((w) => ({
     kind: 'weapon' as const,
     target: w,
@@ -121,7 +138,7 @@ export const UNLOCKS: Unlock[] = [
   { kind: 'character', target: 'carpenter', label: CHARACTERS.carpenter.label, how: 'Construye 100 defensas', done: (p) => p.built >= 100 },
   { kind: 'character', target: 'mechanic', label: CHARACTERS.mechanic.label, how: 'Tus torretas y trampas eliminan 300 zombies', done: (p) => p.deviceKills >= 300 },
   { kind: 'character', target: 'athlete', label: CHARACTERS.athlete.label, how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
-  { kind: 'character', target: 'medic', label: CHARACTERS.medic.label, how: 'Gana una partida', done: (p) => wins(p) > 0 },
+  { kind: 'character', target: 'medic', label: CHARACTERS.medic.label, how: 'Gana una partida en normal o difícil', done: (p) => wins(p) > 0 },
   { kind: 'look', target: 'shirt:gold', label: 'Camiseta dorada', how: 'Gana en difícil', done: (p) => (p.wins.hard ?? 0) > 0 },
   { kind: 'look', target: 'shirt:camo', label: 'Camiseta de camuflaje', how: 'Supera la oleada 30 en el modo infinito', done: (p) => maxEndless(p) >= 30 },
   { kind: 'look', target: 'shirt:neon', label: 'Camiseta neón', how: 'Elimina 1000 zombies en total', done: (p) => p.kills >= 1000 },

@@ -22,7 +22,7 @@ import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
-import { loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { counts, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -707,7 +707,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'zombieDied': {
-        if (e.by === 'device') this.progress.deviceKills++;
+        if (e.by === 'device' && this.ranked) this.progress.deviceKills++;
         const s = this.scr(e.x, e.y, e.l);
         const big = e.kind === 'brute' || e.kind === 'boss';
         if (this.shown(e.l)) this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
@@ -767,7 +767,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'weaponFound': {
         if (e.playerId !== this.localId) break;
-        if (!this.progress.weapons.includes(e.weapon)) {
+        if (this.ranked && !this.progress.weapons.includes(e.weapon)) {
           this.progress.weapons.push(e.weapon);
           saveProgress(this.progress);
         }
@@ -805,7 +805,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'built':
       case 'repaired': {
-        if (e.type === 'built' && e.playerId === this.localId) this.progress.built++;
+        if (e.type === 'built' && e.playerId === this.localId && this.ranked) this.progress.built++;
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(12, s.x, s.y - 4);
         break;
@@ -858,17 +858,29 @@ export class GameScene extends Phaser.Scene {
   /** Oleada superada: se guarda enseguida, para no perderla si se cierra la pestaña. */
   private recordWave(wave: number): void {
     const id = this.world.base!.id;
-    const table = this.world.options.endless ? this.progress.bestEndless : this.progress.bestWave;
+    const endless = this.world.options.endless;
+    const table = endless ? this.progress.bestEndless : this.progress.bestWave;
     this.runBest = Math.max(this.runBest, wave);
     if (wave > (table[id] ?? 0)) table[id] = wave;
+    // Para los logros solo cuentan normal y difícil.
+    if (this.ranked) {
+      const p = this.progress;
+      p.rankedWave = Math.max(p.rankedWave, wave);
+      if (endless) p.rankedEndless = Math.max(p.rankedEndless, wave);
+    }
     saveProgress(this.progress);
+  }
+
+  /** La partida cuenta para logros y puntos de mejora (en fácil, no). */
+  private get ranked(): boolean {
+    return counts(this.world.options.difficulty);
   }
 
   /** Al acabar (o abandonar) la partida: bajas y victorias, una sola vez. */
   private finishRun(won: boolean): void {
     if (this.runSaved || !this.world.base) return;
     this.runSaved = true;
-    this.progress.kills += this.world.kills;
+    if (this.ranked) this.progress.kills += this.world.kills;
     if (won) {
       const d = this.world.options.difficulty;
       this.progress.wins[d] = (this.progress.wins[d] ?? 0) + 1;

@@ -133,8 +133,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Modo infinito:** sin final; un jefe cada 10 oleadas, con 1200 de vida más cada vez.
 - **Fin de partida:** dice si has batido el récord de la base y lo que acabas de desbloquear.
 
-### Dudas
-21. **Logros en fácil:** superar la oleada 5 o 10 en fácil también abre las bases. ¿Lo dejamos así o tiene que ser en normal o difícil?
+### Decisiones (repasadas el 8-12-2026)
+21. **Fácil no cuenta para los logros:** en fácil se juega y se guardan los récords, pero no se abren bases, personajes ni aspectos, ni se ganan puntos de mejora. Solo cuentan normal y difícil. Las partidas guardadas de antes conservan lo que ya tenían. Hecho.
 
 ## Hito 5, tanda 2: personajes, mejoras y aspecto (8-12-2026)
 
@@ -151,8 +151,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Pantalla de personaje:** se abre desde el menú con «Cambiar». Tiene la figura en grande, el aspecto y las mejoras.
 - **Coste de las defensas:** el menú de construcción enseña lo que te cuestan a ti; con el carpintero sale más barato.
 
-### Dudas
-22. **Puntos de mejora:** uno cada 250 bajas. Con 9 puntos lo tienes todo al máximo (unas 2250 bajas, unas 6 partidas largas). ¿Más rápido, más lento o así?
+### Decisiones (repasadas el 8-12-2026)
+22. **Puntos de mejora:** se quedan en uno cada 250 bajas.
 
 ## Ideas para más adelante
 

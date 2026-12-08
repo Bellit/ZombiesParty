@@ -112,7 +112,8 @@ export class Hud {
       saveProgress(progress);
     };
     const tagline = () => {
-      $('menu-tagline').textContent = `Elige dónde montar la base. Tendrás ${DIFFICULTY[opts.difficulty].prepTime} segundos entre oleadas para saquear el pueblo y fortificarte.`;
+      const easy = opts.difficulty === 'easy' ? ' En fácil no se ganan logros ni puntos de mejora.' : '';
+      $('menu-tagline').textContent = `Elige dónde montar la base. Tendrás ${DIFFICULTY[opts.difficulty].prepTime} segundos entre oleadas para saquear el pueblo y fortificarte.${easy}`;
     };
     tagline();
 

@@ -94,7 +94,7 @@ El núcleo de la base como condición de derrota queda para más adelante (de mo
 - [x] Vista: las plantas de encima de la tuya desaparecen; desde fuera se ve el edificio entero con su tejado.
 
 ## Hito 5 — Menús y desbloqueos (en curso)
-Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. Va en tres tandas.
+Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. Para los logros y los puntos de mejora solo cuentan las partidas en normal y difícil. Va en tres tandas.
 
 **Tanda 1 (hecha)**
 - [x] Menú nuevo: eliges base, dificultad, modo y arma extra; ves tus logros y récords.
