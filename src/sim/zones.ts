@@ -6,7 +6,8 @@
 import { buildFarmMap } from './farm-map';
 import type { ItemId } from './items';
 import { buildTownMap, type MapDef } from './map';
-import { FARM_MISSIONS, FARM_STORY, type MissionDef, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import { buildIndustrialMap } from './industrial-map';
+import { FARM_MISSIONS, FARM_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, TOWN_MISSIONS, TOWN_STORY } from './missions';
 import type { ZombieKind } from './types';
 
 export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital';
@@ -65,15 +66,19 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   poligono: {
     label: 'El polígono',
-    about: 'Naves industriales, almacenes y camiones.',
-    danger: 'Explosivos',
+    about: 'Naves con estanterías, oficinas, camiones, contenedores y un desguace en laberinto. Ojo con los bidones rojos: explotan.',
+    danger: 'Explosivos y bidones',
     loot: 'Metal y electrónica',
     duration: 480,
-    build: null,
-    missions: [],
-    story: [],
+    build: buildIndustrialMap,
+    missions: INDUSTRIAL_MISSIONS,
+    story: INDUSTRIAL_STORY,
     kinds: { exploder: 3 },
-    extra: [],
+    extra: [
+      { item: 'metal', chance: 0.3, min: 1, max: 3 },
+      { item: 'parts', chance: 0.2, min: 1, max: 2 },
+      { item: 'chemicals', chance: 0.1, min: 1, max: 1 },
+    ],
     pos: { x: 72, y: 30 },
   },
   comisaria: {

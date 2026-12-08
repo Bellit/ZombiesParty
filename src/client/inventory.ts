@@ -40,6 +40,7 @@ const ICON: Record<ItemId, string> = {
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
   q_insulin: '💊', q_photo: '🖼', q_keys: '🔑', q_diary: '📓', q_tape: '📼', q_ring: '💍', q_cashbox: '💰', q_radio: '📻', q_map: '🗺', q_letter: '✉',
   q_walkie: '📻', q_seeds: '🌱', q_vaccine: '💉', q_logbook: '📒', q_tractorkey: '🔑', q_honey: '🍯', q_toy: '🧸', q_recipe: '📖', q_eggs: '🥚',
+  q_truckbattery: '🔋', q_codes: '🔢', q_forkliftkey: '🔑', q_invoice: '🧾', q_manifest: '📋', q_toolbox: '🧰', q_wallet: '👛', q_thermos: '☕',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
   gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫',
   melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪',

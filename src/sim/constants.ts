@@ -140,6 +140,9 @@ export const ZOMBIE_KINDS: Record<ZombieKind, ZombieKindDef> = {
 };
 
 /** Explosivo: revienta al morir o al tocar una defensa o a un jugador. */
+/** Bidón del polígono: explota al romperlo (a tiros o golpes) y revienta los de al lado. */
+export const BARREL = { radius: 2.4, playerDamage: 40, objectDamage: 80, zombieDamage: 140 };
+
 export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombieDamage: 40, triggerRange: 0.15 };
 
 /** Escupidor: se queda a distancia y lanza ácido por encima de los muros. */
@@ -588,6 +591,22 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'metal', min: 1, max: 2, chance: 0.6 },
     ],
   },
+  barrel: {
+    hp: 8,
+    label: 'bidón',
+    drops: [{ kind: 'fuel', min: 1, max: 1, chance: 0.3 }],
+  },
+  wreck: {
+    hp: 300,
+    search: 3,
+    noise: 4,
+    label: 'coches apilados',
+    drops: [
+      { kind: 'metal', min: 4, max: 6, chance: 1 },
+      { kind: 'parts', min: 1, max: 2, chance: 0.6 },
+      { kind: 'fuel', min: 1, max: 1, chance: 0.3 },
+    ],
+  },
   metalCrate: {
     hp: 200,
     search: 5,
@@ -716,6 +735,11 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'toaster', min: 1, max: 1, chance: 0.1 },
     { item: 'cleaner', min: 1, max: 1, chance: 0.15 },
     { item: 'food', min: 1, max: 1, chance: 0.1 },
+  ],
+  wreck: [
+    { item: 'pipe', min: 1, max: 1, chance: 0.3 },
+    { item: 'battery', min: 1, max: 1, chance: 0.2 },
+    { item: 'tools', min: 1, max: 1, chance: 0.08 },
   ],
   metalCrate: [
     { item: 'grenade', min: 1, max: 1, chance: 0.3 },

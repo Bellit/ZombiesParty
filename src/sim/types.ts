@@ -64,7 +64,10 @@ export type LootKind =
   | 'machine'
   | 'fruitTree'
   | 'rubble'
-  | 'metalCrate';
+  | 'metalCrate'
+  /** Polígono: bidón que explota al romperse, y coches aplastados apilados (desguace). */
+  | 'barrel'
+  | 'wreck';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 

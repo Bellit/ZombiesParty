@@ -129,6 +129,14 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Historia de la granja:** 1) llegar a la casona; 2) traer el walkie del establo; 3) traer las semillas del invernadero, que guarda «La jardinera». Al terminarla se abre el polígono (llegará en la siguiente parte).
 - La historia se guarda por zona; la tarjeta del menú dice en qué zona y paso vas.
 
+## Fase E2 (segunda parte): el polígono, cómo quedó (9-12-2026)
+
+- **El polígono (72 × 72, 8 minutos):** dos carreteras en cruz con explanadas de asfalto; la nave del noroeste y la del noreste (pasillos de estanterías altas, máquinas, cajas de metal y bidones), las oficinas, el taller de camiones (al sureste), un aparcamiento de camiones y una zona de contenedores. Al suroeste, un **desguace** vallado con un **laberinto de coches apilados** (con varios caminos y entradas al norte y al este); en los callejones sin salida hay chatarra, bidones, cajas o algún coche.
+- **Objetos nuevos:** **bidón rojo**: se rompe de un par de tiros o golpes y explota (radio 2,4; mucho daño a zombis, 40 a ti si estás cerca, y revienta los bidones de al lado en cadena); hace mucho ruido. **Coches apilados**: muro del laberinto que no se rompe; se rebuscan (3 s, algo de ruido) y dan metal, electrónica, tuberías y baterías.
+- **Zombis:** explosivos ×3 desde el primer minuto. **Botín extra:** metal, electrónica y algo de químicos.
+- **Misiones:** 20 propias (llave de la carretilla, albaranes, manifiesto, caja de herramientas, cartera del camionero, termo del vigilante; ir al desguace, los contenedores o las naves; cazar al soldador, al camionero, al chatarrero o a la recepcionista; matar 3 explosivos o 20 zombis; rebuscar coches apilados, máquinas, estanterías o cajas de metal).
+- **Historia:** 1) las oficinas; 2) traer una batería de camión del desguace; 3) traer los códigos de acceso del taller de camiones, que guarda «El encargado». Abre la comisaría central (llegará en la siguiente parte).
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -172,7 +180,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
-- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 empezada: mapa de zonas y granja).** E2, lo que falta: polígono, comisaría y hospital. Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
+- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 empezada: mapa de zonas, granja y polígono).** E2, lo que falta: comisaría central y hospital. Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 

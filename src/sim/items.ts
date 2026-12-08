@@ -17,7 +17,8 @@ export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle'
 export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle'];
 /** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
 export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
-  | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs';
+  | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
+  | 'q_truckbattery' | 'q_codes' | 'q_forkliftkey' | 'q_invoice' | 'q_manifest' | 'q_toolbox' | 'q_wallet' | 'q_thermos';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -38,6 +39,14 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_toy: 'Peluche',
   q_recipe: 'Recetario de la abuela',
   q_eggs: 'Huevos frescos',
+  q_truckbattery: 'Batería de camión',
+  q_codes: 'Códigos de acceso',
+  q_forkliftkey: 'Llave de la carretilla',
+  q_invoice: 'Albaranes',
+  q_manifest: 'Manifiesto de carga',
+  q_toolbox: 'Caja de herramientas',
+  q_wallet: 'Cartera del camionero',
+  q_thermos: 'Termo del vigilante',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';
@@ -142,7 +151,7 @@ export const WEIGHT: Record<ItemId, number> = {
   hiker1: 1.2, hiker2: 1.4, hiker3: 1.6,
   military1: 1.5, military2: 1.7, military3: 2,
   plan_machete: 0.05, plan_axe: 0.05, plan_shotgun: 0.05, plan_rifle: 0.05,
-  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' ? 2 : 0.2])) as Record<QuestId, number>),
+  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' || q === 'q_toolbox' ? 2 : q === 'q_truckbattery' ? 4 : 0.2])) as Record<QuestId, number>),
   jacket: 1.5, helmet: 1.2, vest: 4,
   gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5,
   melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8,

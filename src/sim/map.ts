@@ -106,7 +106,9 @@ interface Building {
 export type PlaceId =
   | 'gasolinera' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero'
   // Granja
-  | 'casona' | 'establo' | 'cobertizo' | 'gallinero' | 'invernadero' | 'capataz' | 'campos' | 'frutales';
+  | 'casona' | 'establo' | 'cobertizo' | 'gallinero' | 'invernadero' | 'capataz' | 'campos' | 'frutales'
+  // Polígono
+  | 'naveNorte' | 'naveEste' | 'naveSur' | 'oficinas' | 'camiones' | 'contenedores' | 'desguace';
 export const PLACE_LABEL: Record<PlaceId, string> = {
   gasolinera: 'la gasolinera',
   comisaria: 'la comisaría',
@@ -125,6 +127,13 @@ export const PLACE_LABEL: Record<PlaceId, string> = {
   capataz: 'la casa del capataz',
   campos: 'los campos',
   frutales: 'los frutales',
+  naveNorte: 'la nave del noroeste',
+  naveEste: 'la nave del noreste',
+  naveSur: 'el taller de camiones',
+  oficinas: 'las oficinas',
+  camiones: 'el aparcamiento de camiones',
+  contenedores: 'los contenedores',
+  desguace: 'el desguace',
 };
 
 export interface PlaceDef {

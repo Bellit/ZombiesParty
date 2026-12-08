@@ -1373,7 +1373,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {

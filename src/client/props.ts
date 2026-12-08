@@ -28,6 +28,8 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   machine: 34,
   rubble: 14,
   metalCrate: 20,
+  barrel: 22,
+  wreck: 30,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -373,6 +375,40 @@ function drawMetalCrate(g: G): void {
   P.south(0.76, 0.18, 0.82, 4, 5, 0xe6c84a);
 }
 
+/** Bidón rojo con franjas amarillas y el símbolo de peligro. */
+function drawBarrel(g: G): void {
+  const P = propPainter(g, PROP_H.barrel!);
+  P.shadow(0.22, 0.22, 0.82, 0.82);
+  P.prism(0.28, 0.28, 0.76, 0.76, 20, tones(0xc0392b));
+  // Aros y franja de peligro.
+  for (const z of [4, 15]) {
+    P.south(0.76, 0.28, 0.76, z, z + 1, 0x7a1f18);
+    P.east(0.76, 0.28, 0.76, z, z + 1, 0x5a1712);
+  }
+  P.south(0.76, 0.36, 0.68, 8, 12, 0xe6c84a);
+  P.dot(0.52, 0.76, 10, OUTLINE, 2);
+  P.prism(0.34, 0.34, 0.44, 0.44, 1, tones(0x3a3a40), 20);
+}
+
+/** Dos coches aplastados uno encima de otro, oxidados. */
+function drawWreck(g: G, seed: number): void {
+  const P = propPainter(g, PROP_H.wreck!);
+  const rng = new Rng(seed);
+  P.shadow(0.02, 0.06, 1, 0.96, 0.3);
+  const rust = [0x8a4a2a, 0x6a5a4a, 0x7a3a2a, 0x5a6a7a, 0x9a7a3a];
+  let z = 0;
+  for (let k = 0; k < 3; k++) {
+    const off = rng.range(-0.06, 0.06);
+    const h = rng.int(7, 9);
+    const c = rng.pick(rust);
+    P.prism(0.04 + off, 0.1 - off, 0.98 + off, 0.92 - off, h, tones(c), z);
+    // Ventanillas aplastadas y manchas de óxido.
+    P.south(0.92 - off, 0.25 + off, 0.75 + off, z + 2, z + 4, 0x2b3a55);
+    P.dot(rng.range(0.2, 0.8), 0.92 - off, z + rng.int(1, h - 1), shade(c, 0.7), 2);
+    z += h;
+  }
+}
+
 export interface PropLook {
   key: string;
   ox: number;
@@ -425,6 +461,10 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
     case 'rubble':
       return look(kind, `prop_rubble_${h % 3}`);
+    case 'barrel':
+      return look(kind, 'prop_barrel');
+    case 'wreck':
+      return look(kind, `prop_wreck_${h % 3}`);
     default:
       return null;
   }
@@ -453,6 +493,8 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('metalCrate', 'prop_metalCrate', drawMetalCrate);
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
+  sized('barrel', 'prop_barrel', drawBarrel);
+  for (let i = 0; i < 3; i++) sized('wreck', `prop_wreck_${i}`, (g) => drawWreck(g, 500 + i * 31));
   FURNITURE_TYPES.forEach((t, i) =>
     SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),
   );

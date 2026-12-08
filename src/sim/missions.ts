@@ -325,3 +325,129 @@ export interface MissionState {
   guardId: number | null;
   count: number;
 }
+
+/** Misiones del polígono. */
+export const INDUSTRIAL_MISSIONS: MissionDef[] = [
+  {
+    id: 'forklift', title: 'La llave de la carretilla', kind: 'fetch', place: 'naveNorte', item: 'q_forkliftkey',
+    clue: 'Un parte de turno: «Dejé la llave de la carretilla en la nave del noroeste, en una estantería».',
+    reward: { xp: 35, items: [{ id: 'metal', n: 20 }, { id: 'parts', n: 4 }] },
+  },
+  {
+    id: 'invoice', title: 'Los albaranes', kind: 'fetch', place: 'oficinas', item: 'q_invoice',
+    clue: 'Un correo impreso: «Los albaranes del último envío están en las oficinas. Ahí pone adónde fue todo».',
+    reward: { xp: 30, items: [{ id: 'parts', n: 6 }, { id: 'ammo', n: 30 }] },
+  },
+  {
+    id: 'manifest', title: 'El manifiesto de carga', kind: 'fetch', place: 'naveEste', item: 'q_manifest',
+    clue: 'Un sello de aduanas: «Manifiesto del camión 14, en la nave del noreste».',
+    reward: { xp: 35, items: [{ id: 'chemicals', n: 8 }, { id: 'metal', n: 15 }] },
+  },
+  {
+    id: 'toolbox', title: 'La caja de herramientas', kind: 'fetch', place: 'naveSur', item: 'q_toolbox',
+    clue: 'Un mono con un nombre bordado: «Mis herramientas, en el taller de camiones. Que no se pierdan».',
+    reward: { xp: 40, items: [{ id: 'tools', n: 1 }, { id: 'parts', n: 8 }] },
+  },
+  {
+    id: 'wallet', title: 'La cartera del camionero', kind: 'fetch', place: 'camiones', item: 'q_wallet',
+    clue: 'Una foto de una niña con una nota: «Papá se dejó la cartera en el camión».',
+    reward: { xp: 30, items: [{ id: 'fuel', n: 8 }, { id: 'food', n: 2 }] },
+  },
+  {
+    id: 'thermos', title: 'El termo del vigilante', kind: 'fetch', place: 'contenedores', item: 'q_thermos',
+    clue: 'Un libro de rondas: «Última ronda por los contenedores. Me dejé el termo».',
+    reward: { xp: 25, items: [{ id: 'shells', n: 10 }] },
+  },
+  {
+    id: 'yard', title: 'El desguace', kind: 'reach', place: 'desguace',
+    clue: 'Un cartel caído: «DESGUACE — se compra chatarra». Alguien ha escrito: «dentro hay de todo».',
+    reward: { xp: 25, items: [{ id: 'metal', n: 20 }] },
+  },
+  {
+    id: 'containers', title: 'Revisar los contenedores', kind: 'reach', place: 'contenedores',
+    clue: 'Un precinto roto: «Contenedor abierto. Revisar los demás».',
+    reward: { xp: 20, items: [{ id: 'ammo', n: 30 }] },
+  },
+  {
+    id: 'northHall', title: 'La nave del noroeste', kind: 'reach', place: 'naveNorte',
+    clue: 'Un plano de evacuación con una cruz en la nave del noroeste: «Punto de reunión».',
+    reward: { xp: 20, items: [{ id: 'parts', n: 5 }] },
+  },
+  {
+    id: 'eastHall', title: 'La nave del noreste', kind: 'reach', place: 'naveEste',
+    clue: 'Una radio de la empresa: «…quedan provisiones en la nave del noreste…».',
+    reward: { xp: 20, items: [{ id: 'food', n: 3 }] },
+  },
+  {
+    id: 'welder', title: 'El soldador', kind: 'hunt', place: 'naveSur', guard: 'brute', guardName: 'El soldador',
+    clue: 'Una careta de soldar fundida: «Sigue en el taller. Ya no se quita la careta».',
+    reward: { xp: 60, items: [{ id: 'metal', n: 25 }, { id: 'grenade', n: 1 }] },
+  },
+  {
+    id: 'trucker', title: 'El camionero', kind: 'hunt', place: 'camiones', guard: 'brute', guardName: 'El camionero',
+    clue: 'Un tacógrafo arrancado: «No salió de la cabina. Ahora ronda por los camiones».',
+    reward: { xp: 60, items: [{ id: 'fuel', n: 10 }, { id: 'rifleAmmo', n: 8 }] },
+  },
+  {
+    id: 'scrapman', title: 'El chatarrero', kind: 'hunt', place: 'desguace', guard: 'runner', guardName: 'El chatarrero',
+    clue: 'Una tarjeta de visita: «Compro todo». Detrás: «Corre entre los coches. No lo persigas a ciegas».',
+    reward: { xp: 40, items: [{ id: 'parts', n: 8 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'receptionist', title: 'La recepcionista', kind: 'hunt', place: 'oficinas', guard: 'spitter', guardName: 'La recepcionista',
+    clue: 'Una placa de «Recepción» quemada por ácido: «Sigue en su puesto».',
+    reward: { xp: 45, items: [{ id: 'chemicals', n: 10 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'boom', title: 'Detonadores', kind: 'kills', target: 'exploder', n: 3,
+    clue: 'Una señal de peligro: «Los hinchados revientan. Mejor de lejos».',
+    reward: { xp: 45, items: [{ id: 'grenade', n: 2 }] },
+  },
+  {
+    id: 'shift', title: 'Fin del turno', kind: 'kills', target: 'any', n: 20,
+    clue: 'Una ficha de fichar: «Turno de noche: 20 personas. Ninguna ha salido».',
+    reward: { xp: 45, items: [{ id: 'ammo', n: 45 }] },
+  },
+  {
+    id: 'wrecks', title: 'Piezas de desguace', kind: 'searches', target: 'wreck', n: 4,
+    clue: 'Una lista de piezas: «Alternadores, baterías… todo está en los coches apilados».',
+    reward: { xp: 35, items: [{ id: 'parts', n: 8 }, { id: 'battery', n: 1 }] },
+  },
+  {
+    id: 'machines', title: 'Las máquinas', kind: 'searches', target: 'machine', n: 3,
+    clue: 'Un manual de mantenimiento: «Revisar todas las máquinas de las naves».',
+    reward: { xp: 35, items: [{ id: 'parts', n: 10 }] },
+  },
+  {
+    id: 'stock', title: 'Inventario', kind: 'searches', target: 'shelf', n: 5,
+    clue: 'Una hoja de inventario a medias: «Faltan por contar las estanterías de las naves».',
+    reward: { xp: 30, items: [{ id: 'cloth', n: 10 }, { id: 'chemicals', n: 5 }] },
+  },
+  {
+    id: 'lockers', title: 'Las cajas fuertes', kind: 'searches', target: 'metalCrate', n: 2,
+    clue: 'Unas llaves con una etiqueta: «Cajas de seguridad. Naves y contenedores».',
+    reward: { xp: 40, items: [{ id: 'shells', n: 10 }, { id: 'rifleAmmo', n: 8 }] },
+  },
+];
+
+/** Historia del polígono: el último paso abre la comisaría central. */
+export const INDUSTRIAL_STORY: MissionDef[] = [
+  {
+    id: 'istory1', title: 'Historia: las oficinas', kind: 'reach', place: 'oficinas',
+    clue: 'La voz del walkie dijo que estaban en el polígono. Busca alguna pista en las oficinas.',
+    after: 'En una pizarra: «Nos llevamos la radio grande al taller de camiones. Falta una batería».',
+    reward: { xp: 70, items: [{ id: 'parts', n: 6 }] },
+  },
+  {
+    id: 'istory2', title: 'Historia: la batería del desguace', kind: 'fetch', place: 'desguace', item: 'q_truckbattery',
+    clue: 'Hace falta una batería de camión para la radio. En el desguace tiene que haber alguna.',
+    after: 'Con la batería, la radio del taller habla: «La comisaría central tiene armas, pero está cerrada con un código».',
+    reward: { xp: 90, items: [{ id: 'metal', n: 30 }, { id: 'fuel', n: 6 }] },
+  },
+  {
+    id: 'istory3', title: 'Historia: los códigos', kind: 'fetch', place: 'naveSur', item: 'q_codes', guard: 'brute', guardName: 'El encargado',
+    clue: 'El encargado tenía los códigos de acceso. Lo último que se sabe es que se encerró en el taller de camiones.',
+    after: 'Con los códigos se abre la armería de la comisaría central.',
+    reward: { xp: 140, items: [{ id: 'grenade', n: 2 }, { id: 'rifleAmmo', n: 16 }] },
+  },
+];

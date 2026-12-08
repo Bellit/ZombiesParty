@@ -28,6 +28,7 @@ import {
   costLabel,
   ZOMBIE_KINDS,
   EXPLODER,
+  BARREL,
   SPITTER,
   BOSS,
   VEHICLES,
@@ -2297,7 +2298,8 @@ export class World {
       for (let cx = Math.floor(x - r); cx <= Math.floor(x + r); cx++) {
         if (!this.inBounds(cx, cy) || this.distToCell(cx, cy, l, x, y) > r) continue;
         const i = this.idx(cx, cy, l);
-        if (this.objects.get(i)?.built) this.damageObject(i, dmg);
+        const o = this.objects.get(i);
+        if (o && (o.built || o.kind === 'barrel')) this.damageObject(i, dmg);
       }
     }
   }
@@ -2528,6 +2530,12 @@ export class World {
     this.events.push({ type: 'objectBroken', cx, cy, l, kind: o.kind });
     if (o.built) return;
     const kind = o.kind as LootKind;
+    // Un bidón revienta: daña todo alrededor y hace estallar los de al lado.
+    if (kind === 'barrel') {
+      this.blast(cx + 0.5, cy + 0.5, l, BARREL.radius, BARREL.playerDamage, BARREL.objectDamage, BARREL.zombieDamage, 'player');
+      if (this.raid) this.noise(cx + 0.5, cy + 0.5, l, 14);
+      return;
+    }
     // Las cajas de munición sueltas no vuelven: aparecen otras nuevas en cada pausa.
     if (kind !== 'ammoBox') this.depleted.set(i, { kind, back: this.wave + LOOT_RESPAWN.waves });
     this.dropLoot(kind, cx + 0.5, cy + 0.5, l);

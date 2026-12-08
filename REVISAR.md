@@ -301,9 +301,16 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 61. **Repetir misiones:** se queda así; cualquier misión puede volver a salir en cualquier salida.
 62. **Elegir zona:** con un mapa de zonas al pulsar E en la puerta de la base (abiertas y cerradas, con su peligro, duración y botín); luego, el equipo.
 
-### Dudas nuevas (E2)
-63. **Historia de la granja:** la he escrito yo (casona → walkie del establo → semillas del invernadero, que abren el polígono). ¿Te vale, o quieres cambiar algo de la historia?
-64. **El polígono:** ¿cómo lo imaginas? Por ejemplo: dos o tres naves grandes con estanterías altas y carretillas, un aparcamiento de camiones, y explosivos (bidones) que revientan con disparos.
+### Hecho (E2, segunda parte, 9-12-2026)
+- El polígono: naves, oficinas, camiones, contenedores y desguace en laberinto, bidones que explotan, coches apilados, 20 misiones y su historia (abre la comisaría central). Detalles en GDD-EXTRACCION.md.
+
+### Decisiones (repasadas el 9-12-2026)
+63. **Historia de la granja:** se queda así.
+64. **El polígono:** naves con estanterías altas, oficinas, aparcamiento de camiones y contenedores, bidones que explotan al dispararles (sirven contra los zombis y te pueden dañar), y al lado un desguace de coches apilados como laberinto, con mucho metal y chatarra. Unos 72 × 72.
+
+### Dudas nuevas (E2, segunda parte)
+65. **Comisaría central:** ¿cómo la imaginas? Por ejemplo: un edificio grande de 2–3 plantas (celdas, despachos, armería cerrada con los códigos), patio con coches patrulla y furgones, y brutos con chaleco (más duros).
+66. **Camiones:** en el aparcamiento del polígono los camiones son, de momento, los autobuses amarillos. ¿Dibujo camiones propios (cabina y remolque)?
 
 ## Ideas para más adelante
 
