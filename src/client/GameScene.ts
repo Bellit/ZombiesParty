@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FIRE_TRAP, GUNS, LOOT, MELEE, PICKUP_COLOR, PREP_TIME, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, FIRE_TRAP, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -21,6 +21,7 @@ import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { type Light, Lighting } from './lighting';
+import { loadProgress, type Progress, saveProgress, UNLOCKS, unlockedKeys, validOptions } from './progress';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -122,12 +123,18 @@ export class GameScene extends Phaser.Scene {
   private minimap: Minimap | null = null;
   private roofs!: Roofs;
   private ended = false;
+  /** Progreso guardado entre partidas y lo de esta partida para los récords. */
+  private progress!: Progress;
+  private unlockedBefore = new Set<string>();
+  private recordBefore = 0;
+  private runBest = 0;
+  private runSaved = false;
 
   constructor() {
     super('Game');
   }
 
-  create(data?: { baseId?: string }): void {
+  create(data?: { baseId?: string; options?: GameOptions }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     this.hud = this.registry.get('hud') as Hud;
     this.resetState();
@@ -152,15 +159,18 @@ export class GameScene extends Phaser.Scene {
     this.setupCamera();
 
     this.hud.onBuildKind = (k) => (this.buildKind = k);
+    this.progress = loadProgress();
     const bases = this.world.map.bases;
-    this.focusBase(bases[0].id, false);
+    const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
+    this.focusBase(data?.baseId ?? last.id, false);
     // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
-    if (data?.baseId) this.startGame(data.baseId);
+    if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
     else {
       this.hud.showMenu(
         bases,
+        this.progress,
         (id) => this.focusBase(id, true),
-        (id) => this.startGame(id),
+        (id, options) => this.startGame(id, options),
       );
     }
   }
@@ -189,6 +199,8 @@ export class GameScene extends Phaser.Scene {
     this.buildKind = 'barricade';
     this.pendingAction = null;
     this.ended = false;
+    this.runBest = 0;
+    this.runSaved = false;
     this.inputs.clear();
   }
 
@@ -532,8 +544,14 @@ export class GameScene extends Phaser.Scene {
     const baseId = this.world.base!.id;
     this.hud.showPause({
       resume: () => this.setPaused(false),
-      restart: () => this.scene.restart({ baseId }),
-      menu: () => this.scene.restart({}),
+      restart: () => {
+        this.finishRun(false);
+        this.scene.restart({ baseId, options: this.world.options });
+      },
+      menu: () => {
+        this.finishRun(false);
+        this.scene.restart({});
+      },
     });
   }
 
@@ -616,8 +634,10 @@ export class GameScene extends Phaser.Scene {
     else cam.centerOn(s.x, s.y + 60);
   }
 
-  private startGame(baseId: string): void {
-    this.world.start(baseId);
+  private startGame(baseId: string, options: GameOptions): void {
+    this.world.start(baseId, options);
+    this.unlockedBefore = unlockedKeys(this.progress);
+    this.recordBefore = (options.endless ? this.progress.bestEndless : this.progress.bestWave)[baseId] ?? 0;
     this.world.addPlayer(this.localId);
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
@@ -742,6 +762,10 @@ export class GameScene extends Phaser.Scene {
       }
       case 'weaponFound': {
         if (e.playerId !== this.localId) break;
+        if (!this.progress.weapons.includes(e.weapon)) {
+          this.progress.weapons.push(e.weapon);
+          saveProgress(this.progress);
+        }
         if (e.weapon in GUNS) {
           const g = GUNS[e.weapon as keyof typeof GUNS];
           this.hud.banner(`¡${g.label}!`, 'Cambia de arma con Q o la rueda del ratón');
@@ -793,9 +817,10 @@ export class GameScene extends Phaser.Scene {
         this.hud.banner(`Oleada ${e.wave}`, '¡Que vienen! Defiende la base', true);
         break;
       case 'prepStarted':
+        if (e.wave > 0) this.recordWave(e.wave);
         this.hud.banner(
           e.wave === 0 ? 'Prepárate' : `Oleada ${e.wave} superada`,
-          `Tienes ${PREP_TIME} s para saquear y fortificar`,
+          `Tienes ${this.world.prepTime} s para saquear y fortificar`,
         );
         break;
       case 'gameOver':
@@ -810,9 +835,40 @@ export class GameScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.buildMode = false;
-    this.time.delayedCall(1200, () =>
-      this.hud.showEnd(won, this.world.wave, this.world.kills, () => this.scene.restart({})),
+    if (won) this.recordWave(FINAL_WAVE);
+    this.finishRun(won);
+    const after = unlockedKeys(this.progress);
+    const kindLabel = { base: 'Base', difficulty: 'Dificultad', mode: 'Modo', weapon: 'Arma extra' };
+    const fresh = UNLOCKS.filter((u) => after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)).map(
+      (u) => `${kindLabel[u.kind]}: ${u.label}`,
     );
+    const best = Math.max(this.recordBefore, this.runBest);
+    this.time.delayedCall(1200, () =>
+      this.hud.showEnd(won, this.world.wave, this.world.kills, this.world.options.endless, best, this.runBest > this.recordBefore, fresh, () =>
+        this.scene.restart({}),
+      ),
+    );
+  }
+
+  /** Oleada superada: se guarda enseguida, para no perderla si se cierra la pestaña. */
+  private recordWave(wave: number): void {
+    const id = this.world.base!.id;
+    const table = this.world.options.endless ? this.progress.bestEndless : this.progress.bestWave;
+    this.runBest = Math.max(this.runBest, wave);
+    if (wave > (table[id] ?? 0)) table[id] = wave;
+    saveProgress(this.progress);
+  }
+
+  /** Al acabar (o abandonar) la partida: bajas y victorias, una sola vez. */
+  private finishRun(won: boolean): void {
+    if (this.runSaved || !this.world.base) return;
+    this.runSaved = true;
+    this.progress.kills += this.world.kills;
+    if (won) {
+      const d = this.world.options.difficulty;
+      this.progress.wins[d] = (this.progress.wins[d] ?? 0) + 1;
+    }
+    saveProgress(this.progress);
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {

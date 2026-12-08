@@ -92,8 +92,22 @@ El núcleo de la base como condición de derrota queda para más adelante (de mo
 - [x] Se construye en todas las plantas (barricadas en lo alto de la escalera, torretas arriba).
 - [x] Solo luchas contra lo que está en tu planta: disparos, golpes, torretas, explosiones y ácido no atraviesan los suelos.
 - [x] Vista: las plantas de encima de la tuya desaparecen; desde fuera se ve el edificio entero con su tejado.
-- Menús y desbloqueos entre partidas (más bases, armas, modo infinito tras ganar): en otra tanda.
+
+## Hito 5 — Menús y desbloqueos (en curso)
+Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. Va en tres tandas.
+
+**Tanda 1 (hecha)**
+- [x] Menú nuevo: eliges base, dificultad, modo y arma extra; ves tus logros y récords.
+- [x] Bases: se empieza solo con la gasolinera. Comisaría: superar la oleada 5. Bloque de pisos: superar la oleada 10.
+- [x] Dificultad: fácil (zombies con 70 % de vida, oleadas un 25 % más pequeñas, 120 s de preparación), normal (como ahora) y difícil (140 % de vida, oleadas un 30 % más grandes, 60 s). Difícil se abre al ganar en normal.
+- [x] Arma extra: siempre llevas pistola y bate, y puedes empezar con una más. Cada arma se abre la primera vez que la encuentras.
+- [x] Modo infinito: se abre al ganar. No hay final; cada 10 oleadas sale un jefe, cada vez más duro. Se guarda tu récord por base.
+- [x] Al acabar la partida se ven los récords y lo que acabas de desbloquear.
+
+**Tanda 2:** personajes, cada uno con una ventaja (policía, carpintero, mecánico, atleta, médica); mejoras permanentes pequeñas (más munición, rebuscar más rápido, más vida); aspectos.
+
+**Tanda 3:** vehículos (subir a un coche con E, conducir, atropellar; gasta gasolina y se rompe) y desafíos de partida (solo cuerpo a cuerpo, sin torretas, noche permanente...).
 
 ## Hitos siguientes (orientativo)
-5. Multijugador con Colyseus y salas con código.
-6. Arte definitivo, sonido y despliegue.
+6. Multijugador con Colyseus y salas con código.
+7. Arte definitivo, sonido y despliegue.

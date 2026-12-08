@@ -7,7 +7,6 @@ import {
   LOOT,
   LOOT_RESPAWN,
   PLAYER,
-  PREP_TIME,
   REPAIR_FRACTION,
   RESOURCE_LABEL,
   SPIKES,
@@ -29,6 +28,10 @@ import {
   EXPLODER,
   SPITTER,
   BOSS,
+  bossHp,
+  DEFAULT_OPTIONS,
+  DIFFICULTY,
+  type GameOptions,
 } from './constants';
 import { FlowField } from './flowfield';
 import type { BaseDef, MapDef } from './map';
@@ -97,6 +100,10 @@ export class World {
   readonly depleted = new Map<number, { kind: LootKind; back: number }>();
 
   private toSpawn = 0;
+  /** Zombies de la oleada en curso (para soltar al jefe a mitad). */
+  private waveTotal = 0;
+  /** Opciones de la partida elegidas en el menú. */
+  options: GameOptions = DEFAULT_OPTIONS;
   /** El jefe sale cuando se ha soltado la mitad de la última oleada. */
   private bossPending = false;
   private spawnTimer = 0;
@@ -119,10 +126,11 @@ export class World {
 
   // ---------------------------------------------------------------- partida
 
-  start(baseId: string): void {
+  start(baseId: string, options: GameOptions = DEFAULT_OPTIONS): void {
     const base = this.map.bases.find((b) => b.id === baseId);
     if (!base) throw new Error(`Base desconocida: ${baseId}`);
     this.base = base;
+    this.options = options;
     this.startPrep();
   }
 
@@ -150,8 +158,22 @@ export class World {
       hurtTimer: 0,
       search: null,
     };
+    // Arma extra elegida en el menú.
+    const extra = this.options.extraWeapon;
+    if (extra && extra in GUNS) {
+      const g = extra as GunId;
+      if (!p.guns.includes(g)) p.guns.push(g);
+      p.ammo[g] = Math.min(AMMO[g].max, p.ammo[g] + AMMO[g].withGun * 2);
+    } else if (extra) {
+      p.melees.push({ weapon: extra as MeleeId, dur: MELEE[extra as MeleeId].durability });
+    }
     this.players.set(id, p);
     return p;
+  }
+
+  /** Segundos de preparación entre oleadas con la dificultad elegida. */
+  get prepTime(): number {
+    return DIFFICULTY[this.options.difficulty].prepTime;
   }
 
   /** Zombies que faltan para acabar la oleada (vivos + por aparecer). */
@@ -193,7 +215,7 @@ export class World {
 
   private startPrep(): void {
     this.phase = 'prep';
-    this.timer = PREP_TIME;
+    this.timer = this.prepTime;
     for (const p of this.players.values()) {
       if (p.alive) p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOnPrep);
     }
@@ -272,9 +294,10 @@ export class World {
     this.wave++;
     this.phase = 'wave';
     this.timer = 0;
-    this.toSpawn = WAVES.baseCount + WAVES.countPerWave * this.wave;
+    this.waveTotal = Math.max(3, Math.round((WAVES.baseCount + WAVES.countPerWave * this.wave) * DIFFICULTY[this.options.difficulty].waveSize));
+    this.toSpawn = this.waveTotal;
     this.spawnTimer = 0;
-    this.bossPending = this.wave in BOSS.waves;
+    this.bossPending = this.options.endless ? this.wave % 10 === 0 : this.wave in BOSS.waves;
     for (const z of this.zombies) z.aggro = true;
     this.events.push({ type: 'waveStarted', wave: this.wave });
   }
@@ -302,7 +325,7 @@ export class World {
         this.toSpawn--;
       }
     }
-    if (this.bossPending && this.toSpawn <= Math.floor((WAVES.baseCount + WAVES.countPerWave * this.wave) / 2)) {
+    if (this.bossPending && this.toSpawn <= Math.floor(this.waveTotal / 2)) {
       this.bossPending = false;
       const s = this.rng.pick(this.waveSpawns());
       this.spawnZombie(s.x, s.y, true, 'boss');
@@ -310,7 +333,7 @@ export class World {
     }
     if (this.toSpawn > 0 || this.bossPending) return;
     if (!this.zombies.some((z) => z.fromWave)) {
-      if (this.wave >= FINAL_WAVE) {
+      if (this.wave >= FINAL_WAVE && !this.options.endless) {
         this.phase = 'won';
         this.events.push({ type: 'gameOver', won: true });
       } else {
@@ -780,7 +803,10 @@ export class World {
   private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker', level = 0): void {
     const w = Math.max(1, this.wave);
     const def = ZOMBIE_KINDS[kind];
-    const hp = kind === 'boss' ? (BOSS.waves[this.wave] ?? BOSS.waves[FINAL_WAVE]) : Math.round(ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1)));
+    const hp = Math.round(
+      (kind === 'boss' ? bossHp(this.wave) : ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1))) *
+        DIFFICULTY[this.options.difficulty].zombieHp,
+    );
     const speed = ZOMBIE.speed + Math.min(ZOMBIE.maxExtraSpeed, w * ZOMBIE.speedPerWave) + this.rng.range(0, 0.25);
     this.zombies.push({
       id: this.nextId++,

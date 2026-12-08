@@ -1,10 +1,30 @@
-import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, ZombieKind } from './types';
+import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, WeaponId, ZombieKind } from './types';
 
 /** Paso fijo de la simulación (60 Hz). */
 export const TICK = 1 / 60;
 /** Duración de la pausa entre oleadas, en segundos. */
 export const PREP_TIME = 90;
 export const FINAL_WAVE = 20;
+
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+/** Lo que cambia con la dificultad: vida de los zombies, tamaño de las oleadas y tiempo para prepararse. */
+export const DIFFICULTY: Record<Difficulty, { label: string; zombieHp: number; waveSize: number; prepTime: number }> = {
+  easy: { label: 'Fácil', zombieHp: 0.7, waveSize: 0.75, prepTime: 120 },
+  normal: { label: 'Normal', zombieHp: 1, waveSize: 1, prepTime: PREP_TIME },
+  hard: { label: 'Difícil', zombieHp: 1.4, waveSize: 1.3, prepTime: 60 },
+};
+
+/** Opciones elegidas en el menú antes de empezar. */
+export interface GameOptions {
+  difficulty: Difficulty;
+  /** Modo infinito: no hay oleada final. */
+  endless: boolean;
+  /** Arma con la que se empieza además de la pistola y el bate. */
+  extraWeapon: WeaponId | null;
+}
+
+export const DEFAULT_OPTIONS: GameOptions = { difficulty: 'normal', endless: false, extraWeapon: null };
 
 export const PLAYER = {
   speed: 4,
@@ -104,6 +124,11 @@ export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombi
 export const SPITTER = { range: 7, keepAway: 4.5, cooldown: 2.8, flight: 0.9, radius: 0.8, damage: 12, objectDamage: 10 };
 
 /** Jefes: oleada en la que salen (a mitad de oleada) y su vida. El de la 10 es un primer aviso, más flojo. */
+/** Vida del jefe en una oleada: las de la tabla y, en el modo infinito, 1200 más cada 10 oleadas. */
+export function bossHp(wave: number): number {
+  return BOSS.waves[wave] ?? 1400 + (wave / 10 - 1) * 1200;
+}
+
 export const BOSS = {
   waves: { 10: 1400, 20: 2600 } as Record<number, number>,
   stompEvery: 8,

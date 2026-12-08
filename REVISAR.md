@@ -121,6 +121,21 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 19. **Zombies de otras plantas:** sin aviso; no se ven hasta que subes.
 20. **Escaleras:** no se construye en el tramo; se tapan con una barricada arriba o al pie de la escalera.
 
+## Hito 5, tanda 1: menús y desbloqueos (8-12-2026)
+
+### Hecho
+- **Menú nuevo:** arriba eliges dificultad, modo (20 oleadas o infinito) y arma extra; debajo, las bases con tu récord. Lo bloqueado lleva candado y dice cómo se abre. El menú recuerda lo último que elegiste.
+- **Logros** (en «Logros y récords»), que se guardan en el navegador:
+  - superar la oleada 5 abre la comisaría, y la 10, el bloque de pisos;
+  - ganar una partida abre el modo infinito; ganar en normal, la dificultad difícil;
+  - cada arma (escopeta, rifle, hacha, machete) se abre como arma extra la primera vez que la encuentras.
+- **Dificultad:** fácil (zombies con 70 % de vida, oleadas un 25 % más pequeñas, 120 s para prepararse), normal y difícil (140 %, un 30 % más grandes, 60 s).
+- **Modo infinito:** sin final; un jefe cada 10 oleadas, con 1200 de vida más cada vez.
+- **Fin de partida:** dice si has batido el récord de la base y lo que acabas de desbloquear.
+
+### Dudas
+21. **Logros en fácil:** superar la oleada 5 o 10 en fácil también abre las bases. ¿Lo dejamos así o tiene que ser en normal o difícil?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

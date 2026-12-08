@@ -87,6 +87,8 @@ kbd {
 .menu-box {
   pointer-events: auto;
   width: min(760px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
   text-align: center;
 }
 
@@ -542,4 +544,148 @@ kbd {
   background:
     linear-gradient(#d9b44a, #d9b44a) bottom / 100% 3px no-repeat,
     linear-gradient(90deg, #2f8a4a 40%, #1f1f24 40% 60%, #2f8a4a 60%);
+}
+
+/* ---------- Opciones del menú, bases cerradas, logros */
+
+.menu-opts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 auto 16px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 3px solid var(--edge);
+}
+
+.opt-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.opt-title {
+  min-width: 7.5em;
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-dim);
+}
+
+.opt {
+  min-height: 36px;
+  padding: 4px 12px;
+  border: 2px solid var(--edge);
+  background: #2a3040;
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.opt[aria-pressed='true'] {
+  background: var(--accent);
+  color: #222;
+  font-weight: 700;
+}
+
+.opt:hover:not(:disabled),
+.opt:focus-visible {
+  outline: 2px solid var(--ink);
+}
+
+.opt:disabled {
+  color: var(--ink-dim);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.base-card .record {
+  margin: 8px 0 0;
+  font-size: 0.9rem;
+  color: var(--ink-dim);
+}
+
+.base-card.locked {
+  cursor: not-allowed;
+  filter: grayscale(0.8);
+  opacity: 0.75;
+}
+
+.base-card.locked .go {
+  color: var(--ink-dim);
+}
+
+.achievements ul {
+  list-style: none;
+  padding-left: 0;
+}
+
+.achievements .ach::before {
+  content: '🔒 ';
+}
+
+.achievements .ach.done {
+  color: var(--zombie);
+}
+
+.achievements .ach.done::before {
+  content: '✓ ';
+}
+
+#ach-count {
+  color: var(--accent);
+}
+
+.end-unlocks {
+  margin: 0 auto 18px;
+  padding: 0;
+  list-style: none;
+  font-size: 1.15rem;
+  color: var(--accent);
+  text-shadow: 2px 2px 0 var(--edge);
+  line-height: 1.6;
+}
+
+/* Menú más compacto: tres bases por fila cuando cabe. */
+#menu .menu-box {
+  width: min(960px, 100%);
+  scrollbar-width: thin;
+  scrollbar-color: var(--ink-dim) transparent;
+}
+
+#menu .base-list {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+#menu .base-card {
+  padding: 10px 12px 12px;
+}
+
+#menu .base-card h2 {
+  font-size: 1.25rem;
+  margin-bottom: 4px;
+}
+
+#menu .base-card ul {
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+#menu .tagline {
+  margin: 8px auto 12px;
+}
+
+#menu .base-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+#menu .base-card .go {
+  margin-top: auto;
+  padding-top: 8px;
 }

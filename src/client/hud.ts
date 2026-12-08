@@ -1,6 +1,7 @@
-import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, FINAL_WAVE, GUNS, MELEE, PREP_TIME } from '../sim/constants';
+import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
-import type { BuildKind, MeleeItem, PlayerState } from '../sim/types';
+import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
+import { achievements, isUnlocked, type Progress, saveProgress, unlockOf, type UnlockKind, validOptions } from './progress';
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -51,34 +52,155 @@ export class Hud {
     if (controls) $('pause-hint').before(controls.cloneNode(true));
   }
 
-  showMenu(bases: BaseDef[], onFocus: (id: string) => void, onChoose: (id: string) => void): void {
+  /**
+   * Menú principal: dificultad, modo y arma extra arriba; las bases debajo (las cerradas
+   * dicen cómo se abren); y los logros con los récords.
+   */
+  showMenu(
+    bases: BaseDef[],
+    progress: Progress,
+    onFocus: (id: string) => void,
+    onChoose: (id: string, options: GameOptions) => void,
+  ): void {
     $('end').hidden = true;
     $('pause').hidden = true;
     $('hud').hidden = true;
     $('menu').hidden = false;
+    const opts = validOptions(progress);
+    const save = () => {
+      progress.options = { ...opts };
+      saveProgress(progress);
+    };
+    const tagline = () => {
+      $('menu-tagline').textContent = `Elige dónde montar la base. Tendrás ${DIFFICULTY[opts.difficulty].prepTime} segundos entre oleadas para saquear el pueblo y fortificarte.`;
+    };
+    tagline();
+
+    // Opciones: grupos de botones; lo cerrado sale con candado y dice cómo se abre.
+    const box = $('menu-opts');
+    box.replaceChildren();
+    const group = <T extends string>(
+      title: string,
+      kind: UnlockKind,
+      items: { value: T; label: string }[],
+      selected: () => T,
+      pick: (v: T) => void,
+    ) => {
+      const row = document.createElement('div');
+      row.className = 'opt-group';
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', title);
+      const name = document.createElement('span');
+      name.className = 'opt-title';
+      name.textContent = title;
+      row.append(name);
+      const btns: [HTMLButtonElement, T][] = [];
+      const refresh = () => {
+        for (const [b, v] of btns) b.setAttribute('aria-pressed', String(v === selected()));
+      };
+      for (const it of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt';
+        const open = it.value === 'none' || isUnlocked(progress, kind, it.value);
+        b.textContent = open ? it.label : `🔒 ${it.label}`;
+        if (!open) {
+          b.disabled = true;
+          b.title = unlockOf(kind, it.value)?.how ?? '';
+          b.setAttribute('aria-label', `${it.label}: bloqueado. ${b.title}`);
+        }
+        b.addEventListener('click', () => {
+          pick(it.value);
+          refresh();
+          save();
+          tagline();
+        });
+        btns.push([b, it.value]);
+        row.append(b);
+      }
+      refresh();
+      box.append(row);
+    };
+    group<Difficulty>(
+      'Dificultad',
+      'difficulty',
+      (['easy', 'normal', 'hard'] as Difficulty[]).map((d) => ({ value: d, label: DIFFICULTY[d].label })),
+      () => opts.difficulty,
+      (v) => (opts.difficulty = v),
+    );
+    group<'normal' | 'endless'>(
+      'Modo',
+      'mode',
+      [
+        { value: 'normal', label: `${FINAL_WAVE} oleadas` },
+        { value: 'endless', label: 'Infinito' },
+      ],
+      () => (opts.endless ? 'endless' : 'normal'),
+      (v) => (opts.endless = v === 'endless'),
+    );
+    const weapons: WeaponId[] = ['shotgun', 'rifle', 'axe', 'machete'];
+    group<WeaponId | 'none'>(
+      'Arma extra',
+      'weapon',
+      [{ value: 'none', label: 'Ninguna' }, ...weapons.map((w) => ({ value: w, label: unlockOf('weapon', w)!.label }))],
+      () => opts.extraWeapon ?? 'none',
+      (v) => (opts.extraWeapon = v === 'none' ? null : v),
+    );
+
     const list = $('base-list');
     list.replaceChildren();
     for (const b of bases) {
+      const open = isUnlocked(progress, 'base', b.id);
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'base-card';
       const h = document.createElement('h2');
-      h.textContent = b.name;
+      h.textContent = open ? b.name : `🔒 ${b.name}`;
       const ul = document.createElement('ul');
       for (const p of b.pros) ul.append(li(p, 'pro'));
       for (const c of b.cons) ul.append(li(c, 'con'));
+      const best = progress.bestWave[b.id] ?? 0;
+      const endless = progress.bestEndless[b.id] ?? 0;
+      const rec = document.createElement('p');
+      rec.className = 'record';
+      const parts = [best ? `oleada ${best}` : '', endless ? `infinito, oleada ${endless}` : ''].filter(Boolean);
+      rec.textContent = parts.length ? `Récord: ${parts.join(' · ')}` : 'Sin récord todavía';
       const go = document.createElement('span');
       go.className = 'go';
-      go.textContent = 'Montar la base aquí ▸';
-      card.append(h, ul, go);
+      go.textContent = open ? 'Montar la base aquí ▸' : (unlockOf('base', b.id)?.how ?? 'Bloqueada');
+      card.append(h, ul, rec, go);
       card.addEventListener('mouseenter', () => onFocus(b.id));
       card.addEventListener('focus', () => onFocus(b.id));
-      card.addEventListener('click', () => {
-        card.blur();
-        onChoose(b.id);
-      });
+      if (open) {
+        card.addEventListener('click', () => {
+          card.blur();
+          progress.lastBase = b.id;
+          save();
+          onChoose(b.id, { ...opts });
+        });
+      } else {
+        card.classList.add('locked');
+        card.setAttribute('aria-disabled', 'true');
+      }
       list.append(card);
     }
+
+    // Logros y récords.
+    const ach = $('ach-list');
+    ach.replaceChildren();
+    const done = achievements().filter((u) => u.done(progress)).length;
+    $('ach-count').textContent = `${done}/${achievements().length}`;
+    const ul = document.createElement('ul');
+    for (const u of achievements()) {
+      const ok = u.done(progress);
+      const kind = { base: 'base', difficulty: 'dificultad', mode: 'modo', weapon: 'arma extra' }[u.kind];
+      const item = li(`${u.how} → ${kind}: ${u.label}`, ok ? 'ach done' : 'ach');
+      ul.append(item);
+    }
+    const tot = document.createElement('p');
+    const wins = Object.values(progress.wins).reduce((a, b) => a + (b ?? 0), 0);
+    tot.textContent = `Zombies eliminados en total: ${progress.kills} · Partidas ganadas: ${wins}`;
+    ach.append(ul, tot);
   }
 
   startGame(): void {
@@ -101,11 +223,16 @@ export class Hud {
     $('pause').hidden = true;
   }
 
-  showEnd(won: boolean, wave: number, kills: number, onRestart: () => void): void {
+  /** Fin de la partida: resultado, récord de la base y lo que se acaba de desbloquear. */
+  showEnd(won: boolean, wave: number, kills: number, endless: boolean, record: number, newRecord: boolean, unlocked: string[], onRestart: () => void): void {
     $('end-title').textContent = won ? '¡Habéis sobrevivido!' : 'Te han devorado';
+    const rec = newRecord ? ' ¡Nuevo récord!' : ` Récord: ${record}.`;
     $('end-text').textContent = won
       ? `Llegó el rescate tras ${FINAL_WAVE} oleadas. Zombies eliminados: ${kills}.`
-      : `Aguantaste hasta la oleada ${wave}. Zombies eliminados: ${kills}.`;
+      : `Aguantaste hasta la oleada ${wave}${endless ? ' (infinito)' : ''}. Zombies eliminados: ${kills}.${rec}`;
+    const ul = $('end-unlocks');
+    ul.replaceChildren(...unlocked.map((u) => li(`¡Desbloqueado! ${u}`, 'unlock')));
+    ul.hidden = unlocked.length === 0;
     $('end').hidden = false;
     const btn = $<HTMLButtonElement>('restart');
     btn.onclick = () => onRestart();
@@ -146,10 +273,10 @@ export class Hud {
     if (world.phase === 'prep') {
       const next = world.wave + 1;
       this.set('phase-label', `Oleada ${next} en ${Math.ceil(world.timer)} s`);
-      this.style('timer-fill', 'transform', `scaleX(${world.timer / PREP_TIME})`);
+      this.style('timer-fill', 'transform', `scaleX(${world.timer / world.prepTime})`);
       label.classList.remove('wave');
     } else if (world.phase === 'wave') {
-      this.set('phase-label', `Oleada ${world.wave}/${FINAL_WAVE} · quedan ${world.waveRemaining}`);
+      this.set('phase-label', `Oleada ${world.wave}${world.options.endless ? '' : '/' + FINAL_WAVE} · quedan ${world.waveRemaining}`);
       this.style('timer-fill', 'transform', 'scaleX(0)');
       label.classList.add('wave');
     }

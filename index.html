@@ -17,7 +17,8 @@
       <section id="menu" class="panel-screen" aria-labelledby="menu-title">
         <div class="menu-box">
           <p class="logo" id="menu-title">Zombies<span>Party</span></p>
-          <p class="tagline">Elige dónde montar la base. Tendrás 90 segundos entre oleadas para saquear el pueblo y fortificarte.</p>
+          <p class="tagline" id="menu-tagline">Elige dónde montar la base. Tendrás 90 segundos entre oleadas para saquear el pueblo y fortificarte.</p>
+          <div id="menu-opts" class="menu-opts"></div>
           <div id="base-list" class="base-list"></div>
           <details class="controls">
             <summary>Controles</summary>
@@ -30,6 +31,10 @@
               <li><kbd>B</kbd> modo construcción · <kbd>1</kbd>–<kbd>7</kbd> elegir defensa · <kbd>Clic</kbd> construir, reparar o recargar · <kbd>Clic derecho</kbd> derribar</li>
               <li><kbd>Esc</kbd> pausa (o salir del modo construcción)</li>
             </ul>
+          </details>
+          <details class="controls achievements">
+            <summary>Logros y récords <span id="ach-count"></span></summary>
+            <div id="ach-list"></div>
           </details>
         </div>
       </section>
@@ -88,6 +93,7 @@
         <div class="menu-box">
           <p class="logo" id="end-title"></p>
           <p id="end-text" class="tagline"></p>
+          <ul id="end-unlocks" class="end-unlocks" hidden></ul>
           <button type="button" id="restart" class="btn">Volver a jugar</button>
         </div>
       </section>
