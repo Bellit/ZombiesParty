@@ -569,6 +569,7 @@ export class Hud {
   startGame(): void {
     $('menu').hidden = true;
     $('pause').hidden = true;
+    $('end').hidden = true;
     $('hud').hidden = false;
     $('hud').classList.remove('home');
     this.bag.hideAll();
