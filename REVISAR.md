@@ -232,6 +232,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 33. **Casas derrumbadas:** paredes más bajas y rotas, sin ventanas (4 dibujos distintos). Hecho.
 34. **Pesos y ruidos:** ¿se dejan así y se ajustan al jugar?
 
+## Experiencia y habilidades (8-12-2026)
+
+### Hecho
+- Experiencia en las salidas (bajas, rebuscar, desmontar, volver), niveles y 6 habilidades de 3 niveles: Manos rápidas, Sigilo, Mula de carga, Aguante, Primeros auxilios y Manitas (desmontar en la salida). Detalles en GDD-EXTRACCION.md.
+
+### Dudas (lo decidí yo para avanzar; se puede cambiar)
+35. **Experiencia al morir:** se guarda toda. ¿O solo la mitad, para que morir duela más?
+36. **Experiencia compartida:** en cooperativo, las bajas dan experiencia a todos los vivos (rebuscar y desmontar, solo a quien lo hace). ¿Bien así?
+37. **Habilidades solo en las salidas:** el asedio sigue con sus mejoras por bajas (munición, rebuscar, vida). ¿Unificamos las dos cosas más adelante?
+38. **Cuánta experiencia y cuánto cuesta cada nivel:** ¿se deja y se ajusta al jugar?
+39. **Reiniciar habilidades:** ahora los puntos gastados no se recuperan. ¿Hace falta un botón para repartirlos de nuevo?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -1245,3 +1245,39 @@ button.loot-row:focus-visible {
 .quick-info.heavy {
   color: var(--accent);
 }
+
+/* ---------- Habilidades (tarjeta del menú de salidas) */
+
+.skill-card .xp-bar {
+  height: 10px;
+  border: 2px solid var(--edge);
+  background: #2a3040;
+  margin: 2px 0 4px;
+}
+
+.skill-card .xp-bar span {
+  display: block;
+  height: 100%;
+  background: #a678e8;
+  transform-origin: left;
+}
+
+.skill-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: 8px;
+  margin-top: 6px;
+}
+
+.skill-row .opt {
+  padding: 0 8px;
+  min-width: 28px;
+}
+
+.skill-desc {
+  grid-column: 1 / -1;
+  color: var(--muted, #aab3c5);
+  font-size: 0.8rem;
+  line-height: 1.2;
+}

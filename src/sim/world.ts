@@ -53,7 +53,7 @@ import {
   bagRoom,
   bagStacks,
   bagWeight,
-  BAGS,
+  bagMaxWeight,
   weightSpeed,
   fullDur,
   gunItem,
@@ -62,6 +62,7 @@ import {
   rowAccepts,
 } from './items';
 import { FlowField } from './flowfield';
+import { TINKER, XP } from './skills';
 import { DEFAULT_LOADOUT, type Loadout, modsFor } from './characters';
 import type { BaseDef, MapDef } from './map';
 import { Rng } from './rng';
@@ -248,7 +249,7 @@ export class World {
 
   addPlayer(id: string, loadout: Loadout = DEFAULT_LOADOUT): PlayerState {
     const s = this.raid?.entry ?? this.base?.spawn ?? { x: this.width / 2, y: this.height / 2 };
-    const mods = modsFor(loadout);
+    const mods = modsFor(loadout, this.raid !== null);
     const p: PlayerState = {
       id,
       character: loadout.character,
@@ -283,10 +284,11 @@ export class World {
       using: null,
       searchLatch: false,
       fullCd: 0,
+      xp: 0,
     };
     // En una salida, el equipo gratis: riñonera con unas balas, pistola y bate.
     if (this.raid) {
-      p.bag = newBag('fanny');
+      p.bag = newBag('fanny', mods.carry);
       bagAdd(p.bag, { id: 'ammo', n: RAID.freeAmmo });
       this.syncBag(p);
     }
@@ -315,7 +317,7 @@ export class World {
    * pistola; el bate va siempre.
    */
   equipRaid(p: PlayerState, kit: RaidKit): void {
-    p.bag = newBag(kit.bag);
+    p.bag = newBag(kit.bag, p.mods.carry);
     bagAdd(p.bag, { id: 'ammo', n: RAID.freeAmmo });
     for (const s of kit.items) bagAdd(p.bag, { ...s });
     p.guns = [kit.gun ?? 'pistol'];
@@ -389,7 +391,7 @@ export class World {
   private bagFull(p: PlayerState): void {
     if (p.fullCd > 0) return;
     p.fullCd = 2.5;
-    const heavy = p.bag && bagWeight(p.bag) > BAGS[p.bag.kind].maxWeight - 1;
+    const heavy = p.bag && bagWeight(p.bag) > bagMaxWeight(p.bag) - 1;
     this.events.push({
       type: 'actionFailed',
       playerId: p.id,
@@ -483,10 +485,10 @@ export class World {
           this.noise(e.x, e.y, e.l, NOISE.melee);
           break;
         case 'objectHit':
-          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.hit);
+          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.hit * this.quietAt(e.cx + 0.5, e.cy + 0.5, e.l));
           break;
         case 'objectBroken':
-          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.broken);
+          this.noise(e.cx + 0.5, e.cy + 0.5, e.l, NOISE.broken * this.quietAt(e.cx + 0.5, e.cy + 0.5, e.l));
           break;
         case 'explosion':
           this.noise(e.x, e.y, e.l, NOISE.explosion);
@@ -632,6 +634,7 @@ export class World {
       if (p.extract >= RAID.extractTime) {
         if (exit.fuel > 0) p.inventory.fuel -= exit.fuel;
         if (p.vehicle !== null) this.leaveVehicle(p);
+        this.gainXp(p, XP.extract);
         p.extracted = true;
         p.alive = false;
         p.search = null;
@@ -900,7 +903,7 @@ export class World {
           return;
         }
         const c = CONSUMABLE[s.id as 'food' | 'fruit' | 'bandage' | 'adrenaline'];
-        p.using = { row, i, id: s.id, t: 0, total: c.use };
+        p.using = { row, i, id: s.id, t: 0, total: s.id === 'bandage' ? c.use / p.mods.medic : c.use };
         return;
       }
       case 'armor': {
@@ -940,7 +943,7 @@ export class World {
         const bag = p.bag!;
         const kind = s.id as BagId;
         list[i] = null;
-        const next = newBag(kind);
+        const next = newBag(kind, bag.carry);
         const old = bag.kind;
         // Todo lo de la vieja pasa a la nueva (y la vieja, dentro, si no es la riñonera).
         const all = [...bag.slots, ...bag.quick].filter((x): x is ItemStack => x !== null);
@@ -957,12 +960,18 @@ export class World {
         this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
         return;
       }
+      case 'junk': {
+        // Con la habilidad Manitas se desmonta aquí mismo (lleva un rato y hace ruido).
+        if (this.raid && p.mods.tinker > 0 && !p.using) {
+          p.using = { row, i, id: s.id, t: 0, total: TINKER[p.mods.tinker].time };
+          return;
+        }
+        if (p.using) return;
+        this.events.push({ type: 'actionFailed', playerId: p.id, reason: `${def.label}: se desmonta en la base (o aquí, con la habilidad Manitas)` });
+        return;
+      }
       default:
-        this.events.push({
-          type: 'actionFailed',
-          playerId: p.id,
-          reason: def.kind === 'junk' ? `${def.label}: se desmonta en la base` : `${def.label}: no se usa así`,
-        });
+        this.events.push({ type: 'actionFailed', playerId: p.id, reason: `${def.label}: no se usa así` });
     }
   }
 
@@ -970,6 +979,9 @@ export class World {
   private updateUsing(p: PlayerState, dt: number): void {
     const u = p.using;
     if (!u) return;
+    const junk = ITEMS[u.id].kind === 'junk';
+    // Desmontar hace ruido al empezar y cada segundo.
+    if (junk && this.raid && (u.t === 0 || Math.floor(u.t) !== Math.floor(u.t + dt))) this.noise(p.x, p.y, p.level, TINKER[p.mods.tinker].noise);
     u.t += dt;
     if (u.t < u.total) return;
     p.using = null;
@@ -978,14 +990,57 @@ export class World {
     if (!list || !s || s.id !== u.id) return;
     s.n--;
     if (s.n <= 0) list[u.i] = null;
+    if (junk) {
+      this.finishDismantle(p, u.id);
+      return;
+    }
     const c = CONSUMABLE[u.id as 'food' | 'fruit' | 'bandage' | 'adrenaline'];
+    const heal = c.heal * p.mods.medic;
     if (c.over > 0) {
-      p.regen = { rate: c.heal / c.over, t: c.over };
+      p.regen = { rate: heal / c.over, t: c.over };
     } else {
-      p.hp = Math.min(p.maxHp, p.hp + c.heal);
+      p.hp = Math.min(p.maxHp, p.hp + heal);
     }
     if ('time' in c) p.boostT = c.time;
     this.events.push({ type: 'itemUsed', playerId: p.id, item: u.id });
+  }
+
+  /** Desmontar un trasto en la salida: según Manitas, sacas una parte de los materiales. */
+  private finishDismantle(p: PlayerState, id: ItemId): void {
+    const share = TINKER[p.mods.tinker].share;
+    const got: ItemStack[] = [];
+    for (const [r, n] of Object.entries(ITEMS[id].parts ?? {}) as [Resource, number][]) {
+      const k = Math.floor(n * share + 1e-6);
+      if (k > 0) got.push({ id: r, n: k });
+    }
+    // Al menos algo sale siempre.
+    if (got.length === 0) {
+      const first = Object.keys(ITEMS[id].parts ?? {})[0] as Resource | undefined;
+      if (first) got.push({ id: first, n: 1 });
+    }
+    for (const g of got) {
+      const left = bagAdd(p.bag!, { ...g });
+      if (left > 0) this.dropItem({ id: g.id, n: left }, p.x, p.y, p.level, 0.8);
+    }
+    this.syncBag(p);
+    this.gainXp(p, XP.dismantle);
+    this.events.push({ type: 'itemUsed', playerId: p.id, item: id });
+  }
+
+  /** Suma experiencia de la salida y lo avisa (el número sale flotando donde pasó). */
+  private gainXp(p: PlayerState, n: number, x = p.x, y = p.y, l = p.level): void {
+    if (!this.raid || n <= 0) return;
+    p.xp += n;
+    this.events.push({ type: 'xp', playerId: p.id, n, x, y, l });
+  }
+
+  /** Cuánto se oye romper algo ahí: menos si hay cerca alguien con Sigilo. */
+  private quietAt(x: number, y: number, l: number): number {
+    let q = 1;
+    for (const p of this.players.values()) {
+      if (p.alive && p.level === l && Math.hypot(p.x - x, p.y - y) < 2.5) q = Math.min(q, p.mods.quiet);
+    }
+    return q;
   }
 
   private throwGrenade(p: PlayerState): void {
@@ -1225,7 +1280,7 @@ export class World {
         return;
       }
       // En una salida, rebuscar hace ruido cada segundo (forzar una caja de metal, mucho).
-      const loud = LOOT[o.kind as LootKind].noise ?? 0;
+      const loud = (LOOT[o.kind as LootKind].noise ?? 0) * p.mods.quiet;
       if (this.raid && loud > 0 && !o.searched && Math.floor(p.search.t) !== Math.floor(p.search.t + dt)) this.noise(cx + 0.5, cy + 0.5, l, loud);
       if (this.raid && loud > 0 && !o.searched && p.search.t === 0) this.noise(cx + 0.5, cy + 0.5, l, loud);
       p.search.t += dt;
@@ -1248,7 +1303,10 @@ export class World {
     p.searchLatch = true;
     // En una salida se abre una ventana con lo que hay y eliges qué coger.
     if (this.raid) {
-      if (!o.searched) o.contents = this.rollContents(kind, p);
+      if (!o.searched) {
+        o.contents = this.rollContents(kind, p);
+        this.gainXp(p, kind === 'metalCrate' ? XP.metalCrate : XP.search);
+      }
       o.searched = true;
       this.events.push({ type: 'searched', playerId: p.id, cx, cy, l: p.level, kind });
       return;
@@ -2178,6 +2236,7 @@ export class World {
     this.events.push({ type: 'zombieHit', x: z.x, y: z.y, l: z.level });
     if (z.hp <= 0) {
       this.kills++;
+      if (this.raid) for (const p of this.players.values()) if (p.alive) this.gainXp(p, XP.kill[z.kind], z.x, z.y, z.level);
       this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind, by });
       if (z.kind === 'exploder') this.explode(z);
       if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y, z.level);

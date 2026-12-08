@@ -14,6 +14,7 @@ import {
 } from '../sim/types';
 import { type RaidKit, World } from '../sim/world';
 import { CONSUMABLE, ITEM_COLOR, ITEMS, type ItemId, mergeStacks } from '../sim/items';
+import { freeSkillPoints, levelOf } from '../sim/skills';
 import { ICON_URL, showLoadout } from './inventory';
 import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
@@ -149,6 +150,8 @@ export class GameScene extends Phaser.Scene {
   private recordBefore = 0;
   private runBest = 0;
   private runSaved = false;
+  /** Líneas de experiencia para la pantalla final de la salida. */
+  private xpLines: string[] = [];
 
   constructor() {
     super('Game');
@@ -941,6 +944,19 @@ export class GameScene extends Phaser.Scene {
         this.floatText(s.x, s.y - 20, `+${e.amount} ${name}`, color);
         break;
       }
+      case 'xp': {
+        if (e.playerId !== this.localId) break;
+        const s = this.scr(e.x, e.y, e.l);
+        this.floatText(s.x + 14, s.y - 40, `+${e.n} exp`, '#c9a0ff');
+        const p = this.world.players.get(this.localId);
+        const total = this.progress.xp + (p?.xp ?? 0);
+        const now = levelOf(total).level;
+        if (now > levelOf(total - e.n).level) {
+          sound.play('unlock');
+          this.hud.banner(`¡Nivel ${now}!`, 'Ganas un punto de habilidad: gástalo en la base');
+        }
+        break;
+      }
       case 'searched': {
         if (e.playerId === this.localId) sound.play('searched');
         // En una salida se abre la ventana con lo que hay dentro.
@@ -1144,7 +1160,9 @@ export class GameScene extends Phaser.Scene {
     );
     if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
     this.time.delayedCall(1200, () =>
-      this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, fresh, () => this.scene.restart({})),
+      this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, [...this.xpLines, ...fresh.map((u) => `¡Desbloqueado! ${u}`)], () =>
+        this.scene.restart({}),
+      ),
     );
   }
 
@@ -1173,6 +1191,17 @@ export class GameScene extends Phaser.Scene {
       const haul = this.haulOf(won);
       if (haul) addHaul(this.progress.stash, haul);
       if (won) this.progress.raids.extracted++;
+      // La experiencia se guarda siempre, también si mueres.
+      const gained = this.world.players.get(this.localId)?.xp ?? 0;
+      const before = levelOf(this.progress.xp).level;
+      this.progress.xp += gained;
+      const after = levelOf(this.progress.xp);
+      this.xpLines = [];
+      if (gained > 0) this.xpLines.push(`+${gained} de experiencia · nivel ${after.level} (${after.into} / ${after.need})`);
+      if (after.level > before) {
+        const pts = freeSkillPoints(this.progress.xp, this.progress.skills);
+        this.xpLines.push(`¡Subes al nivel ${after.level}! ${pts === 1 ? 'Tienes 1 punto' : `Tienes ${pts} puntos`} de habilidad para gastar`);
+      }
       saveProgress(this.progress);
       return haul;
     }
@@ -1680,6 +1709,11 @@ export class GameScene extends Phaser.Scene {
       const s = this.scr(p.x, p.y, p.level);
       bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);
       return;
+    }
+    // Comiendo, vendándote o desmontando algo: la barra en naranja.
+    if (p.using && p.using.total > 0.2) {
+      const s = this.scr(p.x, p.y, p.level);
+      bar(s.x, s.y - 52, 34, p.using.t / p.using.total, 0xe6a04a);
     }
     if (p.vehicle !== null) return;
     const target = this.world.searchTarget(p);

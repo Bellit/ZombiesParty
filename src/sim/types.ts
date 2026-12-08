@@ -142,6 +142,8 @@ export interface PlayerState {
   searchLatch: boolean;
   /** Para no repetir el aviso de mochila llena. */
   fullCd: number;
+  /** Experiencia ganada en esta salida. */
+  xp: number;
 }
 
 export type VehicleKind = 'car' | 'moto';
@@ -352,6 +354,8 @@ export type GameEvent =
   | { type: 'dusk' }
   | { type: 'hordeStarted' }
   | { type: 'extracted'; playerId: string; exit: string }
+  /** Experiencia ganada (en una salida). */
+  | { type: 'xp'; playerId: string; n: number; x: number; y: number; l: number }
   | { type: 'gameOver'; won: boolean };
 
 export interface ActionCheck {

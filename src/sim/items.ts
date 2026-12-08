@@ -37,6 +37,8 @@ export interface Bag {
   quick: (ItemStack | null)[];
   /** Bolsillo seguro: lo que haya aquí no se pierde al morir. */
   pocket: (ItemStack | null)[];
+  /** Peso extra que aguanta (habilidad Mula de carga): 1 = normal. */
+  carry?: number;
 }
 
 /** Casillas, casillas de uso rápido y peso máximo (kg) de cada mochila. */
@@ -72,7 +74,7 @@ export function bagWeight(bag: Bag): number {
 
 /** Velocidad según el peso: normal hasta el 70 % y luego más lento, hasta un 60 % al tope. */
 export function weightSpeed(bag: Bag): number {
-  const f = bagWeight(bag) / BAGS[bag.kind].maxWeight;
+  const f = bagWeight(bag) / bagMaxWeight(bag);
   if (f <= WEIGHT_SLOW_FROM) return 1;
   const k = Math.min(1, (f - WEIGHT_SLOW_FROM) / (1 - WEIGHT_SLOW_FROM));
   return 1 - (1 - WEIGHT_SLOWEST) * k;
@@ -148,9 +150,15 @@ export const isConsumable = (id: ItemId): id is ConsumableId => ITEMS[id].kind =
 export const gunItem = (g: GunId): ItemId => `gun_${g}`;
 export const meleeItem = (m: MeleeId): ItemId => `melee_${m}`;
 
-export function newBag(kind: BagId): Bag {
+/** Peso que aguanta la mochila (con la habilidad Mula de carga). */
+export function bagMaxWeight(bag: Bag): number {
+  return Math.round(BAGS[bag.kind].maxWeight * (bag.carry ?? 1) * 10) / 10;
+}
+
+export function newBag(kind: BagId, carry = 1): Bag {
   return {
     kind,
+    carry,
     slots: Array(BAGS[kind].slots).fill(null),
     quick: Array(BAGS[kind].quick).fill(null),
     pocket: Array(POCKET_SLOTS).fill(null),
@@ -171,7 +179,7 @@ export function bagCount(bag: Bag, id: ItemId): number {
 export function bagAdd(bag: Bag, stack: ItemStack): number {
   const def = ITEMS[stack.id];
   // Lo que no quepa por peso se queda fuera.
-  const spare = BAGS[bag.kind].maxWeight - bagWeight(bag);
+  const spare = bagMaxWeight(bag) - bagWeight(bag);
   const byWeight = Math.max(0, Math.floor(spare / WEIGHT[stack.id] + 1e-6));
   const over = Math.max(0, stack.n - byWeight);
   let left = stack.n - over;

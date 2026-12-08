@@ -2,7 +2,7 @@
  * Mochila en pantalla: barra de uso rápido, la mochila abierta (Tab), la ventana de
  * rebuscar y la pantalla de equipo antes de salir. Todo en HTML, como el resto del HUD.
  */
-import { CONSUMABLE } from '../sim/items';
+import { bagMaxWeight, CONSUMABLE } from '../sim/items';
 import { MELEE } from '../sim/constants';
 import {
   ARMOR,
@@ -48,7 +48,7 @@ const meleeDur = (m: MeleeId) => MELEE[m].durability;
 export function weightText(bag: Bag): string {
   const w = bagWeight(bag);
   const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
-  return `${fmt(w)} / ${BAGS[bag.kind].maxWeight} kg${weightSpeed(bag) < 1 ? ' · lento' : ''}`;
+  return `${fmt(w)} / ${fmt(bagMaxWeight(bag))} kg${weightSpeed(bag) < 1 ? ' · lento' : ''}`;
 }
 
 /** «Hacha 64 %», «Balas ×45». */

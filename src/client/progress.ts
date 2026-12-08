@@ -1,3 +1,4 @@
+import type { Skills } from '../sim/skills';
 import { AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, WeaponId } from '../sim/types';
@@ -50,6 +51,9 @@ export interface Progress {
   stash: Stash;
   /** Salidas hechas y de cuántas has vuelto. */
   raids: { played: number; extracted: number };
+  /** Experiencia total de las salidas y habilidades compradas con ella. */
+  xp: number;
+  skills: Skills;
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -150,6 +154,8 @@ function empty(): Progress {
     looks: {},
     stash: emptyStash(),
     raids: { played: 0, extracted: 0 },
+    xp: 0,
+    skills: {},
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };
@@ -284,7 +290,7 @@ export function loadoutOf(p: Progress): Loadout {
   const character = isUnlocked(p, 'character', p.character) ? p.character : 'survivor';
   const upgrades = { ...p.upgrades };
   for (const u of UPGRADE_ORDER) upgrades[u] = Math.max(0, Math.min(UPGRADE_MAX, upgrades[u]));
-  return { character, upgrades, look: lookFor(p, character) };
+  return { character, upgrades, look: lookFor(p, character), skills: { ...p.skills } };
 }
 
 export { CHARACTER_ORDER };

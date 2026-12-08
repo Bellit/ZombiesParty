@@ -4,6 +4,7 @@ import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
+import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import {
   achievements,
   CHARACTER_ORDER,
@@ -326,7 +327,7 @@ export class Hud {
       const sh = document.createElement('h2');
       sh.textContent = 'Almacén de la base';
       stash.append(sh, stashList(progress.stash));
-      list.append(card, stash);
+      list.append(card, stash, skillCard(progress));
     }
     for (const b of raid ? [] : bases) {
       const open = isUnlocked(progress, 'base', b.id);
@@ -580,7 +581,7 @@ export class Hud {
   }
 
   /** Fin de una salida: si has vuelto, lo que traes; si no, lo que has perdido. */
-  showRaidEnd(escaped: boolean, exit: string, kills: number, haul: Haul | null, unlocked: string[], onBack: () => void): void {
+  showRaidEnd(escaped: boolean, exit: string, kills: number, haul: Haul | null, notes: string[], onBack: () => void): void {
     this.bag.hideAll();
     $('end-title').textContent = escaped ? '¡Has vuelto!' : 'Te han devorado';
     const saved = haul && haul.items.length > 0;
@@ -593,7 +594,7 @@ export class Hud {
       const list = stashList(haul);
       items.push(...[...list.children].map((c) => c as HTMLElement));
     }
-    items.push(...unlocked.map((u) => li(`¡Desbloqueado! ${u}`, 'unlock')));
+    items.push(...notes.map((u) => li(u, 'unlock')));
     ul.replaceChildren(...items);
     ul.hidden = items.length === 0;
     $('end').hidden = false;
@@ -742,6 +743,67 @@ export class Hud {
 
 /** Botón que pide confirmación: el primer clic cambia el texto y el segundo ejecuta la acción. */
 /** Lista de lo que hay en el almacén (o de lo traído de una salida). */
+/** Tarjeta del menú: nivel, experiencia y habilidades (se compran con los puntos de nivel). */
+function skillCard(progress: Progress): HTMLElement {
+  const box = document.createElement('div');
+  box.className = 'base-card stash-card skill-card';
+  const render = () => {
+    const lv = levelOf(progress.xp);
+    const free = freeSkillPoints(progress.xp, progress.skills);
+    const h = document.createElement('h2');
+    h.textContent = `Habilidades · nivel ${lv.level}`;
+    const bar = document.createElement('div');
+    bar.className = 'xp-bar';
+    bar.setAttribute('role', 'progressbar');
+    bar.setAttribute('aria-label', 'Experiencia hasta el siguiente nivel');
+    bar.setAttribute('aria-valuemin', '0');
+    bar.setAttribute('aria-valuemax', String(lv.need));
+    bar.setAttribute('aria-valuenow', String(lv.into));
+    const fill = document.createElement('span');
+    fill.style.transform = `scaleX(${lv.into / lv.need})`;
+    bar.append(fill);
+    const info = document.createElement('p');
+    info.className = 'record';
+    info.textContent = `${lv.into} / ${lv.need} de experiencia · ${free > 0 ? `${free} punto${free > 1 ? 's' : ''} por gastar` : 'se gana con bajas, rebuscando y volviendo'}`;
+    const rows = document.createElement('div');
+    for (const s of SKILL_ORDER) {
+      const r = rank(progress.skills, s);
+      const row = document.createElement('div');
+      row.className = 'skill-row';
+      const t = document.createElement('span');
+      t.className = 'skill-name';
+      t.textContent = SKILLS[s].label;
+      const pips = document.createElement('span');
+      pips.className = 'pips';
+      pips.setAttribute('aria-label', `Nivel ${r} de ${SKILL_MAX}`);
+      for (let i = 0; i < SKILL_MAX; i++) {
+        const pip = document.createElement('span');
+        pip.className = i < r ? 'pip on' : 'pip';
+        pips.append(pip);
+      }
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      b.textContent = '+';
+      b.setAttribute('aria-label', `Subir ${SKILLS[s].label.toLowerCase()}`);
+      b.disabled = free <= 0 || r >= SKILL_MAX;
+      b.addEventListener('click', () => {
+        progress.skills[s] = r + 1;
+        saveProgress(progress);
+        render();
+      });
+      const d = document.createElement('small');
+      d.className = 'skill-desc';
+      d.textContent = r >= SKILL_MAX ? `${SKILLS[s].ranks[SKILL_MAX - 1]} (al máximo)` : `${r > 0 ? 'Siguiente: ' : ''}${SKILLS[s].ranks[r]}`;
+      row.append(t, pips, b, d);
+      rows.append(row);
+    }
+    box.replaceChildren(h, bar, info, rows);
+  };
+  render();
+  return box;
+}
+
 function stashList(s: Stash | Haul): HTMLElement {
   const lines: string[] = [];
   const stacks: ItemStack[] = 'gear' in s ? [...(Object.entries(s.items) as [ItemId, number][]).map(([id, n]) => ({ id, n })), ...s.gear] : s.items;

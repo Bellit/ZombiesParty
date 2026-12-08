@@ -72,9 +72,22 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
   - Caja de metal 5 s, a 9: munición, granadas, adrenalina, vendas, herramientas; rara vez chaleco.
   Coches y autobuses se oyen a 3, motos y surtidores a 2, cofres a 3. Si se oye a 6 o más, el aviso dice «(hace ruido)».
 - **Dónde están:** las casas y cada planta de los pisos tienen armario, sofá y tele; la gasolinera, 2 estanterías y una máquina; el súper, 6 estanterías y 2 máquinas; el taller, 3 cajas de metal y 2 máquinas; la comisaría, 2 cajas de metal; el granero, una.
-- **Casas derrumbadas:** tres (oeste, centro y noreste), con trozos de pared de ladrillo, 5 escombros y algún armario o sofá.
+- **Casas derrumbadas:** tres (oeste, centro y noreste), con trozos de pared bajos y rotos, 5 escombros y algún armario o sofá.
 - **Árboles frutales:** dos en cada jardín vallado.
 - **Cajas de madera:** las de siempre, se abren a golpes.
+
+## Experiencia y habilidades: cómo quedó (8-12-2026)
+
+- **Experiencia (solo en las salidas):** zombie 4, corredor 5, explosivo 6, escupidor 7, bruto 20, bruto gigante 80; rebuscar algo por primera vez 2 (forzar una caja de metal, 5); desmontar un trasto 3; llegar a una salida 40. Sale flotando en morado («+4 exp»). Se guarda siempre, también si mueres.
+- **Niveles:** del 1 al 2 hacen falta 100; cada nivel pide 50 más que el anterior (150, 200…). Cada nivel da un punto de habilidad. Al subir sale «¡Nivel N!» en plena salida.
+- **Habilidades** (3 niveles cada una; solo cuentan en las salidas, el asedio sigue con sus mejoras por bajas):
+  - Manos rápidas: rebuscas un 15 / 30 / 45 % más rápido.
+  - Sigilo: rebuscar y romper cosas se oye un 25 / 45 / 60 % menos.
+  - Mula de carga: la mochila aguanta un 15 / 30 / 45 % más de peso.
+  - Aguante: +10 / 20 / 30 de vida.
+  - Primeros auxilios: comida y vendas curan un 20 / 40 / 60 % más, y te vendas antes.
+  - Manitas: desmontar trastos en la salida con doble clic en la mochila. Nivel 1: la mitad de los materiales, 4 s y ruido a 6 casillas cada segundo; nivel 2: tres cuartos, 3 s y ruido a 4; nivel 3: todo, 2,5 s y ruido a 2.
+- **Dónde se gastan:** tarjeta «Habilidades» en el menú de salidas, con la barra de experiencia y un «+» en cada una. La pantalla final dice cuánta experiencia has ganado y si has subido de nivel.
 
 ## Equipo
 
@@ -116,7 +129,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **A. Núcleo de la salida (hecha, 8-12-2026).** Una zona (el pueblo actual), temporizador, puntos de salida, horda final, morir pierde lo que llevas, y volver a una base sencilla con lo traído.
 - **B1. Inventario y objetos (hecha, 8-12-2026).** Mochila por casillas, armas en la mano, uso rápido, ropa, bolsillo seguro, ventana de rebuscar, equipo antes de salir y desmontar en la base.
 - **B2. Más sitios donde rebuscar (hecha, 8-12-2026).** Armarios, estanterías, televisiones, sofás, máquinas, árboles frutales y casas derrumbadas, cada uno con su tiempo y su ruido; cajas de madera que se abren a golpes y de metal que hay que forzar.
-- **Experiencia y habilidades.** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
+- **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal.** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar.** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
 - **E. Más zonas.** Hospital, comisaría, granja y polígono, cada una con su peligro y su botín.

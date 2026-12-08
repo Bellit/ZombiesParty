@@ -3,6 +3,7 @@
  * (unos multiplicadores sobre los valores normales) y su aspecto de serie.
  */
 
+import { QUIET, rank, type SkillId, type Skills } from './skills';
 export type CharacterId = 'survivor' | 'police' | 'carpenter' | 'mechanic' | 'athlete' | 'medic';
 export const CHARACTER_ORDER: CharacterId[] = ['survivor', 'police', 'carpenter', 'mechanic', 'athlete', 'medic'];
 
@@ -25,9 +26,31 @@ export interface Mods {
   heal: number;
   /** Velocidad al rebuscar. */
   search: number;
+  /** Peso que aguanta la mochila (habilidad Mula de carga). */
+  carry: number;
+  /** Ruido al rebuscar y romper cosas (Sigilo). */
+  quiet: number;
+  /** Curación de comida y vendas (Primeros auxilios). */
+  medic: number;
+  /** Nivel de Manitas: desmontar durante la salida. */
+  tinker: number;
 }
 
-export const BASE_MODS: Mods = { ammoMax: 1, startAmmo: 1, buildCost: 1, deviceAmmo: 1, repair: 1, speed: 1, hp: 0, heal: 1, search: 1 };
+export const BASE_MODS: Mods = {
+  ammoMax: 1,
+  startAmmo: 1,
+  buildCost: 1,
+  deviceAmmo: 1,
+  repair: 1,
+  speed: 1,
+  hp: 0,
+  heal: 1,
+  search: 1,
+  carry: 1,
+  quiet: 1,
+  medic: 1,
+  tinker: 0,
+};
 
 // ---------------------------------------------------------------- aspecto
 
@@ -162,6 +185,8 @@ export interface Loadout {
   character: CharacterId;
   upgrades: Record<UpgradeId, number>;
   look: Look;
+  /** Habilidades ganadas con la experiencia (solo cuentan en las salidas). */
+  skills?: Skills;
 }
 
 export const DEFAULT_LOADOUT: Loadout = {
@@ -171,11 +196,20 @@ export const DEFAULT_LOADOUT: Loadout = {
 };
 
 /** Ventaja del personaje más las mejoras. */
-export function modsFor(l: Loadout): Mods {
+export function modsFor(l: Loadout, raid = false): Mods {
   const m: Mods = { ...BASE_MODS, ...CHARACTERS[l.character].mods };
   const lv = (u: UpgradeId) => Math.max(0, Math.min(UPGRADE_MAX, l.upgrades[u] ?? 0));
   m.ammoMax += 0.1 * lv('ammo');
   m.search += 0.1 * lv('search');
   m.hp += 10 * lv('hp');
+  if (raid) {
+    const sk = (s: SkillId) => rank(l.skills, s);
+    m.search *= 1 + 0.15 * sk('hands');
+    m.quiet = QUIET[sk('quiet')];
+    m.carry = 1 + 0.15 * sk('mule');
+    m.hp += 10 * sk('tough');
+    m.medic = 1 + 0.2 * sk('medic');
+    m.tinker = sk('tinker');
+  }
   return m;
 }
