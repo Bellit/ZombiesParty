@@ -89,6 +89,14 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
   - Manitas: desmontar trastos en la salida con doble clic en la mochila. Nivel 1: la mitad de los materiales, 4 s y ruido a 6 casillas cada segundo; nivel 2: tres cuartos, 3 s y ruido a 4; nivel 3: todo, 2,5 s y ruido a 2.
 - **Dónde se gastan:** tarjeta «Habilidades» en el menú de salidas, con la barra de experiencia y un «+» en cada una. La pantalla final dice cuánta experiencia has ganado y si has subido de nivel.
 
+## Fase C (primera parte): cómo quedó (8-12-2026)
+
+- **Pantalla «Base»:** tarjeta nueva en el menú de salidas. Cada edificio tiene su parcela fija y sube del nivel 1 al 3 pagando con materiales del almacén (en rojo lo que falta). Las parcelas de lo que vendrá (almacén, armería, cocina y granja, garaje, defensas) salen vacías.
+- **Taller:** nivel 1 (10 madera, 5 metal): desmontar trastos en la base; sin taller, el botón «Desmontar» del equipo está apagado. Nivel 2 (20 madera, 15 metal, 5 electrónica): 1 material más por trasto. Nivel 3 (30 madera, 30 metal, 10 electrónica, 5 químicos): reparar del todo las armas cuerpo a cuerpo del almacén.
+- **Zona médica:** cada vez que vuelves de una salida, 1 venda (15 madera, 10 tela); 2 vendas (20 madera, 20 tela, 5 químicos); 2 vendas y 1 adrenalina (30 madera, 30 tela, 15 químicos, 5 electrónica).
+- **Huerto:** cada vez que vuelves, 2 frutas (15 madera); 3 frutas y 1 lata (25 madera, 5 metal, 3 químicos); 4 frutas y 2 latas (40 madera, 10 metal, 8 químicos).
+- Lo que producen sale en la pantalla final de la salida y va al almacén. Si mueres, no producen.
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -130,7 +138,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **B1. Inventario y objetos (hecha, 8-12-2026).** Mochila por casillas, armas en la mano, uso rápido, ropa, bolsillo seguro, ventana de rebuscar, equipo antes de salir y desmontar en la base.
 - **B2. Más sitios donde rebuscar (hecha, 8-12-2026).** Armarios, estanterías, televisiones, sofás, máquinas, árboles frutales y casas derrumbadas, cada uno con su tiempo y su ruido; cajas de madera que se abren a golpes y de metal que hay que forzar.
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
-- **C. Base principal.** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
+- **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar.** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
 - **E. Más zonas.** Hospital, comisaría, granja y polígono, cada una con su peligro y su botín.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.

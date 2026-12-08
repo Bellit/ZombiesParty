@@ -3,6 +3,7 @@
  * rebuscar y la pantalla de equipo antes de salir. Todo en HTML, como el resto del HUD.
  */
 import { bagMaxWeight, CONSUMABLE } from '../sim/items';
+import { levelIn } from '../sim/base';
 import { MELEE } from '../sim/constants';
 import {
   ARMOR,
@@ -399,6 +400,9 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
     left.replaceChildren();
     const entries = stashEntries(st);
     if (entries.length === 0) left.append(el('p', 'bag-tip', 'El almacén está vacío: lo que traigas de las salidas aparece aquí.'));
+    if (levelIn(progress.base, 'workshop') < 1 && entries.some((e) => ITEMS[e.s.id].parts)) {
+      left.append(el('p', 'bag-tip', 'Para desmontar trastos, construye el taller en la base (menú de salidas, tarjeta «Base»).'));
+    }
     for (const e of entries) {
       const free = e.gear >= 0 ? (gearUsed.has(e.gear) ? 0 : 1) : e.s.n - reserved(e.s.id);
       if (free <= 0) continue;
@@ -414,11 +418,16 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
         render();
       });
       row.append(ico, el('span', 'loot-name', itemText(shown)), el('span', 'loot-hint', itemHint(e.s.id)), take);
+      const workshop = levelIn(progress.base, 'workshop');
       if (ITEMS[e.s.id].parts && e.gear < 0) {
         const dis = el('button', 'opt', 'Desmontar');
         dis.type = 'button';
+        if (workshop < 1) {
+          dis.disabled = true;
+          dis.title = 'Construye el taller en la base para desmontar';
+        }
         dis.addEventListener('click', () => {
-          const got = dismantle(st, e.s.id);
+          const got = dismantle(st, e.s.id, workshop >= 2 ? 1 : 0);
           saveProgress(progress);
           msg = got ? `${ITEMS[e.s.id].label} desmontada: ${Object.entries(got).map(([r, n]) => `${n} ${ITEMS[r as Resource].label.toLowerCase()}`).join(', ')}` : '';
           render();

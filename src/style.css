@@ -1281,3 +1281,97 @@ button.loot-row:focus-visible {
   font-size: 0.8rem;
   line-height: 1.2;
 }
+
+/* ---------- Base principal: parcelas con sus edificios */
+
+.base-box {
+  width: min(980px, 100%);
+  padding: 14px 18px 18px;
+  background: var(--panel);
+  border: 3px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
+  text-align: left;
+}
+
+.base-box .logo,
+.base-box .tagline {
+  text-align: center;
+}
+
+.base-box .loadout-btns {
+  justify-content: center;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  filter: grayscale(0.8);
+  opacity: 0.55;
+}
+
+.base-plots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+
+.plot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 12px;
+  border: 3px dashed var(--ink-dim);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.plot.built {
+  border: 3px solid var(--edge);
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: 4px 4px 0 var(--edge);
+}
+
+.plot.later {
+  opacity: 0.6;
+}
+
+.plot h2 {
+  font-size: 1.2rem;
+}
+
+.plot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plot-about,
+.plot-next {
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+
+.plot-next {
+  color: var(--accent);
+}
+
+.plot-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 0.8rem;
+}
+
+.plot-cost .cost.short {
+  color: #f07a6a;
+}
+
+.plot .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+.btn.small {
+  padding: 4px 12px;
+  font-size: 0.95rem;
+}

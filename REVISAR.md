@@ -244,6 +244,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 38. **Cuánta experiencia y cuánto cuesta cada nivel:** ¿se deja y se ajusta al jugar?
 39. **Reiniciar habilidades:** ahora los puntos gastados no se recuperan. ¿Hace falta un botón para repartirlos de nuevo?
 
+## Fase C, primera parte: pantalla de la base (8-12-2026)
+
+### Hecho
+- Pantalla «Base» con parcelas fijas: taller, zona médica y huerto (niveles 1–3, se pagan con el almacén). Las demás parcelas salen vacías. Detalles en GDD-EXTRACCION.md.
+- Desmontar en la base ahora pide el taller (10 madera y 5 metal).
+
+### Dudas (lo decidí yo para avanzar; se puede cambiar)
+40. **Mapa de la base:** por ahora la base es una pantalla con tarjetas. ¿Hacemos un mapa isométrico por el que caminar, con los edificios dibujados en sus parcelas? Es bastante más trabajo.
+41. **Producción:** zona médica y huerto producen cada vez que vuelves con vida (si mueres, no). ¿O por cada salida, vuelvas o no?
+42. **Almacén:** ¿qué debería dar? Ideas: más casillas en el bolsillo seguro, o un límite de espacio en el almacén que el edificio sube.
+43. **Costes de los edificios:** ¿se dejan y se ajustan al jugar?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

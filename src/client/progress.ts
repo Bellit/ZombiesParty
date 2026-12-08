@@ -1,3 +1,4 @@
+import type { BaseLevels } from '../sim/base';
 import type { Skills } from '../sim/skills';
 import { AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem } from '../sim/items';
@@ -54,6 +55,8 @@ export interface Progress {
   /** Experiencia total de las salidas y habilidades compradas con ella. */
   xp: number;
   skills: Skills;
+  /** Nivel de cada edificio de la base. */
+  base: BaseLevels;
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -106,9 +109,13 @@ export function addHaul(s: Stash, h: Haul): void {
 }
 
 /** Desmonta un trasto del almacén: lo quita y suma sus materiales. Devuelve lo obtenido. */
-export function dismantle(s: Stash, id: ItemId): Partial<Record<Resource, number>> | null {
-  const parts = ITEMS[id].parts;
-  if (!parts || stashTake(s, id, 1) === 0) return null;
+export function dismantle(s: Stash, id: ItemId, bonus = 0): Partial<Record<Resource, number>> | null {
+  const base = ITEMS[id].parts;
+  if (!base || stashTake(s, id, 1) === 0) return null;
+  // Taller de nivel 2: un material más (del primero de la lista).
+  const parts = { ...base };
+  const first = Object.keys(parts)[0] as Resource;
+  parts[first] = (parts[first] ?? 0) + bonus;
   for (const [r, n] of Object.entries(parts) as [Resource, number][]) s.items[r] = (s.items[r] ?? 0) + n;
   return parts;
 }
@@ -156,6 +163,7 @@ function empty(): Progress {
     raids: { played: 0, extracted: 0 },
     xp: 0,
     skills: {},
+    base: {},
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

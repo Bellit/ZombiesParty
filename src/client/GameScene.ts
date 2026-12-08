@@ -30,7 +30,8 @@ import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
-import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashAdd, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { BUILDINGS, production } from '../sim/base';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -1191,12 +1192,20 @@ export class GameScene extends Phaser.Scene {
       const haul = this.haulOf(won);
       if (haul) addHaul(this.progress.stash, haul);
       if (won) this.progress.raids.extracted++;
+      // Lo que han hecho los edificios de la base mientras estabas fuera (solo si vuelves).
+      const made: string[] = [];
+      if (won) {
+        for (const m of production(this.progress.base)) {
+          stashAdd(this.progress.stash, { id: m.id, n: m.n });
+          made.push(`${BUILDINGS[m.from].label}: ${ITEMS[m.id].label} ×${m.n}`);
+        }
+      }
       // La experiencia se guarda siempre, también si mueres.
       const gained = this.world.players.get(this.localId)?.xp ?? 0;
       const before = levelOf(this.progress.xp).level;
       this.progress.xp += gained;
       const after = levelOf(this.progress.xp);
-      this.xpLines = [];
+      this.xpLines = [...made];
       if (gained > 0) this.xpLines.push(`+${gained} de experiencia · nivel ${after.level} (${after.into} / ${after.need})`);
       if (after.level > before) {
         const pts = freeSkillPoints(this.progress.xp, this.progress.skills);

@@ -5,6 +5,8 @@ import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type D
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
+import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
+import { showBase } from './base-ui';
 import {
   achievements,
   CHARACTER_ORDER,
@@ -122,6 +124,7 @@ export class Hud {
     $('pause').hidden = true;
     $('hud').hidden = true;
     $('char').hidden = true;
+    $('base-screen').hidden = true;
     $('menu').hidden = false;
     const opts = validOptions(progress);
     const save = () => {
@@ -327,7 +330,26 @@ export class Hud {
       const sh = document.createElement('h2');
       sh.textContent = 'Almacén de la base';
       stash.append(sh, stashList(progress.stash));
-      list.append(card, stash, skillCard(progress));
+      // La base: edificios que se levantan con lo del almacén.
+      const base = document.createElement('button');
+      base.type = 'button';
+      base.className = 'base-card';
+      const bh = document.createElement('h2');
+      bh.textContent = 'Base';
+      const bul = document.createElement('ul');
+      for (const id of BUILDING_ORDER) {
+        const lv = levelIn(progress.base, id);
+        bul.append(li(`${BUILDINGS[id].label}: ${lv > 0 ? `nivel ${lv}` : 'sin construir'}`, lv > 0 ? 'pro' : 'con'));
+      }
+      const bgo = document.createElement('span');
+      bgo.className = 'go';
+      bgo.textContent = 'Ir a la base ▸';
+      base.append(bh, bul, bgo);
+      base.addEventListener('click', () => {
+        save();
+        showBase(progress, again);
+      });
+      list.append(card, base, stash, skillCard(progress));
     }
     for (const b of raid ? [] : bases) {
       const open = isUnlocked(progress, 'base', b.id);
