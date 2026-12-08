@@ -88,6 +88,28 @@
         </div>
       </section>
 
+      <!-- Personaje: elegir, mejorar y vestir -->
+      <section id="char" class="panel-screen" hidden aria-labelledby="char-title">
+        <div class="menu-box char-box">
+          <p class="logo small" id="char-title">Personaje</p>
+          <div id="char-list" class="char-list" role="group" aria-label="Personajes"></div>
+          <div class="char-main">
+            <div class="char-figure">
+              <canvas id="char-preview" width="96" height="168" aria-hidden="true"></canvas>
+              <p id="char-name" class="char-name"></p>
+              <p id="char-perk" class="char-perk"></p>
+            </div>
+            <div class="char-side">
+              <h3>Aspecto</h3>
+              <div id="char-look"></div>
+              <h3>Mejoras <span id="char-points"></span></h3>
+              <div id="char-upgrades"></div>
+            </div>
+          </div>
+          <button type="button" id="char-done" class="btn">Listo</button>
+        </div>
+      </section>
+
       <!-- Fin de partida -->
       <section id="end" class="panel-screen" hidden aria-labelledby="end-title">
         <div class="menu-box">

@@ -104,7 +104,17 @@ Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. 
 - [x] Modo infinito: se abre al ganar. No hay final; cada 10 oleadas sale un jefe, cada vez más duro. Se guarda tu récord por base.
 - [x] Al acabar la partida se ven los récords y lo que acabas de desbloquear.
 
-**Tanda 2:** personajes, cada uno con una ventaja (policía, carpintero, mecánico, atleta, médica); mejoras permanentes pequeñas (más munición, rebuscar más rápido, más vida); aspectos.
+**Tanda 2 (hecha)**
+- [x] Personajes, cada uno con una ventaja y su logro:
+  - Superviviente: el de siempre, sin ventaja. Abierto.
+  - Policía: +50 % de munición máxima y empieza con más balas. Se abre con 500 zombies eliminados en total.
+  - Carpintero: las defensas cuestan un 25 % menos. Se abre al construir 100 defensas.
+  - Mecánica: torretas y trampas de fuego con +50 % de carga, y repara el doble. Se abre con 300 bajas de torretas y trampas.
+  - Atleta: corre un 20 % más. Se abre al superar la oleada 15.
+  - Médica: +30 de vida y se cura el doble entre oleadas. Se abre al ganar una partida.
+- [x] Mejoras permanentes: munición máxima (+10 %), rebuscar más rápido (+10 %) y vida (+10), con 3 niveles cada una. Cada 250 zombies eliminados en total dan un punto para subir la que quieras.
+- [x] Aspectos: color de camiseta, pantalón y pelo, un gorro y un complemento en la cara. Algunos se abren con logros (camiseta dorada, camuflaje, neón, casco, corona, gafas de sol).
+- [x] Pantalla de personaje en el menú, con la figura en grande.
 
 **Tanda 3:** vehículos (subir a un coche con E, conducir, atropellar; gasta gasolina y se rompe) y desafíos de partida (solo cuerpo a cuerpo, sin torretas, noche permanente...).
 

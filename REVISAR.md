@@ -136,6 +136,24 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Dudas
 21. **Logros en fácil:** superar la oleada 5 o 10 en fácil también abre las bases. ¿Lo dejamos así o tiene que ser en normal o difícil?
 
+## Hito 5, tanda 2: personajes, mejoras y aspecto (8-12-2026)
+
+### Hecho
+- **Seis personajes**, cada uno con su ventaja, su aspecto de serie y su logro:
+  - Superviviente: sin ventaja; abierto desde el principio.
+  - Policía: +50 % de munición máxima y más balas al empezar. Se abre con 500 zombies eliminados en total.
+  - Carpintero: las defensas le cuestan un 25 % menos. Se abre al construir 100 defensas.
+  - Mecánica: torretas y trampas con +50 % de carga, y repara el doble. Se abre cuando tus torretas y trampas eliminan 300 zombies.
+  - Atleta: corre un 20 % más. Se abre al superar la oleada 15.
+  - Médica: +30 de vida y se cura el doble entre oleadas. Se abre al ganar una partida.
+- **Mejoras permanentes:** munición máxima, rebuscar más rápido y vida, con 3 niveles cada una. Cada 250 zombies eliminados en total dan un punto.
+- **Aspecto de cada personaje:** camiseta, pantalón, pelo, gorro y complemento en la cara. Se ganan con logros: camiseta dorada (ganar en difícil), de camuflaje (oleada 30 en infinito), neón (1000 bajas), casco militar (100 bajas de torretas y trampas), corona (2500 bajas) y gafas de sol (oleada 15).
+- **Pantalla de personaje:** se abre desde el menú con «Cambiar». Tiene la figura en grande, el aspecto y las mejoras.
+- **Coste de las defensas:** el menú de construcción enseña lo que te cuestan a ti; con el carpintero sale más barato.
+
+### Dudas
+22. **Puntos de mejora:** uno cada 250 bajas. Con 9 puntos lo tienes todo al máximo (unas 2250 bajas, unas 6 partidas largas). ¿Más rápido, más lento o así?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

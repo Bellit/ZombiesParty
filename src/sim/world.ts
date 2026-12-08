@@ -34,6 +34,7 @@ import {
   type GameOptions,
 } from './constants';
 import { FlowField } from './flowfield';
+import { DEFAULT_LOADOUT, type Loadout, modsFor } from './characters';
 import type { BaseDef, MapDef } from './map';
 import { Rng } from './rng';
 import {
@@ -59,6 +60,7 @@ import {
   type SpitState,
   type ZombieKind,
   type ZombieState,
+  type KillSource,
 } from './types';
 
 interface Circle {
@@ -134,18 +136,22 @@ export class World {
     this.startPrep();
   }
 
-  addPlayer(id: string): PlayerState {
+  addPlayer(id: string, loadout: Loadout = DEFAULT_LOADOUT): PlayerState {
     const s = this.base?.spawn ?? { x: this.width / 2, y: this.height / 2 };
+    const mods = modsFor(loadout);
     const p: PlayerState = {
       id,
+      character: loadout.character,
+      look: { ...loadout.look },
+      mods,
       x: s.x + this.rng.range(-0.3, 0.3),
       y: s.y + this.rng.range(-0.3, 0.3),
       level: 0,
-      hp: PLAYER.hp,
-      maxHp: PLAYER.hp,
+      hp: PLAYER.hp + mods.hp,
+      maxHp: PLAYER.hp + mods.hp,
       aimX: s.x + 1,
       aimY: s.y,
-      ammo: { pistol: AMMO.pistol.start, shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
+      ammo: { pistol: Math.round(AMMO.pistol.start * mods.startAmmo), shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
       inventory: { wood: 4, metal: 0, parts: 0, fuel: 0 },
       guns: ['pistol'],
       gun: 'pistol',
@@ -163,12 +169,32 @@ export class World {
     if (extra && extra in GUNS) {
       const g = extra as GunId;
       if (!p.guns.includes(g)) p.guns.push(g);
-      p.ammo[g] = Math.min(AMMO[g].max, p.ammo[g] + AMMO[g].withGun * 2);
+      p.ammo[g] = Math.min(this.ammoMax(p, g), p.ammo[g] + AMMO[g].withGun * 2);
     } else if (extra) {
       p.melees.push({ weapon: extra as MeleeId, dur: MELEE[extra as MeleeId].durability });
     }
     this.players.set(id, p);
     return p;
+  }
+
+  /** Munición máxima de un arma para este jugador (la policía y la mejora llevan más). */
+  ammoMax(p: PlayerState, g: GunId): number {
+    return Math.round(AMMO[g].max * p.mods.ammoMax);
+  }
+
+  /** Lo que le cuesta a este jugador una defensa (al carpintero, menos). */
+  costFor(p: PlayerState, kind: BuildKind): Partial<Record<Resource, number>> {
+    const out: Partial<Record<Resource, number>> = {};
+    for (const [r, n] of Object.entries(BUILDABLES[kind].cost) as [Resource, number][]) {
+      out[r] = p.mods.buildCost === 1 ? n : Math.max(1, Math.floor(n * p.mods.buildCost));
+    }
+    return out;
+  }
+
+  /** Carga máxima de una torreta o trampa (más si la cargó la mecánica, o si la carga ella). */
+  deviceMax(o: CellObject, p?: PlayerState): number {
+    const base = o.kind === 'turret' ? TURRET.maxAmmo : FIRE_TRAP.maxCharges;
+    return Math.round(base * Math.max(o.boost ?? 1, p?.mods.deviceAmmo ?? 1));
   }
 
   /** Segundos de preparación entre oleadas con la dificultad elegida. */
@@ -217,7 +243,7 @@ export class World {
     this.phase = 'prep';
     this.timer = this.prepTime;
     for (const p of this.players.values()) {
-      if (p.alive) p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOnPrep);
+      if (p.alive) p.hp = Math.min(p.maxHp, p.hp + PLAYER.healOnPrep * p.mods.heal);
     }
     const wanderers = this.zombies.filter((z) => !z.fromWave).length;
     const wanted = Math.min(WAVES.maxWanderers, WAVES.wanderersBase + Math.floor(this.wave / 2));
@@ -358,8 +384,8 @@ export class World {
       my /= len;
     }
     p.moving = len > 0.01;
-    p.x += mx * PLAYER.speed * dt;
-    p.y += my * PLAYER.speed * dt;
+    p.x += mx * PLAYER.speed * p.mods.speed * dt;
+    p.y += my * PLAYER.speed * p.mods.speed * dt;
     this.resolveCollision(p, PLAYER.radius, 'player');
     this.takeStairs(p);
 
@@ -445,7 +471,7 @@ export class World {
     const target = this.searchTarget(p);
     if (target === null) return;
     const o = this.objects.get(target)!;
-    p.search = { cell: target, t: 0, total: LOOT[o.kind as LootKind].search! };
+    p.search = { cell: target, t: 0, total: LOOT[o.kind as LootKind].search! / p.mods.search };
   }
 
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
@@ -649,8 +675,8 @@ export class World {
       const canRepair = damaged && p.inventory[def.repairWith] >= 1;
       // Las torretas también se recargan con la munición del jugador y las trampas con gasolina.
       const canReload =
-        (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && p.ammo.pistol > 0) ||
-        (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && p.inventory.fuel > 0);
+        (existing.kind === 'turret' && (existing.ammo ?? 0) < this.deviceMax(existing, p) && p.ammo.pistol > 0) ||
+        (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < this.deviceMax(existing, p) && p.inventory.fuel > 0);
       const worn = existing.kind === 'workbench' ? this.repairableMelees(p) : [];
       const canFix = worn.some((it) => canAfford(p.inventory, MELEE[it.weapon].repairCost));
       if (canRepair || canReload || canFix) return { ok: true, repair: true };
@@ -661,10 +687,10 @@ export class World {
           reason: worn.length === 0 ? 'Tus armas están en buen estado' : `Reparar cuesta ${costLabel(MELEE[worn[0].weapon].repairCost)}`,
         };
       }
-      if (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < FIRE_TRAP.maxCharges && !damaged) {
+      if (existing.kind === 'fireTrap' && (existing.ammo ?? 0) < this.deviceMax(existing, p) && !damaged) {
         return { ok: false, repair: true, reason: 'Te falta gasolina para cargarla' };
       }
-      if (existing.kind === 'turret' && (existing.ammo ?? 0) < TURRET.maxAmmo && !damaged) {
+      if (existing.kind === 'turret' && (existing.ammo ?? 0) < this.deviceMax(existing, p) && !damaged) {
         return { ok: false, repair: true, reason: 'No te queda munición para recargarla' };
       }
       if (!damaged) return { ok: false, repair: true, reason: 'No necesita reparación' };
@@ -695,7 +721,7 @@ export class World {
     for (const zb of this.zombies) {
       if (overlaps(zb, zb.r)) return { ok: false, repair: false, reason: 'Hay un zombie en medio' };
     }
-    const missing = (Object.entries(def.cost) as [Resource, number][])
+    const missing = (Object.entries(this.costFor(p, a.kind)) as [Resource, number][])
       .filter(([r, n]) => p.inventory[r] < n)
       .map(([r, n]) => `${n - p.inventory[r]} de ${RESOURCE_LABEL[r]}`);
     if (missing.length > 0) return { ok: false, repair: false, reason: `Faltan ${missing.join(' y ')}` };
@@ -718,15 +744,16 @@ export class World {
       const def = BUILDABLES[o.kind as BuildKind];
       if (o.hp < o.maxHp && p.inventory[def.repairWith] >= 1) {
         p.inventory[def.repairWith] -= 1;
-        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * REPAIR_FRACTION);
+        o.hp = Math.min(o.maxHp, o.hp + o.maxHp * REPAIR_FRACTION * p.mods.repair);
       }
+      if ((o.kind === 'turret' || o.kind === 'fireTrap') && p.mods.deviceAmmo > (o.boost ?? 1)) o.boost = p.mods.deviceAmmo;
       if (o.kind === 'turret' && p.ammo.pistol > 0) {
-        const n = Math.min(TURRET.reload, TURRET.maxAmmo - (o.ammo ?? 0), p.ammo.pistol);
+        const n = Math.min(TURRET.reload, this.deviceMax(o) - (o.ammo ?? 0), p.ammo.pistol);
         o.ammo = (o.ammo ?? 0) + n;
         p.ammo.pistol -= n;
       }
       if (o.kind === 'fireTrap' && p.inventory.fuel > 0) {
-        const n = Math.min(FIRE_TRAP.refill, FIRE_TRAP.maxCharges - (o.ammo ?? 0), p.inventory.fuel);
+        const n = Math.min(FIRE_TRAP.refill, this.deviceMax(o) - (o.ammo ?? 0), p.inventory.fuel);
         o.ammo = (o.ammo ?? 0) + n;
         p.inventory.fuel -= n;
       }
@@ -745,20 +772,21 @@ export class World {
       this.events.push({ type: 'repaired', cx: a.cx, cy: a.cy, l: p.level });
     } else {
       const def = BUILDABLES[a.kind];
-      for (const [r, n] of Object.entries(def.cost) as [Resource, number][]) p.inventory[r] -= n;
+      for (const [r, n] of Object.entries(this.costFor(p, a.kind)) as [Resource, number][]) p.inventory[r] -= n;
       const o: CellObject = { kind: a.kind, hp: def.hp, maxHp: def.hp, built: true };
+      if ((a.kind === 'turret' || a.kind === 'fireTrap') && p.mods.deviceAmmo > 1) o.boost = p.mods.deviceAmmo;
       if (a.kind === 'turret') {
-        o.ammo = TURRET.startAmmo;
+        o.ammo = Math.round(TURRET.startAmmo * p.mods.deviceAmmo);
         o.aim = Math.PI / 4;
         o.cd = 0;
       }
       if (a.kind === 'fireTrap') {
-        o.ammo = FIRE_TRAP.startCharges;
+        o.ammo = Math.round(FIRE_TRAP.startCharges * p.mods.deviceAmmo);
         o.burn = 0;
       }
       this.objects.set(i, o);
       this.flowTimer = 0; // los zombies recalculan su camino
-      this.events.push({ type: 'built', cx: a.cx, cy: a.cy, l: p.level, kind: a.kind });
+      this.events.push({ type: 'built', playerId: p.id, cx: a.cx, cy: a.cy, l: p.level, kind: a.kind });
     }
   }
 
@@ -771,10 +799,10 @@ export class World {
     const o = this.objects.get(i)!;
     const kind = o.kind as BuildKind;
     const fraction = o.hp / o.maxHp;
-    for (const [r, n] of Object.entries(BUILDABLES[kind].cost) as [Resource, number][]) {
+    for (const [r, n] of Object.entries(this.costFor(p, kind)) as [Resource, number][]) {
       p.inventory[r] += fraction >= 1 ? n : Math.floor(n * fraction);
     }
-    if (kind === 'turret' && o.ammo) p.ammo.pistol = Math.min(AMMO.pistol.max, p.ammo.pistol + o.ammo);
+    if (kind === 'turret' && o.ammo) p.ammo.pistol = Math.min(this.ammoMax(p, 'pistol'), p.ammo.pistol + o.ammo);
     this.objects.delete(i);
     this.flowTimer = 0;
     this.events.push({ type: 'demolished', cx, cy, l: p.level, kind });
@@ -1025,7 +1053,7 @@ export class World {
   private explode(z: ZombieState): void {
     const self = z.hp > 0; // reventó al tocar algo (no cuenta como muerte tuya)
     z.hp = 0;
-    if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind });
+    if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind, by: 'other' });
     const r = EXPLODER.radius;
     this.events.push({ type: 'explosion', x: z.x, y: z.y, l: z.level, r });
     for (const pl of this.players.values()) {
@@ -1035,7 +1063,7 @@ export class World {
     for (const o of this.zombies) {
       if (o !== z && o.level === z.level && Math.hypot(o.x - z.x, o.y - z.y) < r) {
         const d = Math.hypot(o.x - z.x, o.y - z.y) || 1;
-        this.damageZombie(o, EXPLODER.zombieDamage, ((o.x - z.x) / d) * 0.4, ((o.y - z.y) / d) * 0.4);
+        this.damageZombie(o, EXPLODER.zombieDamage, ((o.x - z.x) / d) * 0.4, ((o.y - z.y) / d) * 0.4, 'other');
       }
     }
   }
@@ -1087,7 +1115,7 @@ export class World {
     if (o?.kind !== 'spikes') return false;
     if (z.trapCd === 0) {
       z.trapCd = SPIKES.interval;
-      this.damageZombie(z, SPIKES.damage, 0, 0);
+      this.damageZombie(z, SPIKES.damage, 0, 0, 'device');
       this.damageObject(i, SPIKES.wear);
     }
     return true;
@@ -1118,7 +1146,7 @@ export class World {
       o.cd = (o.cd ?? 0) - dt;
       if (o.cd > 0) continue;
       o.cd = 0.25;
-      for (const z of this.zombies) if (inside(z)) this.damageZombie(z, FIRE_TRAP.dps * 0.25, 0, 0);
+      for (const z of this.zombies) if (inside(z)) this.damageZombie(z, FIRE_TRAP.dps * 0.25, 0, 0, 'device');
     }
   }
 
@@ -1159,7 +1187,7 @@ export class World {
         l,
         hit: true,
       });
-      this.damageZombie(target, TURRET.damage, dx * 0.08, dy * 0.08);
+      this.damageZombie(target, TURRET.damage, dx * 0.08, dy * 0.08, 'device');
     }
   }
 
@@ -1195,7 +1223,7 @@ export class World {
     }
   }
 
-  private damageZombie(z: ZombieState, dmg: number, kx: number, ky: number): void {
+  private damageZombie(z: ZombieState, dmg: number, kx: number, ky: number, by: KillSource = 'player'): void {
     if (z.hp <= 0) return;
     z.hp -= dmg;
     z.hurtTimer = 0.12;
@@ -1207,7 +1235,7 @@ export class World {
     this.events.push({ type: 'zombieHit', x: z.x, y: z.y, l: z.level });
     if (z.hp <= 0) {
       this.kills++;
-      this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind });
+      this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind, by });
       if (z.kind === 'exploder') this.explode(z);
       if (this.rng.next() < ZOMBIE.ammoDropChance) this.dropPickup('ammo', ZOMBIE.ammoDropAmount, z.x, z.y, z.level);
     }
@@ -1348,7 +1376,7 @@ export class World {
         const g = w as GunId;
         if (!p.guns.includes(g)) {
           p.guns.push(g);
-          p.ammo[g] = Math.min(AMMO[g].max, p.ammo[g] + AMMO[g].withGun);
+          p.ammo[g] = Math.min(this.ammoMax(p, g), p.ammo[g] + AMMO[g].withGun);
         }
         p.gun = g;
       } else {
@@ -1366,7 +1394,7 @@ export class World {
     }
     if (isAmmo(k.kind)) {
       const gun = AMMO_GUN[k.kind];
-      p.ammo[gun] = Math.min(AMMO[gun].max, p.ammo[gun] + k.amount);
+      p.ammo[gun] = Math.min(this.ammoMax(p, gun), p.ammo[gun] + k.amount);
     } else {
       p.inventory[k.kind] += k.amount;
     }

@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, FIRE_TRAP, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK, TURRET } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RESOURCE_LABEL, TICK } from '../sim/constants';
 import { buildTownMap } from '../sim/map';
 import {
   Tile,
@@ -20,8 +20,9 @@ import { Face, type FaceId, WALL_H, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
+import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
-import { loadProgress, type Progress, saveProgress, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -32,6 +33,8 @@ const FH = WALL_H;
 const LV = LEVEL_DEPTH;
 
 interface ActorView {
+  /** Texturas del jugador según su aspecto. */
+  keys?: PlayerKeys;
   shadow: Phaser.GameObjects.Image;
   body: Phaser.GameObjects.Image;
   gun?: Phaser.GameObjects.Image;
@@ -159,6 +162,7 @@ export class GameScene extends Phaser.Scene {
     this.setupCamera();
 
     this.hud.onBuildKind = (k) => (this.buildKind = k);
+    this.hud.drawLook = (look, canvas, scale) => lookPreview(this, look, canvas, scale);
     this.progress = loadProgress();
     const bases = this.world.map.bases;
     const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
@@ -638,7 +642,7 @@ export class GameScene extends Phaser.Scene {
     this.world.start(baseId, options);
     this.unlockedBefore = unlockedKeys(this.progress);
     this.recordBefore = (options.endless ? this.progress.bestEndless : this.progress.bestWave)[baseId] ?? 0;
-    this.world.addPlayer(this.localId);
+    this.world.addPlayer(this.localId, loadoutOf(this.progress));
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
     this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
@@ -703,6 +707,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'zombieDied': {
+        if (e.by === 'device') this.progress.deviceKills++;
         const s = this.scr(e.x, e.y, e.l);
         const big = e.kind === 'brute' || e.kind === 'boss';
         if (this.shown(e.l)) this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
@@ -800,6 +805,7 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'built':
       case 'repaired': {
+        if (e.type === 'built' && e.playerId === this.localId) this.progress.built++;
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(12, s.x, s.y - 4);
         break;
@@ -838,9 +844,8 @@ export class GameScene extends Phaser.Scene {
     if (won) this.recordWave(FINAL_WAVE);
     this.finishRun(won);
     const after = unlockedKeys(this.progress);
-    const kindLabel = { base: 'Base', difficulty: 'Dificultad', mode: 'Modo', weapon: 'Arma extra' };
     const fresh = UNLOCKS.filter((u) => after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)).map(
-      (u) => `${kindLabel[u.kind]}: ${u.label}`,
+      (u) => `${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}`,
     );
     const best = Math.max(this.recordBefore, this.runBest);
     this.time.delayedCall(1200, () =>
@@ -1073,7 +1078,9 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.world.players.values()) {
       let v = this.players.get(p.id);
       if (!v) {
-        v = this.makeActor('player_0', true);
+        const keys = playerTextures(this, p.look);
+        v = this.makeActor(keys.walk[0], true);
+        v.keys = keys;
         this.players.set(p.id, v);
       }
       const s = this.scr(p.x, p.y, p.level);
@@ -1086,7 +1093,7 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       if (!p.alive) {
-        v.body.setTexture('player_dead').setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
+        v.body.setTexture(v.keys!.dead).setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
         v.gun?.setVisible(false);
         continue;
       }
@@ -1097,7 +1104,7 @@ export class GameScene extends Phaser.Scene {
       const sdx = (dx - dy) * (TILE_W / 2);
       const sdy = (dx + dy) * (TILE_H / 2);
       v.body
-        .setTexture(`player_${frame}`)
+        .setTexture(v.keys!.walk[frame])
         .setPosition(s.x, s.y + bob)
         .setDepth(depth)
         .setFlipX(sdx < 0);
@@ -1271,7 +1278,7 @@ export class GameScene extends Phaser.Scene {
       const [cx, cy, l] = this.world.cellOf(i);
       if (!this.shown(l)) continue;
       const s = this.scr(cx + 0.5, cy + 0.5, l);
-      const f = (o.ammo ?? 0) / TURRET.maxAmmo;
+      const f = Math.min(1, (o.ammo ?? 0) / this.world.deviceMax(o));
       const y = s.y - DEFENSE_H.turret - 16;
       if (f > 0) bar(s.x, y, 30, f, 0xe6c84a);
       else bar(s.x, y, 30, 1, 0xd94c4c);
@@ -1282,7 +1289,7 @@ export class GameScene extends Phaser.Scene {
       const [cx, cy, l] = this.world.cellOf(i);
       if (!this.shown(l)) continue;
       const s = this.scr(cx + 0.5, cy + 0.5, l);
-      const f = (o.ammo ?? 0) / FIRE_TRAP.maxCharges;
+      const f = Math.min(1, (o.ammo ?? 0) / this.world.deviceMax(o));
       if (f > 0) bar(s.x, s.y - 18, 24, f, 0xf06a5c);
       else bar(s.x, s.y - 18, 24, 1, 0x5a5f6b);
     }

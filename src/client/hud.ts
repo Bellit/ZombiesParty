@@ -1,7 +1,44 @@
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
-import { achievements, isUnlocked, type Progress, saveProgress, unlockOf, type UnlockKind, validOptions } from './progress';
+import {
+  achievements,
+  CHARACTER_ORDER,
+  isUnlocked,
+  lookFor,
+  loadoutOf,
+  type Progress,
+  saveProgress,
+  UNLOCK_KIND_LABEL,
+  unlockOf,
+  type UnlockKind,
+  upgradePoints,
+  validOptions,
+} from './progress';
+import {
+  CHARACTERS,
+  type CharacterId,
+  FACE_LABEL,
+  FACE_ORDER,
+  HAIR_COLORS,
+  HAT_LABEL,
+  HAT_ORDER,
+  KILLS_PER_POINT,
+  type Look,
+  PANTS_COLORS,
+  SHIRT_COLORS,
+  UPGRADE_MAX,
+  UPGRADE_ORDER,
+  UPGRADES,
+} from '../sim/characters';
+
+const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
+const SHIRT_LABEL: Record<string, string> = {
+  teal: 'Turquesa', red: 'Roja', blue: 'Azul', green: 'Verde', yellow: 'Amarilla', purple: 'Morada', white: 'Blanca', black: 'Negra',
+  gold: 'Dorada', camo: 'Camuflaje', neon: 'Neón',
+};
+const PANTS_LABEL: Record<string, string> = { navy: 'Azul marino', jeans: 'Vaqueros', black: 'Negros', khaki: 'Caqui', brown: 'Marrones', grey: 'Grises' };
+const HAIR_LABEL: Record<string, string> = { brown: 'Castaño', black: 'Negro', blond: 'Rubio', red: 'Pelirrojo', grey: 'Canoso', blue: 'Azul' };
 import type { World } from '../sim/world';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -23,6 +60,8 @@ export class Hud {
   private hurtTimer = 0;
   private wornWarned = false;
   onBuildKind: (kind: BuildKind) => void = () => {};
+  /** Dibuja la figura de un aspecto en un lienzo (lo pone la escena, que tiene las texturas). */
+  drawLook: (look: Look, canvas: HTMLCanvasElement, scale: number) => void = () => {};
 
   constructor() {
     // Un botón por cada defensa, en el orden de sus teclas.
@@ -65,6 +104,7 @@ export class Hud {
     $('end').hidden = true;
     $('pause').hidden = true;
     $('hud').hidden = true;
+    $('char').hidden = true;
     $('menu').hidden = false;
     const opts = validOptions(progress);
     const save = () => {
@@ -138,6 +178,31 @@ export class Hud {
       () => (opts.endless ? 'endless' : 'normal'),
       (v) => (opts.endless = v === 'endless'),
     );
+    // Personaje elegido, con su figura; «Cambiar» abre la pantalla de personaje.
+    const charRow = document.createElement('div');
+    charRow.className = 'opt-group char-row';
+    const ct = document.createElement('span');
+    ct.className = 'opt-title';
+    ct.textContent = 'Personaje';
+    const mini = document.createElement('canvas');
+    mini.className = 'char-mini';
+    mini.setAttribute('aria-hidden', 'true');
+    const lo = loadoutOf(progress);
+    this.drawLook(lo.look, mini, 1);
+    const cinfo = document.createElement('span');
+    cinfo.className = 'char-info';
+    const pts = upgradePoints(progress).free;
+    cinfo.textContent = `${CHARACTERS[lo.character].label} · ${CHARACTERS[lo.character].perk}${pts > 0 ? ` · ${pts} mejora${pts > 1 ? 's' : ''} por gastar` : ''}`;
+    const change = document.createElement('button');
+    change.type = 'button';
+    change.className = 'opt';
+    change.textContent = 'Cambiar ▸';
+    change.addEventListener('click', () =>
+      this.showCharacter(progress, () => this.showMenu(bases, progress, onFocus, onChoose)),
+    );
+    charRow.append(ct, mini, cinfo, change);
+    box.append(charRow);
+
     const weapons: WeaponId[] = ['shotgun', 'rifle', 'axe', 'machete'];
     group<WeaponId | 'none'>(
       'Arma extra',
@@ -193,14 +258,170 @@ export class Hud {
     const ul = document.createElement('ul');
     for (const u of achievements()) {
       const ok = u.done(progress);
-      const kind = { base: 'base', difficulty: 'dificultad', mode: 'modo', weapon: 'arma extra' }[u.kind];
-      const item = li(`${u.how} → ${kind}: ${u.label}`, ok ? 'ach done' : 'ach');
+      const item = li(`${u.how} → ${UNLOCK_KIND_LABEL[u.kind].toLowerCase()}: ${u.label}`, ok ? 'ach done' : 'ach');
       ul.append(item);
     }
     const tot = document.createElement('p');
     const wins = Object.values(progress.wins).reduce((a, b) => a + (b ?? 0), 0);
     tot.textContent = `Zombies eliminados en total: ${progress.kills} · Partidas ganadas: ${wins}`;
     ach.append(ul, tot);
+  }
+
+  /** Pantalla de personaje: elegirlo, cambiar su aspecto y gastar los puntos de mejora. */
+  showCharacter(progress: Progress, onClose: () => void): void {
+    $('menu').hidden = true;
+    $('char').hidden = false;
+    let current: CharacterId = loadoutOf(progress).character;
+    const save = () => saveProgress(progress);
+
+    const render = () => {
+      // Lista de personajes.
+      const list = $('char-list');
+      list.replaceChildren();
+      for (const c of CHARACTER_ORDER) {
+        const open = isUnlocked(progress, 'character', c);
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'char-card';
+        b.setAttribute('aria-pressed', String(c === current));
+        const cv = document.createElement('canvas');
+        cv.setAttribute('aria-hidden', 'true');
+        this.drawLook(lookFor(progress, c), cv, 2);
+        const name = document.createElement('span');
+        name.textContent = open ? CHARACTERS[c].label : `🔒 ${CHARACTERS[c].label}`;
+        b.append(cv, name);
+        if (open) {
+          b.addEventListener('click', () => {
+            current = c;
+            progress.character = c;
+            save();
+            render();
+          });
+        } else {
+          b.disabled = true;
+          b.title = unlockOf('character', c)?.how ?? '';
+          const how = document.createElement('small');
+          how.textContent = b.title;
+          b.append(how);
+        }
+        list.append(b);
+      }
+
+      // Figura grande y ventaja.
+      const look = lookFor(progress, current);
+      this.drawLook(look, $<HTMLCanvasElement>('char-preview'), 4);
+      $('char-name').textContent = CHARACTERS[current].label;
+      $('char-perk').textContent = CHARACTERS[current].perk;
+
+      // Aspecto: colores y piezas; lo cerrado lleva candado y dice cómo se abre.
+      const lookBox = $('char-look');
+      lookBox.replaceChildren();
+      const setLook = (patch: Partial<Look>) => {
+        progress.looks[current] = { ...look, ...patch };
+        save();
+        render();
+      };
+      const row = (title: string, items: { id: string; label: string; color?: number; lock?: string }[], selected: string, pick: (id: string) => void) => {
+        const r = document.createElement('div');
+        r.className = 'opt-group look-row';
+        r.setAttribute('role', 'group');
+        r.setAttribute('aria-label', title);
+        const t = document.createElement('span');
+        t.className = 'opt-title';
+        t.textContent = title;
+        r.append(t);
+        for (const it of items) {
+          const b = document.createElement('button');
+          b.type = 'button';
+          const open = !it.lock || isUnlocked(progress, 'look', it.lock);
+          b.className = it.color !== undefined ? 'swatch' : 'opt';
+          b.setAttribute('aria-pressed', String(it.id === selected));
+          b.setAttribute('aria-label', open ? it.label : `${it.label}: bloqueado. ${unlockOf('look', it.lock!)?.how ?? ''}`);
+          b.title = open ? it.label : `🔒 ${it.label}: ${unlockOf('look', it.lock!)?.how ?? ''}`;
+          if (it.color !== undefined) b.style.background = hex(it.color);
+          else b.textContent = open ? it.label : `🔒 ${it.label}`;
+          if (!open) {
+            b.disabled = true;
+            if (it.color !== undefined) b.textContent = '🔒';
+          }
+          b.addEventListener('click', () => pick(it.id));
+          r.append(b);
+        }
+        lookBox.append(r);
+      };
+      row(
+        'Camiseta',
+        Object.keys(SHIRT_COLORS).map((id) => ({ id, label: SHIRT_LABEL[id] ?? id, color: SHIRT_COLORS[id], lock: `shirt:${id}` })),
+        look.shirt,
+        (id) => setLook({ shirt: id }),
+      );
+      row(
+        'Pantalón',
+        Object.keys(PANTS_COLORS).map((id) => ({ id, label: PANTS_LABEL[id] ?? id, color: PANTS_COLORS[id] })),
+        look.pants,
+        (id) => setLook({ pants: id }),
+      );
+      row(
+        'Pelo',
+        Object.keys(HAIR_COLORS).map((id) => ({ id, label: HAIR_LABEL[id] ?? id, color: HAIR_COLORS[id] })),
+        look.hair,
+        (id) => setLook({ hair: id }),
+      );
+      row(
+        'Gorro',
+        HAT_ORDER.map((id) => ({ id, label: HAT_LABEL[id], lock: `hat:${id}` })),
+        look.hat,
+        (id) => setLook({ hat: id as Look['hat'] }),
+      );
+      row(
+        'Cara',
+        FACE_ORDER.map((id) => ({ id, label: FACE_LABEL[id], lock: `face:${id}` })),
+        look.face,
+        (id) => setLook({ face: id as Look['face'] }),
+      );
+
+      // Mejoras: un punto cada KILLS_PER_POINT bajas.
+      const { free } = upgradePoints(progress);
+      const toNext = KILLS_PER_POINT - (progress.kills % KILLS_PER_POINT);
+      $('char-points').textContent = free > 0 ? `· ${free} punto${free > 1 ? 's' : ''} por gastar` : `· próximo punto en ${toNext} bajas`;
+      const up = $('char-upgrades');
+      up.replaceChildren();
+      for (const u of UPGRADE_ORDER) {
+        const r = document.createElement('div');
+        r.className = 'upgrade-row';
+        const t = document.createElement('span');
+        t.className = 'opt-title';
+        t.textContent = `${UPGRADES[u].label} (${UPGRADES[u].step})`;
+        const pips = document.createElement('span');
+        pips.className = 'pips';
+        pips.setAttribute('aria-label', `Nivel ${progress.upgrades[u]} de ${UPGRADE_MAX}`);
+        for (let i = 0; i < UPGRADE_MAX; i++) {
+          const pip = document.createElement('span');
+          pip.className = i < progress.upgrades[u] ? 'pip on' : 'pip';
+          pips.append(pip);
+        }
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'opt';
+        b.textContent = '+';
+        b.setAttribute('aria-label', `Subir ${UPGRADES[u].label.toLowerCase()}`);
+        b.disabled = free <= 0 || progress.upgrades[u] >= UPGRADE_MAX;
+        b.addEventListener('click', () => {
+          progress.upgrades[u]++;
+          save();
+          render();
+        });
+        r.append(t, pips, b);
+        up.append(r);
+      }
+    };
+    render();
+    const done = $<HTMLButtonElement>('char-done');
+    done.onclick = () => {
+      $('char').hidden = true;
+      onClose();
+    };
+    done.focus();
   }
 
   startGame(): void {
@@ -287,12 +508,15 @@ export class Hud {
       const kind = btn.dataset.kind as BuildKind;
       btn.setAttribute('aria-pressed', String(kind === buildKind));
       // Se puede elegir aunque falte material (para ver dónde iría); solo se atenúa.
-      const affordable = canAfford(p.inventory, BUILDABLES[kind].cost);
+      const cost = world.costFor(p, kind);
+      const affordable = canAfford(p.inventory, cost);
       const locked = !world.unlocked.has(kind);
       btn.classList.toggle('short', !affordable && !locked);
+      const label = locked ? 'sin plano' : costLabel(cost);
+      const small = btn.querySelector('small')!;
+      if (small.textContent !== label) small.textContent = label;
       if (btn.classList.contains('locked') !== locked) {
         btn.classList.toggle('locked', locked);
-        btn.querySelector('small')!.textContent = locked ? 'sin plano' : costLabel(BUILDABLES[kind].cost);
         btn.title = locked ? 'Rompe objetos del mapa para encontrar su plano' : BUILDABLES[kind].hint;
       }
     }

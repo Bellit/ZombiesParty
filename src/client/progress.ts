@@ -1,5 +1,16 @@
 import { type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { WeaponId } from '../sim/types';
+import {
+  CHARACTER_ORDER,
+  CHARACTERS,
+  type CharacterId,
+  DEFAULT_LOADOUT,
+  KILLS_PER_POINT,
+  type Loadout,
+  type Look,
+  UPGRADE_MAX,
+  UPGRADE_ORDER,
+} from '../sim/characters';
 
 /**
  * Progreso entre partidas, guardado en el navegador: récords, victorias y armas
@@ -16,6 +27,15 @@ export interface Progress {
   wins: Partial<Record<Difficulty, number>>;
   /** Armas encontradas alguna vez. */
   weapons: WeaponId[];
+  /** Defensas construidas en total. */
+  built: number;
+  /** Zombies que han matado tus torretas y trampas. */
+  deviceKills: number;
+  /** Personaje elegido y niveles de las mejoras. */
+  character: CharacterId;
+  upgrades: Loadout['upgrades'];
+  /** Aspecto elegido para cada personaje. */
+  looks: Partial<Record<CharacterId, Look>>;
   /** Lo último elegido en el menú. */
   options: GameOptions;
   /** Última base elegida. */
@@ -25,7 +45,19 @@ export interface Progress {
 const KEY = 'zombiesparty.progress.v1';
 
 function empty(): Progress {
-  return { bestWave: {}, bestEndless: {}, kills: 0, wins: {}, weapons: [], options: { ...DEFAULT_OPTIONS } };
+  return {
+    bestWave: {},
+    bestEndless: {},
+    kills: 0,
+    wins: {},
+    weapons: [],
+    built: 0,
+    deviceKills: 0,
+    character: 'survivor',
+    upgrades: { ...DEFAULT_LOADOUT.upgrades },
+    looks: {},
+    options: { ...DEFAULT_OPTIONS },
+  };
 }
 
 export function loadProgress(): Progress {
@@ -34,6 +66,7 @@ export function loadProgress(): Progress {
     if (!raw) return empty();
     const p = { ...empty(), ...(JSON.parse(raw) as Partial<Progress>) };
     p.options = { ...DEFAULT_OPTIONS, ...p.options };
+    p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
     return p;
   } catch {
     return empty();
@@ -49,7 +82,7 @@ export function saveProgress(p: Progress): void {
 }
 
 /** Qué abre un logro: una base, una dificultad, un modo o un arma extra. */
-export type UnlockKind = 'base' | 'difficulty' | 'mode' | 'weapon';
+export type UnlockKind = 'base' | 'difficulty' | 'mode' | 'weapon' | 'character' | 'look';
 
 export interface Unlock {
   kind: UnlockKind;
@@ -65,6 +98,7 @@ export interface Unlock {
 const maxWave = (p: Progress) => Math.max(0, ...Object.values(p.bestWave), ...Object.values(p.bestEndless));
 const wins = (p: Progress) => Object.values(p.wins).reduce((a, b) => a + (b ?? 0), 0);
 const always = () => true;
+const maxEndless = (p: Progress) => Math.max(0, ...Object.values(p.bestEndless));
 
 export const UNLOCKS: Unlock[] = [
   { kind: 'base', target: 'gasolinera', label: 'Gasolinera', how: '', done: always },
@@ -82,7 +116,55 @@ export const UNLOCKS: Unlock[] = [
     how: 'Encuéntrala en una partida',
     done: (p: Progress) => p.weapons.includes(w),
   })),
+  { kind: 'character', target: 'survivor', label: CHARACTERS.survivor.label, how: '', done: always },
+  { kind: 'character', target: 'police', label: CHARACTERS.police.label, how: 'Elimina 500 zombies en total', done: (p) => p.kills >= 500 },
+  { kind: 'character', target: 'carpenter', label: CHARACTERS.carpenter.label, how: 'Construye 100 defensas', done: (p) => p.built >= 100 },
+  { kind: 'character', target: 'mechanic', label: CHARACTERS.mechanic.label, how: 'Tus torretas y trampas eliminan 300 zombies', done: (p) => p.deviceKills >= 300 },
+  { kind: 'character', target: 'athlete', label: CHARACTERS.athlete.label, how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
+  { kind: 'character', target: 'medic', label: CHARACTERS.medic.label, how: 'Gana una partida', done: (p) => wins(p) > 0 },
+  { kind: 'look', target: 'shirt:gold', label: 'Camiseta dorada', how: 'Gana en difícil', done: (p) => (p.wins.hard ?? 0) > 0 },
+  { kind: 'look', target: 'shirt:camo', label: 'Camiseta de camuflaje', how: 'Supera la oleada 30 en el modo infinito', done: (p) => maxEndless(p) >= 30 },
+  { kind: 'look', target: 'shirt:neon', label: 'Camiseta neón', how: 'Elimina 1000 zombies en total', done: (p) => p.kills >= 1000 },
+  { kind: 'look', target: 'hat:helmet', label: 'Casco militar', how: 'Tus torretas y trampas eliminan 100 zombies', done: (p) => p.deviceKills >= 100 },
+  { kind: 'look', target: 'hat:crown', label: 'Corona', how: 'Elimina 2500 zombies en total', done: (p) => p.kills >= 2500 },
+  { kind: 'look', target: 'face:sunglasses', label: 'Gafas de sol', how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
 ];
+
+/** Nombre del tipo de cosa que abre un logro. */
+export const UNLOCK_KIND_LABEL: Record<UnlockKind, string> = {
+  base: 'Base',
+  difficulty: 'Dificultad',
+  mode: 'Modo',
+  weapon: 'Arma extra',
+  character: 'Personaje',
+  look: 'Aspecto',
+};
+
+/** Puntos de mejora ganados (por bajas) y los que quedan por gastar. */
+export function upgradePoints(p: Progress): { earned: number; free: number } {
+  const earned = Math.floor(p.kills / KILLS_PER_POINT);
+  const spent = UPGRADE_ORDER.reduce((a, u) => a + p.upgrades[u], 0);
+  return { earned, free: Math.max(0, earned - spent) };
+}
+
+/** Aspecto guardado de un personaje (o el suyo de serie), sin piezas que ya no estén abiertas. */
+export function lookFor(p: Progress, c: CharacterId): Look {
+  const l = { ...CHARACTERS[c].look, ...p.looks[c] };
+  if (!isUnlocked(p, 'look', `shirt:${l.shirt}`)) l.shirt = CHARACTERS[c].look.shirt;
+  if (!isUnlocked(p, 'look', `hat:${l.hat}`)) l.hat = CHARACTERS[c].look.hat;
+  if (!isUnlocked(p, 'look', `face:${l.face}`)) l.face = CHARACTERS[c].look.face;
+  return l;
+}
+
+/** Lo que se lleva a la partida. */
+export function loadoutOf(p: Progress): Loadout {
+  const character = isUnlocked(p, 'character', p.character) ? p.character : 'survivor';
+  const upgrades = { ...p.upgrades };
+  for (const u of UPGRADE_ORDER) upgrades[u] = Math.max(0, Math.min(UPGRADE_MAX, upgrades[u]));
+  return { character, upgrades, look: lookFor(p, character) };
+}
+
+export { CHARACTER_ORDER };
 
 export function isUnlocked(p: Progress, kind: UnlockKind, target: string): boolean {
   const u = UNLOCKS.find((x) => x.kind === kind && x.target === target);

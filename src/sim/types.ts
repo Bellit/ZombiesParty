@@ -1,3 +1,8 @@
+import type { CharacterId, Look, Mods } from './characters';
+
+/** Quién mata a un zombie: un jugador, una torreta o trampa, u otra cosa (explosiones). */
+export type KillSource = 'player' | 'device' | 'other';
+
 // Tipos compartidos de la simulación. No dependen de Phaser ni del navegador:
 // la misma lógica podrá ejecutarse en el servidor (Colyseus) más adelante.
 
@@ -63,6 +68,8 @@ export interface CellObject {
   searched?: boolean;
   aim?: number;
   cd?: number;
+  /** Torretas y trampas cargadas por la mecánica: cuánto más caben (1,5 = +50 %). */
+  boost?: number;
 }
 
 /** Bits de conexión con las casillas vecinas (para muros que se unen). */
@@ -76,6 +83,10 @@ export interface MeleeItem {
 
 export interface PlayerState {
   id: string;
+  /** Personaje, su aspecto y lo que le cambian su ventaja y las mejoras. */
+  character: CharacterId;
+  look: Look;
+  mods: Mods;
   x: number;
   y: number;
   /** Planta en la que está (0 = calle). */
@@ -195,7 +206,7 @@ export type GameEvent =
   | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; l: number; hit: boolean }
   | { type: 'melee'; playerId: string; x: number; y: number; l: number; angle: number; weapon: MeleeId }
   | { type: 'zombieHit'; x: number; y: number; l: number }
-  | { type: 'zombieDied'; x: number; y: number; l: number; kind: ZombieKind }
+  | { type: 'zombieDied'; x: number; y: number; l: number; kind: ZombieKind; by: KillSource }
   | { type: 'explosion'; x: number; y: number; l: number; r: number }
   | { type: 'acid'; x: number; y: number; l: number; r: number }
   | { type: 'stomp'; x: number; y: number; l: number; r: number }
@@ -211,7 +222,7 @@ export type GameEvent =
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }
-  | { type: 'built'; cx: number; cy: number; l: number; kind: BuildKind }
+  | { type: 'built'; playerId: string; cx: number; cy: number; l: number; kind: BuildKind }
   | { type: 'repaired'; cx: number; cy: number; l: number }
   | { type: 'demolished'; cx: number; cy: number; l: number; kind: BuildKind }
   | { type: 'actionFailed'; playerId: string; reason: string }

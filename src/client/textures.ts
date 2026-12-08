@@ -191,16 +191,7 @@ export function generateTextures(scene: Phaser.Scene): void {
     g.fillEllipse(12, 5, 12, 5);
   });
 
-  // ---- Personajes (dos fotogramas de andar cada uno)
-  for (let f = 0; f < 2; f++) {
-    make(scene, `player_${f}`, 24, 42, (g) => drawPlayer(g, f));
-  }
-  make(scene, 'player_dead', 42, 24, (g) => {
-    px(g, 2, 8, 38, 12, OUTLINE);
-    px(g, 3, 9, 10, 10, 0xf0c49a);
-    px(g, 13, 9, 16, 10, 0x2f8f9d);
-    px(g, 29, 10, 10, 8, 0x2b3550);
-  });
+  // ---- Personajes: en players.ts, según el aspecto de cada uno.
   make(scene, 'gun_shotgun', 22, 7, (g) => {
     px(g, 0, 1, 22, 5, OUTLINE);
     px(g, 1, 2, 9, 3, 0x8a5a3a); // culata
@@ -373,43 +364,4 @@ export function generateTextures(scene: Phaser.Scene): void {
   make(scene, 'px', 2, 2, (g) => px(g, 0, 0, 2, 2, 0xffffff));
 }
 
-function drawPlayer(g: G, frame: number): void {
-  const skin = 0xf0c49a;
-  const jacket = 0x2f8f9d;
-  const jacketDark = 0x226a75;
-  const pants = 0x2b3550;
-  const hair = 0x5a3a28;
-  const legA = frame === 0 ? 0 : 2;
-  const legB = frame === 0 ? 2 : 0;
-  // Silueta (contorno).
-  px(g, 6, 3, 12, 15, OUTLINE);
-  px(g, 4, 16, 16, 15, OUTLINE);
-  px(g, 6, 29, 5, 12 - legA, OUTLINE);
-  px(g, 13, 29, 5, 12 - legB, OUTLINE);
-  // Piernas.
-  px(g, 7, 30, 3, 9 - legA, pants);
-  px(g, 14, 30, 3, 9 - legB, pants);
-  px(g, 7, 39 - legA, 3, 1, 0x1f1f24);
-  px(g, 14, 39 - legB, 3, 1, 0x1f1f24);
-  // Cuerpo.
-  px(g, 5, 17, 14, 13, jacket);
-  px(g, 5, 26, 14, 4, jacketDark);
-  px(g, 11, 17, 2, 13, jacketDark);
-  px(g, 5, 17, 2, 9, 0x3fa9b8);
-  // Brazos.
-  px(g, 3, 18, 2, 9, jacketDark);
-  px(g, 19, 18, 2, 9, jacketDark);
-  px(g, 3, 27, 2, 2, skin);
-  px(g, 19, 27, 2, 2, skin);
-  // Cabeza.
-  px(g, 7, 4, 10, 13, skin);
-  px(g, 7, 4, 10, 4, hair);
-  px(g, 7, 4, 2, 8, hair);
-  px(g, 13, 10, 2, 2, OUTLINE);
-  px(g, 16, 10, 1, 2, OUTLINE);
-  px(g, 12, 14, 4, 1, 0xc9876a);
-  // Gorra.
-  px(g, 6, 2, 12, 3, 0xd9534f);
-  px(g, 14, 4, 6, 2, 0xb8403c);
-}
 
