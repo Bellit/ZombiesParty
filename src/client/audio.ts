@@ -63,6 +63,8 @@ export class AudioEngine {
   private step = 0;
   private nextStepTime = 0;
   private musicGain!: GainNode;
+  /** Salida del tema que suena; al cambiar de tema, la vieja se apaga poco a poco. */
+  private songOut: GainNode | null = null;
 
   // Ambiente
   private wind!: GainNode;
@@ -116,6 +118,19 @@ export class AudioEngine {
     this.musicGain = ctx.createGain();
     this.musicGain.gain.value = 0;
     this.musicGain.connect(this.buses.music);
+    // Eco suave para la música: le da aire a la melodía y profundidad a la noche.
+    const delay = ctx.createDelay(1);
+    delay.delayTime.value = 0.36;
+    const fb = ctx.createGain();
+    fb.gain.value = 0.32;
+    const damp = ctx.createBiquadFilter();
+    damp.type = 'lowpass';
+    damp.frequency.value = 2200;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.35;
+    this.musicGain.connect(delay);
+    delay.connect(damp).connect(fb).connect(delay);
+    damp.connect(wet).connect(this.buses.music);
     this.buildAmbient();
     window.setInterval(() => this.schedule(), 25);
     if (this.nextMode !== 'off') this.setMusic(this.nextMode);
@@ -427,17 +442,26 @@ export class AudioEngine {
     // Si se ha quedado atrás (pestaña oculta), vuelve a empezar desde ahora.
     if (this.nextStepTime < ctx.currentTime - 0.2) this.nextStepTime = ctx.currentTime + 0.05;
     while (this.nextStepTime < ctx.currentTime + 0.15) {
-      if (this.step % 16 === 0 && this.nextMode !== this.mode) {
+      if ((this.step % 16 === 0 && this.nextMode !== this.mode) || !this.songOut) {
         if (this.nextMode === 'off') {
           this.mode = 'off';
           return;
         }
         this.mode = this.nextMode;
+        this.step = 0;
+        // Fundido: el tema viejo se apaga mientras entra el nuevo.
+        const old = this.songOut;
+        if (old) {
+          old.gain.setTargetAtTime(0, this.nextStepTime, 0.8);
+          window.setTimeout(() => old.disconnect(), 20000);
+        }
+        this.songOut = ctx.createGain();
+        this.songOut.connect(this.musicGain);
       }
       const song = SONGS[this.mode as Exclude<MusicMode, 'off'>];
       const stepDur = 60 / song.bpm / 4;
-      song.play(this, this.nextStepTime, this.step, stepDur, this.musicGain);
-      this.step = (this.step + 1) % (16 * 8);
+      song.play(this, this.nextStepTime, this.step, stepDur, this.songOut);
+      this.step = (this.step + 1) % (16 * song.bars);
       this.nextStepTime += stepDur;
     }
   }
@@ -713,107 +737,161 @@ const GAPS: Partial<Record<SfxName, number>> = {
 
 interface Song {
   bpm: number;
+  /** Compases que dura el tema antes de repetirse. */
+  bars: number;
   play: (a: AudioEngine, t: number, step: number, dur: number, out: Out) => void;
 }
 
-/** Acordes de cada compás: nota raíz (MIDI) e intervalos. */
-const CALM_CHORDS: [number, number[]][] = [
+/** Nota con envolvente suave (ataque y caída), filtro opcional y deslizamiento de tono. */
+function voice(
+  a: AudioEngine,
+  out: Out,
+  type: OscillatorType,
+  f: number,
+  t: number,
+  dur: number,
+  gain: number,
+  attack = 0.01,
+  filter = 0,
+  bendTo = 0,
+): void {
+  const ctx = a.ctx!;
+  const o = ctx.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f, t);
+  if (bendTo > 0) o.frequency.linearRampToValueAtTime(bendTo, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0, t);
+  g.gain.linearRampToValueAtTime(gain, t + attack);
+  g.gain.setTargetAtTime(0, t + attack, Math.max(0.02, (dur - attack) / 4));
+  let n: AudioNode = o;
+  if (filter > 0) {
+    const fl = ctx.createBiquadFilter();
+    fl.type = 'lowpass';
+    fl.frequency.value = filter;
+    o.connect(fl);
+    n = fl;
+  }
+  n.connect(g).connect(out);
+  o.start(t);
+  o.stop(t + dur + 0.05);
+}
+
+/** Campana: un seno con un parcial inarmónico que se apaga antes. */
+function bell(a: AudioEngine, out: Out, n: number, t: number, dur: number, gain: number): void {
+  voice(a, out, 'sine', midi(n), t, dur, gain, 0.004);
+  voice(a, out, 'sine', midi(n) * 2.76, t, dur * 0.4, gain * 0.35, 0.004);
+}
+
+// ---- De día: tranquilo y con melodía (do mayor).
+
+/** Acordes: raíz (MIDI) e intervalos. */
+const DAY_CHORDS: [number, number[]][] = [
+  [48, [0, 4, 7]], // do
   [45, [0, 3, 7]], // la menor
   [41, [0, 4, 7]], // fa
-  [48, [0, 4, 7]], // do
   [43, [0, 4, 7]], // sol
-  [45, [0, 3, 7]],
-  [41, [0, 4, 7]],
-  [38, [0, 3, 7]], // re menor
-  [40, [0, 4, 7]], // mi
+  [48, [0, 4, 7]], // do
+  [40, [0, 3, 7]], // mi menor
+  [41, [0, 4, 7]], // fa
+  [43, [0, 4, 7]], // sol
 ];
-const TENSE_CHORDS: [number, number[]][] = [
-  [45, [0, 3, 7]],
-  [45, [0, 3, 7]],
-  [41, [0, 4, 7]],
-  [40, [0, 4, 7]],
-  [45, [0, 3, 7]],
-  [48, [0, 4, 7]],
-  [46, [0, 4, 7]], // si bemol
-  [40, [0, 4, 7]],
+/** Melodía: por compás, [paso, nota, duración en semicorcheas]. */
+const DAY_MELODY: [number, number, number][][] = [
+  [[0, 76, 4], [4, 74, 2], [6, 72, 2], [8, 74, 4], [12, 76, 4]],
+  [[0, 76, 2], [2, 79, 2], [4, 81, 4], [8, 79, 4], [12, 76, 4]],
+  [[0, 77, 4], [4, 76, 2], [6, 74, 2], [8, 72, 4], [12, 69, 4]],
+  [[0, 71, 4], [4, 72, 2], [6, 74, 2], [8, 67, 8]],
+  [[0, 76, 4], [4, 79, 2], [6, 84, 2], [8, 83, 4], [12, 79, 4]],
+  [[0, 79, 4], [4, 76, 2], [6, 79, 2], [8, 83, 4], [12, 81, 4]],
+  [[0, 81, 4], [4, 79, 2], [6, 77, 2], [8, 76, 4], [12, 74, 4]],
+  [[0, 74, 4], [4, 76, 2], [6, 74, 2], [8, 72, 8]],
 ];
-const CALM_ARP = [0, 1, 2, 3, 2, 1, 2, 0];
-const LEAD = [0, -1, 2, 1, -1, 3, 2, -1, 0, -1, 1, 2, -1, 1, 0, -1];
 
-const kick = (a: AudioEngine, t: number, o: Out, g = 0.6) => a.tone(o, 'sine', 150, 40, t, 0.16, g);
-const snare = (a: AudioEngine, t: number, o: Out, g = 0.25) => {
-  a.noise(o, t, 0.12, g, 'bandpass', 2200, 1400, 0.8);
-  a.tone(o, 'triangle', 220, 160, t, 0.07, g * 0.6);
-};
-const hat = (a: AudioEngine, t: number, o: Out, g = 0.06) => a.noise(o, t, 0.03, g, 'highpass', 7000);
+function playDay(a: AudioEngine, t: number, step: number, dur: number, out: Out, menu: boolean): void {
+  const bar = Math.floor(step / 16) % 16;
+  const s = step % 16;
+  const c = DAY_CHORDS[bar % 8];
+  const barLen = dur * 16;
+  // Colchón: el acorde sostenido con dos senos un poco desafinados.
+  if (s === 0) {
+    for (const iv of c[1]) {
+      const f = midi(c[0] + 12 + iv);
+      voice(a, out, 'sine', f, t, barLen * 1.1, 0.03, barLen * 0.3);
+      voice(a, out, 'sine', f * 1.004, t, barLen * 1.1, 0.025, barLen * 0.3);
+    }
+  }
+  // Bajo: raíz y quinta.
+  if (s === 0) voice(a, out, 'triangle', midi(c[0] - 12), t, dur * 8, 0.16, 0.02);
+  if (s === 8) voice(a, out, 'triangle', midi(c[0] - 5), t, dur * 7, 0.12, 0.02);
+  // Arpegio de caja de música, suave.
+  if (s % 2 === 0 && !(menu && s % 4 !== 0)) {
+    const order = [0, 1, 2, 1, 0, 2, 1, 2];
+    const iv = c[1][order[s / 2]];
+    bell(a, out, c[0] + 24 + iv, t, dur * 6, 0.018);
+  }
+  // Melodía: la primera vuelta, con una flauta; la segunda, una octava abajo y más suave.
+  const second = bar >= 8;
+  for (const [st, n, len] of DAY_MELODY[bar % 8]) {
+    if (st !== s) continue;
+    const note = second ? n - 12 : n;
+    const g = menu ? 0.045 : second ? 0.05 : 0.07;
+    voice(a, out, 'triangle', midi(note), t, dur * len * 1.1, g, 0.04);
+    voice(a, out, 'sine', midi(note + 12), t, dur * len * 0.9, g * 0.25, 0.06);
+  }
+}
 
-function chordNote(c: [number, number[]], i: number, octave: number): number {
-  const n = c[1].length;
-  return c[0] + octave * 12 + c[1][((i % n) + n) % n] + Math.floor(i / n) * 12;
+// ---- De noche: miedo y tensión (la, con la cuarta aumentada y la segunda menor).
+
+/** Notas altas y raras para las campanas sueltas. */
+const EERIE = [81, 82, 87, 88, 84, 93, 94];
+
+function playNight(a: AudioEngine, t: number, step: number, dur: number, out: Out, boss: boolean): void {
+  const bar = Math.floor(step / 16) % 8;
+  const s = step % 16;
+  const barLen = dur * 16;
+  // Dron grave que pasa de la quinta (la–mi) al tritono (si bemol–mi): inquieta.
+  if (s === 0 && bar % 4 === 0) {
+    const root = bar < 4 ? 33 : 34;
+    voice(a, out, 'sawtooth', midi(root), t, barLen * 4.2, boss ? 0.09 : 0.07, barLen * 0.8, 260);
+    voice(a, out, 'sawtooth', midi(root) * 1.006, t, barLen * 4.2, 0.05, barLen * 0.8, 200);
+    voice(a, out, 'sine', midi(40), t, barLen * 4.2, 0.06, barLen);
+  }
+  // Latido: «pum-pum», dos por compás (cuatro con el jefe).
+  if (s === 0 || s === 8 || (boss && (s === 4 || s === 12))) {
+    voice(a, out, 'sine', 58, t, 0.22, boss ? 0.5 : 0.38, 0.005, 0, 34);
+    voice(a, out, 'sine', 52, t + dur * 1.6, 0.2, boss ? 0.38 : 0.26, 0.005, 0, 32);
+  }
+  // Ostinato de dos notas pegadas (la–si bemol) que acecha; con el jefe, más seguido.
+  const every = boss ? 2 : 4;
+  if (s % every === 2 % every) {
+    const n = (s / every) % 2 < 1 ? 45 : 46;
+    voice(a, out, 'triangle', midi(n), t, dur * (boss ? 1.6 : 2.5), boss ? 0.14 : 0.1, 0.01, 700);
+  }
+  // Campanas sueltas, agudas y desafinadas, al azar.
+  if (s % 4 === 0 && Math.random() < (boss ? 0.2 : 0.3)) {
+    const n = EERIE[Math.floor(Math.random() * EERIE.length)];
+    bell(a, out, n, t, 3.5, 0.03);
+  }
+  // Cuerdas que suben medio tono y se cortan: al final de cada media vuelta.
+  if (s === 0 && (bar === 3 || bar === 7)) {
+    voice(a, out, 'sawtooth', midi(69), t, barLen, 0.025, barLen * 0.85, 1800, midi(70));
+    voice(a, out, 'sawtooth', midi(75), t, barLen, 0.018, barLen * 0.85, 1800, midi(76));
+  }
+  // Tic-tac muy bajo, como un reloj.
+  if (s % 4 === 0) a.noise(out, t, 0.02, s % 8 === 0 ? 0.035 : 0.025, 'bandpass', s % 8 === 0 ? 3200 : 2600, s % 8 === 0 ? 3200 : 2600, 6);
+  // Con el jefe, golpes de tambor grave en cada compás.
+  if (boss && (s === 0 || s === 6 || s === 10)) {
+    voice(a, out, 'sine', 90, t, 0.5, 0.6, 0.004, 0, 30);
+    a.noise(out, t, 0.3, 0.25, 'lowpass', 600, 80, 0.8);
+  }
 }
 
 const SONGS: Record<Exclude<MusicMode, 'off'>, Song> = {
-  menu: {
-    bpm: 72,
-    play(a, t, step, dur, o) {
-      const bar = Math.floor(step / 16) % 8;
-      const s = step % 16;
-      const c = CALM_CHORDS[bar];
-      if (s === 0) a.tone(o, 'triangle', midi(c[0]), midi(c[0]), t, dur * 15, 0.22, 0.05);
-      if (s % 4 === 0) a.tone(o, 'square', midi(chordNote(c, CALM_ARP[(s / 4 + bar) % 8], 2)), 0, t, dur * 3.5, 0.035, 0.02);
-    },
-  },
-  calm: {
-    bpm: 84,
-    play(a, t, step, dur, o) {
-      const bar = Math.floor(step / 16) % 8;
-      const s = step % 16;
-      const c = CALM_CHORDS[bar];
-      if (s === 0 || s === 8) a.tone(o, 'triangle', midi(c[0]), midi(c[0]), t, dur * 7, 0.25, 0.02);
-      if (s % 2 === 0) a.tone(o, 'square', midi(chordNote(c, CALM_ARP[(s / 2) % 8], 2)), 0, t, dur * 1.6, 0.04);
-      if (s === 4 || s === 12) hat(a, t, o, 0.03);
-      // Una melodía suave cada dos compases.
-      if (bar % 2 === 1 && s % 4 === 0) {
-        const d = LEAD[(s / 4 + bar * 3) % 16];
-        if (d >= 0) a.tone(o, 'triangle', midi(chordNote(c, d, 3)), 0, t, dur * 3.5, 0.06, 0.02);
-      }
-    },
-  },
-  tense: {
-    bpm: 138,
-    play(a, t, step, dur, o) {
-      const bar = Math.floor(step / 16) % 8;
-      const s = step % 16;
-      const c = TENSE_CHORDS[bar];
-      if (s % 2 === 0) {
-        const n = c[0] + (s % 4 === 2 ? 12 : 0);
-        a.tone(o, 'sawtooth', midi(n), midi(n), t, dur * 1.7, 0.11);
-      }
-      if (s % 4 === 0) kick(a, t, o, 0.55);
-      if (s === 4 || s === 12) snare(a, t, o);
-      if (s % 2 === 1) hat(a, t, o);
-      a.tone(o, 'square', midi(chordNote(c, [0, 1, 2, 1][s % 4] + (s >= 8 ? 1 : 0), 2)), 0, t, dur * 0.9, 0.028);
-      if (bar >= 4 && s % 4 === 0) {
-        const d = LEAD[(s / 4 + bar * 5) % 16];
-        if (d >= 0) a.tone(o, 'square', midi(chordNote(c, d, 3)), 0, t, dur * 3.6, 0.045, 0.01);
-      }
-    },
-  },
-  boss: {
-    bpm: 150,
-    play(a, t, step, dur, o) {
-      const bar = Math.floor(step / 16) % 8;
-      const s = step % 16;
-      const c = TENSE_CHORDS[bar % 2 === 0 ? 0 : 7];
-      const n = c[0] - 12 + (s % 8 === 6 ? 1 : 0);
-      if (s % 2 === 0) a.tone(o, 'sawtooth', midi(n), midi(n), t, dur * 1.8, 0.14);
-      if (s % 4 === 0 || s === 14) kick(a, t, o, 0.65);
-      if (s === 4 || s === 12) snare(a, t, o, 0.3);
-      hat(a, t, o, s % 2 ? 0.05 : 0.03);
-      if (s === 0) a.tone(o, 'sawtooth', midi(c[0] + 12), midi(c[0] + 12), t, dur * 14, 0.05, 0.1);
-      if (s % 2 === 0) a.tone(o, 'square', midi(chordNote(c, [0, 2, 1, 3, 2, 1, 0, 2][s / 2], 2)), 0, t, dur * 0.9, 0.03);
-    },
-  },
+  menu: { bpm: 70, bars: 16, play: (a, t, s, d, o) => playDay(a, t, s, d, o, true) },
+  calm: { bpm: 76, bars: 16, play: (a, t, s, d, o) => playDay(a, t, s, d, o, false) },
+  tense: { bpm: 60, bars: 8, play: (a, t, s, d, o) => playNight(a, t, s, d, o, false) },
+  boss: { bpm: 78, bars: 8, play: (a, t, s, d, o) => playNight(a, t, s, d, o, true) },
 };
 
 export const sound = new AudioEngine();

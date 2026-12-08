@@ -184,7 +184,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Efectos** de armas, golpes, zombies, explosiones, ácido, pisotón, madera, metal, construir, rebuscar, recoger y coche (motor que sube con la velocidad, puertas, choques). Los efectos repetidos tienen un mínimo de separación para que 50 zombies no saturen.
 - **Avisos:** sirena de oleada, cuenta atrás de 5 s, jefe, latidos con menos del 30 % de vida, victoria, derrota y desbloqueos.
 - **Ambiente:** viento de día; de noche, zumbido grave y grillos. Gemidos de los zombies a menos de 18 casillas.
-- **Música:** menú, pausa entre oleadas (tranquila), oleada (intensa) y jefe. Cambia al acabar el compás.
+- **Música** (rehecha a petición): de día, en el menú y en la pausa entre oleadas, tranquila y con melodía en do mayor: caja de música, flauta y acordes sostenidos. De noche, de miedo y sin ritmo de baile: dron grave que pasa de la quinta al tritono, latidos, dos notas pegadas que acechan, campanas agudas al azar, cuerdas que suben medio tono y un tic-tac. Con el jefe, latido doble, notas más seguidas y tambores. Con «noche permanente», siempre la de noche. Un eco suave para las dos. Al cambiar, un tema se funde con el otro.
 - **Posición:** baja con la distancia (se oye hasta 26 casillas), se reparte entre izquierda y derecha y, desde otra planta, suena apagado.
 - **Volumen:** efectos, música y ambiente en el menú (desplegable «Sonido») y en la pausa; M silencia. Se guarda en el navegador.
 

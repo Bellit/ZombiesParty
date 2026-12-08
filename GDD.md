@@ -126,7 +126,7 @@ Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. 
 - [x] Efectos: cada arma, golpes, zombies (gemidos, golpes y muertes), explosiones, ácido, pisotón, madera y metal, construir, rebuscar, recoger, coche (motor, puertas y choques).
 - [x] Avisos: sirena al empezar la oleada, cuenta atrás de los 5 últimos segundos de la pausa, jefe, latidos con poca vida, victoria, derrota y desbloqueos.
 - [x] Ambiente: viento de día; de noche, viento flojo, un zumbido grave y grillos. Gemidos de los zombies cercanos, más seguidos cuantos más hay.
-- [x] Música chiptune: tranquila en el menú y en la pausa entre oleadas, intensa en la oleada y otra para el jefe.
+- [x] Música: de día, tranquila y con melodía (caja de música, flauta y colchón de acordes); de noche, de miedo (dron grave que acaba en tritono, latidos, dos notas que acechan, campanas sueltas, cuerdas que suben y tic-tac); con el jefe, la de noche más rápida y con tambores. Con «noche permanente» suena siempre la de noche.
 - [x] Sonido con posición: baja con la distancia, suena del lado donde pasa y lo de otras plantas suena apagado.
 - [x] Volumen de efectos, música y ambiente en el menú y en la pausa, y M para silenciar. Se guarda.
 
