@@ -201,9 +201,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Anochecer en el último minuto y horda al acabarse el tiempo.
 - Almacén de la base: lo traído se guarda; si mueres, se pierde.
 
-### Dudas
-27. **Lo que traes no se usa todavía:** el almacén solo guarda; entras siempre con pistola, bate y 60 balas. En la fase B (mochila) elegirás qué llevar. ¿Te vale así mientras tanto?
-28. **Cuánto se oye cada cosa:** pistola 18 casillas, escopeta 22, rifle 24, golpes 5, romper cosas 8, explosiones 26, coche 14. ¿Pruebas y lo ajustamos?
+### Decisiones (repasadas el 8-12-2026)
+27. **Lo que traes no se usa todavía:** se queda así hasta la fase B, que traerá elegir qué llevar.
+28. **Cuánto se oye cada cosa:** se queda así y se ajusta al jugar.
 
 ## Ideas para más adelante
 
