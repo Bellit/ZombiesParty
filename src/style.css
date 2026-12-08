@@ -659,6 +659,9 @@ kbd {
 #menu .base-list {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
   gap: 10px;
+  /* Hueco para el borde amarillo y la sombra al pasar el ratón: el menú tiene
+     scroll y recortaría lo que sobresale por los lados. */
+  padding: 5px 8px 8px 5px;
 }
 
 #menu .base-card {
