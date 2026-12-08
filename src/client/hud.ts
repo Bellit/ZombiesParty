@@ -1,3 +1,5 @@
+import { VEHICLES } from '../sim/constants';
+import { CHALLENGE_ORDER, CHALLENGES } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
@@ -35,7 +37,7 @@ import {
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const SHIRT_LABEL: Record<string, string> = {
   teal: 'Turquesa', red: 'Roja', blue: 'Azul', green: 'Verde', yellow: 'Amarilla', purple: 'Morada', white: 'Blanca', black: 'Negra',
-  gold: 'Dorada', camo: 'Camuflaje', neon: 'Neón',
+  gold: 'Dorada', camo: 'Camuflaje', neon: 'Neón', patched: 'Remendada',
 };
 const PANTS_LABEL: Record<string, string> = { navy: 'Azul marino', jeans: 'Vaqueros', black: 'Negros', khaki: 'Caqui', brown: 'Marrones', grey: 'Grises' };
 const HAIR_LABEL: Record<string, string> = { brown: 'Castaño', black: 'Negro', blond: 'Rubio', red: 'Pelirrojo', grey: 'Canoso', blue: 'Azul' };
@@ -213,6 +215,36 @@ export class Hud {
       (v) => (opts.extraWeapon = v === 'none' ? null : v),
     );
 
+    // Desafíos: se encienden y apagan uno a uno (se pueden combinar).
+    const chRow = document.createElement('div');
+    chRow.className = 'opt-group';
+    chRow.setAttribute('role', 'group');
+    chRow.setAttribute('aria-label', 'Desafíos');
+    const cht = document.createElement('span');
+    cht.className = 'opt-title';
+    cht.textContent = 'Desafíos';
+    chRow.append(cht);
+    for (const c of CHALLENGE_ORDER) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt';
+      const open = isUnlocked(progress, 'challenge', c);
+      b.textContent = open ? CHALLENGES[c].label : `🔒 ${CHALLENGES[c].label}`;
+      b.title = open ? CHALLENGES[c].desc : (unlockOf('challenge', c)?.how ?? '');
+      b.setAttribute('aria-pressed', String(opts.challenges.includes(c)));
+      if (!open) {
+        b.disabled = true;
+        b.setAttribute('aria-label', `${CHALLENGES[c].label}: bloqueado. ${b.title}`);
+      }
+      b.addEventListener('click', () => {
+        opts.challenges = opts.challenges.includes(c) ? opts.challenges.filter((x) => x !== c) : [...opts.challenges, c];
+        b.setAttribute('aria-pressed', String(opts.challenges.includes(c)));
+        save();
+      });
+      chRow.append(b);
+    }
+    box.append(chRow);
+
     const list = $('base-list');
     list.replaceChildren();
     for (const b of bases) {
@@ -227,9 +259,10 @@ export class Hud {
       for (const c of b.cons) ul.append(li(c, 'con'));
       const best = progress.bestWave[b.id] ?? 0;
       const endless = progress.bestEndless[b.id] ?? 0;
+      const challenge = progress.bestChallenge[b.id] ?? 0;
       const rec = document.createElement('p');
       rec.className = 'record';
-      const parts = [best ? `oleada ${best}` : '', endless ? `infinito, oleada ${endless}` : ''].filter(Boolean);
+      const parts = [best ? `oleada ${best}` : '', endless ? `infinito, oleada ${endless}` : '', challenge ? `con desafíos, oleada ${challenge}` : ''].filter(Boolean);
       rec.textContent = parts.length ? `Récord: ${parts.join(' · ')}` : 'Sin récord todavía';
       const go = document.createElement('span');
       go.className = 'go';
@@ -479,7 +512,8 @@ export class Hud {
     this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
     const held = world.heldMelee(p);
-    this.set('weapon', weaponLabel(p, held));
+    const car = p.vehicle !== null ? world.vehicles.find((v) => v.id === p.vehicle) : undefined;
+    this.set('weapon', car ? `${VEHICLES[car.kind].label} ${Math.ceil((car.hp / car.maxHp) * 100)} % · E para bajar` : weaponLabel(p, held));
     // Aviso una vez cuando el arma de la mano está a punto de romperse.
     const m = MELEE[held.weapon];
     const worn = m.durability > 0 && held.dur <= m.durability * 0.2;

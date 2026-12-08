@@ -31,10 +31,10 @@ export const BASE_MODS: Mods = { ammoMax: 1, startAmmo: 1, buildCost: 1, deviceA
 
 // ---------------------------------------------------------------- aspecto
 
-export type HatId = 'none' | 'cap' | 'beanie' | 'police' | 'hardhat' | 'helmet' | 'crown';
-export type FaceId = 'none' | 'glasses' | 'sunglasses' | 'mask' | 'bandana';
-export const HAT_ORDER: HatId[] = ['none', 'cap', 'beanie', 'police', 'hardhat', 'helmet', 'crown'];
-export const FACE_ORDER: FaceId[] = ['none', 'glasses', 'mask', 'bandana', 'sunglasses'];
+export type HatId = 'none' | 'cap' | 'beanie' | 'police' | 'hardhat' | 'helmet' | 'crown' | 'viking' | 'miner' | 'skull';
+export type FaceId = 'none' | 'glasses' | 'sunglasses' | 'mask' | 'bandana' | 'eyepatch';
+export const HAT_ORDER: HatId[] = ['none', 'cap', 'beanie', 'police', 'hardhat', 'helmet', 'crown', 'viking', 'miner', 'skull'];
+export const FACE_ORDER: FaceId[] = ['none', 'glasses', 'mask', 'bandana', 'sunglasses', 'eyepatch'];
 export const HAT_LABEL: Record<HatId, string> = {
   none: 'Nada',
   cap: 'Gorra',
@@ -43,6 +43,9 @@ export const HAT_LABEL: Record<HatId, string> = {
   hardhat: 'Casco de obra',
   helmet: 'Casco militar',
   crown: 'Corona',
+  viking: 'Casco vikingo',
+  miner: 'Casco de minero',
+  skull: 'Corona de calavera',
 };
 export const FACE_LABEL: Record<FaceId, string> = {
   none: 'Nada',
@@ -50,6 +53,7 @@ export const FACE_LABEL: Record<FaceId, string> = {
   mask: 'Mascarilla',
   bandana: 'Pañuelo',
   sunglasses: 'Gafas de sol',
+  eyepatch: 'Parche',
 };
 
 /** Colores de ropa: los normales y tres especiales que se ganan. */
@@ -65,8 +69,9 @@ export const SHIRT_COLORS: Record<string, number> = {
   gold: 0xe6c84a,
   camo: 0x5a6b3a,
   neon: 0x4af0a0,
+  patched: 0x8a6a4a,
 };
-export const SPECIAL_SHIRTS = ['gold', 'camo', 'neon'];
+export const SPECIAL_SHIRTS = ['gold', 'camo', 'neon', 'patched'];
 export const PANTS_COLORS: Record<string, number> = {
   navy: 0x2b3550,
   jeans: 0x3f5a86,

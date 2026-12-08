@@ -111,6 +111,33 @@ export interface PlayerState {
   hurtTimer: number;
   /** Rebuscando en un vehículo o cofre: casilla, tiempo hecho y tiempo total. */
   search: { cell: number; t: number; total: number } | null;
+  /** Vehículo que conduce, o null si va a pie. */
+  vehicle: number | null;
+}
+
+export type VehicleKind = 'car' | 'moto';
+
+/** Coche o moto que alguien ha usado: deja de ser un objeto del mapa y se mueve. */
+export interface VehicleState {
+  id: number;
+  kind: VehicleKind;
+  x: number;
+  y: number;
+  /** Siempre en la calle. */
+  level: number;
+  /** Hacia dónde apunta el morro (radianes, en el mundo). */
+  angle: number;
+  /** Velocidad a lo largo del morro (negativa = marcha atrás). */
+  speed: number;
+  hp: number;
+  maxHp: number;
+  driver: string | null;
+  /** Casilla donde estaba aparcado (para dibujarlo con su color). */
+  cx: number;
+  cy: number;
+  /** Distancia recorrida desde el último litro de gasolina. */
+  fuelDist: number;
+  hurtTimer: number;
 }
 
 /** walker = el normal; boss = el bruto gigante de la última oleada. */
@@ -198,6 +225,8 @@ export interface PlayerInput {
   dropMelee?: boolean;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
+  /** Subir o bajar del vehículo (pulsar E sin mantener; acción de un solo tick). */
+  vehicle?: boolean;
 }
 
 export type Phase = 'menu' | 'prep' | 'wave' | 'won' | 'lost';
@@ -226,6 +255,9 @@ export type GameEvent =
   | { type: 'repaired'; cx: number; cy: number; l: number }
   | { type: 'demolished'; cx: number; cy: number; l: number; kind: BuildKind }
   | { type: 'actionFailed'; playerId: string; reason: string }
+  | { type: 'vehicle'; playerId: string; on: boolean; kind: VehicleKind }
+  | { type: 'vehicleHit'; id: number; x: number; y: number }
+  | { type: 'vehicleBroken'; playerId: string | null; x: number; y: number }
   | { type: 'waveStarted'; wave: number }
   | { type: 'prepStarted'; wave: number }
   | { type: 'gameOver'; won: boolean };

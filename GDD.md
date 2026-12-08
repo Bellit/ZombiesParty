@@ -116,7 +116,10 @@ Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. 
 - [x] Aspectos: color de camiseta, pantalón y pelo, un gorro y un complemento en la cara. Algunos se abren con logros (camiseta dorada, camuflaje, neón, casco, corona, gafas de sol).
 - [x] Pantalla de personaje en el menú, con la figura en grande.
 
-**Tanda 3:** vehículos (subir a un coche con E, conducir, atropellar; gasta gasolina y se rompe) y desafíos de partida (solo cuerpo a cuerpo, sin torretas, noche permanente...).
+**Tanda 3 (hecha)**
+- [x] Conducir: se abre al superar la oleada 8. Coches y motos aparcados (el autobús no). Pulsar E sube o baja del vehículo; mantener E sigue siendo rebuscar. Gasta la gasolina del inventario. Atropellar daña a los zombies y al vehículo; los golpes de los zombies van al vehículo. Si se rompe, explota y te deja a pie. Conduciendo no se dispara, ni se golpea, ni se rebusca, ni se construye. El coche aguanta más y atropella más fuerte; la moto corre más y es frágil.
+- [x] Desafíos, que se abren al ganar en normal o difícil y se pueden combinar: solo cuerpo a cuerpo, sin torretas ni trampas, noche permanente y recursos escasos (la mitad de botín y lo saqueado no vuelve). Con desafíos el récord se guarda aparte.
+- [x] Premios: superar la oleada 10 con un desafío da una pieza de aspecto (casco vikingo, parche, casco de minero, camiseta remendada); ganar con los cuatro a la vez da la corona de calavera.
 
 ## Hitos siguientes (orientativo)
 6. Multijugador con Colyseus y salas con código.

@@ -28,6 +28,8 @@ import {
   EXPLODER,
   SPITTER,
   BOSS,
+  VEHICLES,
+  VEHICLE_BLAST,
   bossHp,
   DEFAULT_OPTIONS,
   DIFFICULTY,
@@ -61,6 +63,8 @@ import {
   type ZombieKind,
   type ZombieState,
   type KillSource,
+  type VehicleKind,
+  type VehicleState,
 } from './types';
 
 interface Circle {
@@ -82,6 +86,10 @@ export class World {
   pickups: PickupState[] = [];
   /** Escupitajos de ácido en el aire. */
   spits: SpitState[] = [];
+  /** Coches y motos que alguien ha usado (los demás siguen siendo objetos del mapa). */
+  vehicles: VehicleState[] = [];
+  /** Último atropello de cada zombie (id → tiempo), para no golpearlo en cada tick. */
+  private runHits = new Map<number, number>();
   /** Objetos por índice de casilla (y * width + x). */
   readonly objects = new Map<number, CellObject>();
   /** Eventos producidos desde la última vez que el cliente los leyó. */
@@ -163,6 +171,7 @@ export class World {
       moving: false,
       hurtTimer: 0,
       search: null,
+      vehicle: null,
     };
     // Arma extra elegida en el menú.
     const extra = this.options.extraWeapon;
@@ -256,7 +265,7 @@ export class World {
       const s = spots.splice(Math.floor(this.rng.next() * spots.length), 1)[0];
       this.spawnZombie(s.x + this.rng.range(-0.4, 0.4), s.y + this.rng.range(-0.4, 0.4), false);
     }
-    if (this.wave > 0) this.respawnLoot();
+    if (this.wave > 0 && !this.options.challenges.includes('scarce')) this.respawnLoot();
     this.events.push({ type: 'prepStarted', wave: this.wave });
   }
 
@@ -376,6 +385,16 @@ export class World {
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     p.hurtTimer = Math.max(0, p.hurtTimer - dt);
 
+    if (input.vehicle) this.toggleVehicle(p);
+    if (p.vehicle !== null) {
+      const v = this.vehicles.find((x) => x.id === p.vehicle);
+      if (v) {
+        this.drive(p, v, input, dt);
+        return;
+      }
+      p.vehicle = null;
+    }
+
     let mx = input.moveX;
     let my = input.moveY;
     const len = Math.hypot(mx, my);
@@ -387,6 +406,7 @@ export class World {
     p.x += mx * PLAYER.speed * p.mods.speed * dt;
     p.y += my * PLAYER.speed * p.mods.speed * dt;
     this.resolveCollision(p, PLAYER.radius, 'player');
+    this.pushOutOfVehicles(p, PLAYER.radius);
     this.takeStairs(p);
 
     p.aimX = input.aimX;
@@ -500,7 +520,9 @@ export class World {
   private dropLoot(kind: LootKind, x: number, y: number, l: number): void {
     for (const drop of LOOT[kind].drops) {
       if (this.rng.next() > drop.chance) continue;
-      const n = this.rng.int(drop.min, drop.max);
+      let n = this.rng.int(drop.min, drop.max);
+      // Desafío de recursos escasos: la mitad (redondeando al azar).
+      if (this.options.challenges.includes('scarce')) n = Math.floor(n / 2 + this.rng.next() * 0.99);
       for (let k = 0; k < n; k++) {
         const amount = isAmmo(drop.kind) ? AMMO[AMMO_GUN[drop.kind]].amount : 1;
         this.dropPickup(drop.kind, amount, x, y, l);
@@ -517,6 +539,11 @@ export class World {
   }
 
   private shoot(p: PlayerState): void {
+    if (this.options.challenges.includes('melee')) {
+      p.fireCd = 1;
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Desafío: solo cuerpo a cuerpo (espacio o clic derecho)' });
+      return;
+    }
     const gun = GUNS[p.gun];
     p.fireCd = gun.cooldown;
     p.ammo[p.gun]--;
@@ -697,7 +724,11 @@ export class World {
       return { ok: false, repair: true, reason: `Falta ${RESOURCE_LABEL[def.repairWith]}` };
     }
 
+    if (p.vehicle !== null) return { ok: false, repair: false, reason: 'Baja del vehículo para construir' };
     const def = BUILDABLES[a.kind];
+    if (this.options.challenges.includes('noDevices') && (a.kind === 'turret' || a.kind === 'fireTrap' || a.kind === 'spikes')) {
+      return { ok: false, repair: false, reason: 'Desafío: sin torretas ni trampas' };
+    }
     if (!this.unlocked.has(a.kind)) {
       return { ok: false, repair: false, reason: `Te falta el plano: ${def.label.toLowerCase()}` };
     }
@@ -1208,6 +1239,12 @@ export class World {
 
   private hurtPlayer(p: PlayerState, dmg: number): void {
     if (!p.alive) return;
+    // Conduciendo, los golpes se los lleva el vehículo.
+    const v = p.vehicle !== null ? this.vehicles.find((x) => x.id === p.vehicle) : undefined;
+    if (v) {
+      this.damageVehicle(v, dmg);
+      return;
+    }
     p.hp -= dmg;
     p.hurtTimer = 0.25;
     this.events.push({ type: 'playerHurt', playerId: p.id });
@@ -1262,9 +1299,10 @@ export class World {
         b.x += nx * push;
         b.y += ny * push;
       }
-      // Los zombies no atraviesan a los jugadores.
+      // Los zombies no atraviesan a los jugadores (ni a los coches).
+      this.pushOutOfVehicles(a, a.r);
       for (const p of this.players.values()) {
-        if (!p.alive || p.level !== a.level) continue;
+        if (!p.alive || p.level !== a.level || p.vehicle !== null) continue;
         const dx = a.x - p.x;
         const dy = a.y - p.y;
         const min = a.r + PLAYER.radius;
@@ -1545,6 +1583,243 @@ export class World {
     e.y = Math.max(r, Math.min(this.height - r, e.y));
   }
 
+  // ------------------------------------------------------------ vehículos
+
+  /** Coche o moto al alcance para subir: uno ya usado y aparcado, o uno del mapa. */
+  vehicleTarget(p: PlayerState): { vehicle?: VehicleState; cell?: number } | null {
+    if (p.level !== 0) return null;
+    let best: { vehicle?: VehicleState; cell?: number } | null = null;
+    let bestD = 1.1;
+    for (const v of this.vehicles) {
+      if (v.driver) continue;
+      const d = Math.hypot(v.x - p.x, v.y - p.y) - VEHICLES[v.kind].radius;
+      if (d < bestD) {
+        bestD = d;
+        best = { vehicle: v };
+      }
+    }
+    const px = Math.floor(p.x);
+    const py = Math.floor(p.y);
+    for (let cy = py - 1; cy <= py + 1; cy++) {
+      for (let cx = px - 1; cx <= px + 1; cx++) {
+        if (!this.inBounds(cx, cy)) continue;
+        const i = this.idx(cx, cy, 0);
+        const o = this.objects.get(i);
+        if (!o || (o.kind !== 'car' && o.kind !== 'moto')) continue;
+        const d = this.distToCell(cx, cy, 0, p.x, p.y);
+        if (d < bestD) {
+          bestD = d;
+          best = { cell: i };
+        }
+      }
+    }
+    return best;
+  }
+
+  private toggleVehicle(p: PlayerState): void {
+    if (p.vehicle !== null) {
+      this.leaveVehicle(p);
+      return;
+    }
+    const t = this.vehicleTarget(p);
+    if (!t) return;
+    if (!this.options.canDrive) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Conducir se abre al superar la oleada 8 (en normal o difícil)' });
+      return;
+    }
+    let v = t.vehicle;
+    if (!v && t.cell !== undefined) {
+      // Del mapa a vehículo: deja de ser un objeto y ya no vuelve a su sitio.
+      const o = this.objects.get(t.cell)!;
+      const [cx, cy] = this.cellOf(t.cell);
+      const kind = o.kind as VehicleKind;
+      const def = VEHICLES[kind];
+      const hp = Math.max(20, Math.round(def.hp * (o.hp / o.maxHp)));
+      v = {
+        id: this.nextId++,
+        kind,
+        x: cx + 0.5,
+        y: cy + 0.5,
+        level: 0,
+        angle: this.roadAxis(cx, cy) ? 0 : Math.PI / 2,
+        speed: 0,
+        hp,
+        maxHp: def.hp,
+        driver: null,
+        cx,
+        cy,
+        fuelDist: 0,
+        hurtTimer: 0,
+      };
+      this.objects.delete(t.cell);
+      this.flowTimer = 0;
+      this.vehicles.push(v);
+    }
+    if (!v) return;
+    if (p.search) p.search = null;
+    v.driver = p.id;
+    p.vehicle = v.id;
+    p.x = v.x;
+    p.y = v.y;
+    this.events.push({ type: 'vehicle', playerId: p.id, on: true, kind: v.kind });
+  }
+
+  private leaveVehicle(p: PlayerState): void {
+    const v = this.vehicles.find((x) => x.id === p.vehicle);
+    p.vehicle = null;
+    if (!v) return;
+    v.driver = null;
+    v.speed = 0;
+    // Se baja por un lado; si está tapado, por el otro, por detrás o por delante.
+    const r = VEHICLES[v.kind].radius + PLAYER.radius + 0.1;
+    for (const a of [Math.PI / 2, -Math.PI / 2, Math.PI, 0]) {
+      const x = v.x + Math.cos(v.angle + a) * r;
+      const y = v.y + Math.sin(v.angle + a) * r;
+      if (!this.blocks(Math.floor(x), Math.floor(y), 0, 'player')) {
+        p.x = x;
+        p.y = y;
+        break;
+      }
+    }
+    this.resolveCollision(p, PLAYER.radius, 'player');
+    this.events.push({ type: 'vehicle', playerId: p.id, on: false, kind: v.kind });
+  }
+
+  /** ¿La calle junto a la casilla va en el eje x? (para orientar un coche aparcado). */
+  private roadAxis(cx: number, cy: number): boolean {
+    const road = (x: number, y: number) => {
+      if (!this.inBounds(x, y)) return 0;
+      const t = this.tileAt(x, y, 0);
+      return t === Tile.Road || t === Tile.Asphalt ? 1 : 0;
+    };
+    const ex = road(cx - 1, cy) + road(cx + 1, cy) + road(cx - 2, cy) + road(cx + 2, cy);
+    const ey = road(cx, cy - 1) + road(cx, cy + 1) + road(cx, cy - 2) + road(cx, cy + 2);
+    return ex >= ey;
+  }
+
+  /** Conducir: girar hacia donde marcas, acelerar, gastar gasolina, chocar y atropellar. */
+  private drive(p: PlayerState, v: VehicleState, input: PlayerInput, dt: number): void {
+    const def = VEHICLES[v.kind];
+    v.hurtTimer = Math.max(0, v.hurtTimer - dt);
+    const len = Math.hypot(input.moveX, input.moveY);
+    const fuel = p.inventory.fuel > 0;
+    let throttle = 0;
+    if (len > 0.1) {
+      const want = Math.atan2(input.moveY, input.moveX);
+      let diff = wrapAngle(want - v.angle);
+      // Si marcas hacia atrás, marcha atrás (girando como un coche).
+      if (Math.abs(diff) > Math.PI * 0.65 && v.speed < 1) {
+        diff = wrapAngle(diff + Math.PI);
+        throttle = -1;
+      } else {
+        throttle = 1;
+      }
+      const steer = Math.min(1, Math.abs(v.speed) / 2 + 0.25) * def.turn * dt;
+      v.angle = wrapAngle(v.angle + Math.max(-steer, Math.min(steer, diff)));
+    }
+    if (throttle !== 0 && fuel) {
+      const top = throttle > 0 ? def.maxSpeed : -def.reverse;
+      v.speed += Math.sign(top - v.speed) * def.accel * dt;
+      if (throttle > 0) v.speed = Math.min(v.speed, top);
+      else v.speed = Math.max(v.speed, top);
+    } else {
+      const f = 5 * dt;
+      v.speed = Math.abs(v.speed) <= f ? 0 : v.speed - Math.sign(v.speed) * f;
+    }
+    if (throttle !== 0 && !fuel && v.speed === 0 && p.fireCd === 0) {
+      p.fireCd = 1.5;
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Sin gasolina: búscala en coches y gasolineras' });
+    }
+    const ox = v.x;
+    const oy = v.y;
+    v.x += Math.cos(v.angle) * v.speed * dt;
+    v.y += Math.sin(v.angle) * v.speed * dt;
+    const tx = v.x;
+    const ty = v.y;
+    this.resolveCollision(v, def.radius, 'player');
+    this.pushOutOfVehicles(v, def.radius, v);
+    // Choque: lo que la colisión ha corregido frena y daña.
+    const bump = Math.hypot(v.x - tx, v.y - ty);
+    if (bump > 0.004 && Math.abs(v.speed) > 1.5) {
+      if (Math.abs(v.speed) > 4) this.damageVehicle(v, Math.abs(v.speed) * 2);
+      v.speed *= -0.25;
+    }
+    // Gasolina: un litro cada tantas casillas recorridas.
+    v.fuelDist += Math.hypot(v.x - ox, v.y - oy);
+    if (v.fuelDist >= def.tilesPerFuel) {
+      v.fuelDist -= def.tilesPerFuel;
+      p.inventory.fuel = Math.max(0, p.inventory.fuel - 1);
+    }
+    // Atropellos.
+    for (const z of this.zombies) {
+      if (z.hp <= 0 || z.level !== 0) continue;
+      const dx = z.x - v.x;
+      const dy = z.y - v.y;
+      const min = def.radius + z.r;
+      const d = Math.hypot(dx, dy);
+      if (d >= min) continue;
+      const big = z.kind === 'brute' || z.kind === 'boss';
+      if (Math.abs(v.speed) > 1.5 && this.time - (this.runHits.get(z.id) ?? -9) > 0.4) {
+        this.runHits.set(z.id, this.time);
+        const dmg = Math.abs(v.speed) * def.runDamage * (z.kind === 'boss' ? 0.4 : 1);
+        const hx = Math.cos(v.angle) * Math.sign(v.speed);
+        const hy = Math.sin(v.angle) * Math.sign(v.speed);
+        this.damageZombie(z, dmg, hx * 0.6, hy * 0.6);
+        this.damageVehicle(v, def.selfDamage * (big ? 3 : 1));
+        v.speed *= big ? 0.3 : 0.85;
+      }
+    }
+    if (!this.vehicles.includes(v)) return; // ha reventado
+    p.x = v.x;
+    p.y = v.y;
+    p.level = 0;
+    p.moving = Math.abs(v.speed) > 0.1;
+    p.aimX = input.aimX;
+    p.aimY = input.aimY;
+    if (p.search) p.search = null;
+  }
+
+  /** Aparta un círculo de los coches (aparcados o en marcha), salvo del suyo. */
+  private pushOutOfVehicles(e: Circle, r: number, except?: VehicleState): void {
+    for (const v of this.vehicles) {
+      if (v === except || v.level !== e.level) continue;
+      if (except === undefined && v.driver !== null && 'id' in e && (e as { id: unknown }).id === v.driver) continue;
+      const min = r + VEHICLES[v.kind].radius;
+      const dx = e.x - v.x;
+      const dy = e.y - v.y;
+      const d = Math.hypot(dx, dy);
+      if (d >= min) continue;
+      const nx = d > 1e-4 ? dx / d : 1;
+      const ny = d > 1e-4 ? dy / d : 0;
+      e.x = v.x + nx * min;
+      e.y = v.y + ny * min;
+    }
+  }
+
+  private damageVehicle(v: VehicleState, dmg: number): void {
+    if (v.hp <= 0) return;
+    v.hp -= dmg;
+    v.hurtTimer = 0.15;
+    this.events.push({ type: 'vehicleHit', id: v.id, x: v.x, y: v.y });
+    if (v.hp > 0) return;
+    // Revienta: explosión y el conductor sale despedido.
+    this.vehicles = this.vehicles.filter((x) => x !== v);
+    const r = VEHICLE_BLAST.radius;
+    this.events.push({ type: 'explosion', x: v.x, y: v.y, l: 0, r });
+    this.events.push({ type: 'vehicleBroken', playerId: v.driver, x: v.x, y: v.y });
+    for (const z of this.zombies) {
+      const d = Math.hypot(z.x - v.x, z.y - v.y);
+      if (z.level === 0 && d < r) this.damageZombie(z, VEHICLE_BLAST.zombieDamage, ((z.x - v.x) / (d || 1)) * 0.5, ((z.y - v.y) / (d || 1)) * 0.5, 'other');
+    }
+    this.damageBuiltAround(v.x, v.y, 0, r * 0.6, 40);
+    const p = v.driver ? this.players.get(v.driver) : undefined;
+    if (p) {
+      p.vehicle = null;
+      this.resolveCollision(p, PLAYER.radius, 'player');
+      this.hurtPlayer(p, VEHICLE_BLAST.driverDamage);
+    }
+  }
+
   isStair(cx: number, cy: number, l: number): boolean {
     const t = this.tileAt(cx, cy, l);
     return t === Tile.Stairs || t === Tile.StairUp || t === Tile.StairDown;
@@ -1572,6 +1847,12 @@ export class World {
 }
 
 type Mover = 'player' | 'zombie';
+
+function wrapAngle(a: number): number {
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
 
 /** Radio para los impactos: el jefe es más grande de lo que choca (cabe por las puertas). */
 function hitRadius(z: ZombieState): number {

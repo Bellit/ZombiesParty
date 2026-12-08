@@ -15,8 +15,21 @@ export const DIFFICULTY: Record<Difficulty, { label: string; zombieHp: number; w
   hard: { label: 'Difícil', zombieHp: 1.4, waveSize: 1.3, prepTime: 60 },
 };
 
+/** Desafíos de partida, combinables. */
+export type ChallengeId = 'melee' | 'noDevices' | 'night' | 'scarce';
+export const CHALLENGE_ORDER: ChallengeId[] = ['melee', 'noDevices', 'night', 'scarce'];
+export const CHALLENGES: Record<ChallengeId, { label: string; desc: string }> = {
+  melee: { label: 'Solo cuerpo a cuerpo', desc: 'Sin armas de fuego' },
+  noDevices: { label: 'Sin torretas ni trampas', desc: 'Solo barricadas, muros y puertas' },
+  night: { label: 'Noche permanente', desc: 'También es de noche al prepararse' },
+  scarce: { label: 'Recursos escasos', desc: 'La mitad de botín, y lo saqueado no vuelve' },
+};
+
 /** Opciones elegidas en el menú antes de empezar. */
 export interface GameOptions {
+  /** Se puede conducir (se abre con un logro). */
+  canDrive: boolean;
+  challenges: ChallengeId[];
   difficulty: Difficulty;
   /** Modo infinito: no hay oleada final. */
   endless: boolean;
@@ -24,7 +37,15 @@ export interface GameOptions {
   extraWeapon: WeaponId | null;
 }
 
-export const DEFAULT_OPTIONS: GameOptions = { difficulty: 'normal', endless: false, extraWeapon: null };
+export const DEFAULT_OPTIONS: GameOptions = { difficulty: 'normal', endless: false, extraWeapon: null, canDrive: false, challenges: [] };
+
+/** Coches y motos al conducirlos. Velocidades en casillas/s; la gasolina se gasta por distancia. */
+export const VEHICLES = {
+  car: { label: 'Coche', maxSpeed: 7.5, reverse: 2.5, accel: 6, turn: 3, radius: 0.55, hp: 260, tilesPerFuel: 14, runDamage: 13, selfDamage: 4 },
+  moto: { label: 'Moto', maxSpeed: 10, reverse: 2, accel: 10, turn: 4.4, radius: 0.38, hp: 110, tilesPerFuel: 22, runDamage: 8, selfDamage: 7 },
+};
+/** Al reventar un vehículo. */
+export const VEHICLE_BLAST = { radius: 2.2, zombieDamage: 70, driverDamage: 15 };
 
 export const PLAYER = {
   speed: 4,

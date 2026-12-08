@@ -1,4 +1,4 @@
-import { type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
+import { CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { WeaponId } from '../sim/types';
 import {
   CHARACTER_ORDER,
@@ -39,6 +39,12 @@ export interface Progress {
   upgrades: Loadout['upgrades'];
   /** Aspecto elegido para cada personaje. */
   looks: Partial<Record<CharacterId, Look>>;
+  /** Récords con algún desafío activo, por base (van aparte). */
+  bestChallenge: Record<string, number>;
+  /** Oleada más alta superada con cada desafío activo (en normal o difícil). */
+  challengeWaves: Partial<Record<ChallengeId, number>>;
+  /** Ganada una partida con los cuatro desafíos a la vez. */
+  allChallengesWon: boolean;
   /** Lo último elegido en el menú. */
   options: GameOptions;
   /** Última base elegida. */
@@ -53,6 +59,9 @@ function empty(): Progress {
     bestEndless: {},
     rankedWave: 0,
     rankedEndless: 0,
+    bestChallenge: {},
+    challengeWaves: {},
+    allChallengesWon: false,
     kills: 0,
     wins: {},
     weapons: [],
@@ -93,7 +102,7 @@ export function saveProgress(p: Progress): void {
 }
 
 /** Qué abre un logro: una base, una dificultad, un modo o un arma extra. */
-export type UnlockKind = 'base' | 'difficulty' | 'mode' | 'weapon' | 'character' | 'look';
+export type UnlockKind = 'base' | 'difficulty' | 'mode' | 'weapon' | 'character' | 'look' | 'feature' | 'challenge';
 
 export interface Unlock {
   kind: UnlockKind;
@@ -145,6 +154,19 @@ export const UNLOCKS: Unlock[] = [
   { kind: 'look', target: 'hat:helmet', label: 'Casco militar', how: 'Tus torretas y trampas eliminan 100 zombies', done: (p) => p.deviceKills >= 100 },
   { kind: 'look', target: 'hat:crown', label: 'Corona', how: 'Elimina 2500 zombies en total', done: (p) => p.kills >= 2500 },
   { kind: 'look', target: 'face:sunglasses', label: 'Gafas de sol', how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
+  { kind: 'feature', target: 'drive', label: 'Conducir coches y motos', how: 'Supera la oleada 8', done: (p) => maxWave(p) >= 8 },
+  ...CHALLENGE_ORDER.map((c) => ({
+    kind: 'challenge' as const,
+    target: c,
+    label: CHALLENGES[c].label,
+    how: 'Gana una partida en normal o difícil',
+    done: (p: Progress) => wins(p) > 0,
+  })),
+  { kind: 'look', target: 'hat:viking', label: 'Casco vikingo', how: 'Supera la oleada 10 con «Solo cuerpo a cuerpo»', done: (p) => (p.challengeWaves.melee ?? 0) >= 10 },
+  { kind: 'look', target: 'face:eyepatch', label: 'Parche', how: 'Supera la oleada 10 con «Sin torretas ni trampas»', done: (p) => (p.challengeWaves.noDevices ?? 0) >= 10 },
+  { kind: 'look', target: 'hat:miner', label: 'Casco de minero', how: 'Supera la oleada 10 con «Noche permanente»', done: (p) => (p.challengeWaves.night ?? 0) >= 10 },
+  { kind: 'look', target: 'shirt:patched', label: 'Camiseta remendada', how: 'Supera la oleada 10 con «Recursos escasos»', done: (p) => (p.challengeWaves.scarce ?? 0) >= 10 },
+  { kind: 'look', target: 'hat:skull', label: 'Corona de calavera', how: 'Gana con los cuatro desafíos a la vez', done: (p) => p.allChallengesWon },
 ];
 
 /** Nombre del tipo de cosa que abre un logro. */
@@ -155,6 +177,8 @@ export const UNLOCK_KIND_LABEL: Record<UnlockKind, string> = {
   weapon: 'Arma extra',
   character: 'Personaje',
   look: 'Aspecto',
+  feature: 'Novedad',
+  challenge: 'Desafío',
 };
 
 /** Puntos de mejora ganados (por bajas) y los que quedan por gastar. */
@@ -208,5 +232,7 @@ export function validOptions(p: Progress): GameOptions {
   if (!isUnlocked(p, 'difficulty', o.difficulty)) o.difficulty = 'normal';
   if (o.endless && !isUnlocked(p, 'mode', 'endless')) o.endless = false;
   if (o.extraWeapon && !isUnlocked(p, 'weapon', o.extraWeapon)) o.extraWeapon = null;
+  o.challenges = (o.challenges ?? []).filter((c) => isUnlocked(p, 'challenge', c));
+  o.canDrive = isUnlocked(p, 'feature', 'drive');
   return o;
 }

@@ -56,6 +56,12 @@ function drawPlayer(g: G, frame: number, look: Look): void {
       px(g, x, y, 3, 2, c);
     }
   }
+  if (look.shirt === 'patched') {
+    px(g, 7, 19, 3, 3, 0x6a8a9a);
+    px(g, 14, 22, 3, 3, 0xb0504a);
+    px(g, 7, 19, 3, 1, 0x4a3a2a);
+    px(g, 14, 22, 1, 3, 0x4a3a2a);
+  }
   if (look.shirt === 'gold') {
     px(g, 8, 19, 1, 1, 0xfff6c0);
     px(g, 15, 23, 1, 1, 0xfff6c0);
@@ -96,6 +102,11 @@ function drawFace(g: G, face: Look['face']): void {
       px(g, 11, 15, 6, 1, 0xb8c8d0);
       px(g, 8, 12, 3, 1, 0xc8d0d4);
       break;
+    case 'eyepatch':
+      px(g, 12, 9, 4, 4, 0x14151c);
+      px(g, 8, 8, 4, 1, 0x14151c);
+      px(g, 16, 10, 1, 2, OUTLINE);
+      break;
     case 'bandana':
       px(g, 9, 12, 8, 4, 0xc0443c);
       px(g, 10, 16, 6, 1, 0x9a3530);
@@ -132,6 +143,31 @@ function drawHat(g: G, hat: Look['hat']): void {
       px(g, 5, 1, 14, 6, 0x5a6b3a);
       px(g, 5, 6, 14, 1, 0x3e4a28);
       px(g, 8, 2, 3, 1, 0x7a8a50);
+      break;
+    case 'viking':
+      px(g, 6, 1, 12, 6, 0x8a909c);
+      px(g, 6, 6, 12, 1, 0x5a5f6b);
+      px(g, 11, 1, 2, 6, 0x6c727b);
+      px(g, 3, 1, 3, 2, 0xe8e0c8);
+      px(g, 3, 0, 1, 1, 0xe8e0c8);
+      px(g, 18, 1, 3, 2, 0xe8e0c8);
+      px(g, 20, 0, 1, 1, 0xe8e0c8);
+      break;
+    case 'miner':
+      px(g, 6, 1, 12, 5, 0xe0c020);
+      px(g, 5, 5, 14, 2, 0xb89a18);
+      px(g, 12, 2, 4, 3, 0xfff6c0);
+      px(g, 13, 3, 2, 1, 0xffffff);
+      break;
+    case 'skull':
+      px(g, 7, 2, 10, 3, 0x2a2c34);
+      px(g, 7, 0, 2, 2, 0x2a2c34);
+      px(g, 11, 0, 2, 2, 0x2a2c34);
+      px(g, 15, 0, 2, 2, 0x2a2c34);
+      px(g, 10, 2, 4, 3, 0xe8e4d8);
+      px(g, 10, 3, 1, 1, 0x14151c);
+      px(g, 13, 3, 1, 1, 0x14151c);
+      px(g, 7, 4, 10, 1, 0x8a1c1c);
       break;
     case 'crown':
       px(g, 7, 2, 10, 3, 0xe6c84a);

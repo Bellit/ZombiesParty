@@ -16,6 +16,7 @@ import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
+import { VEHICLES } from '../sim/constants';
 import { Face, type FaceId, WALL_H, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
@@ -86,6 +87,10 @@ export class GameScene extends Phaser.Scene {
   private players = new Map<string, ActorView>();
   private zombieViews = new Map<number, ActorView>();
   private pickupViews = new Map<number, Phaser.GameObjects.Image>();
+  private vehicleViews = new Map<number, Phaser.GameObjects.Image>();
+  /** Pulsar E (sin mantener) sube o baja del vehículo. */
+  private eDownAt = -1;
+  private pendingVehicle = false;
   private objectViews = new Map<number, ObjectView>();
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
   private depletedViews = new Map<number, Phaser.GameObjects.Image>();
@@ -183,6 +188,9 @@ export class GameScene extends Phaser.Scene {
     this.players = new Map();
     this.zombieViews = new Map();
     this.pickupViews = new Map();
+    this.vehicleViews = new Map();
+    this.eDownAt = -1;
+    this.pendingVehicle = false;
     this.objectViews = new Map();
     this.depletedViews = new Map();
     this.wallImages = [];
@@ -325,7 +333,8 @@ export class GameScene extends Phaser.Scene {
 
   /** De noche en las oleadas; amanece en la pausa. Juntamos todas las luces del momento. */
   private updateLighting(time: number, dt: number): void {
-    this.lighting.fade(this.world.phase === 'wave' ? 0.94 : 0, dt);
+    const night = this.world.options.challenges.includes('night');
+    this.lighting.fade(this.world.phase === 'wave' ? 0.94 : night && this.world.phase === 'prep' ? 0.85 : 0, dt);
     const dark = this.lighting.darkness;
     for (const gl of this.lampGlows) gl.setAlpha(dark);
     if (dark <= 0.01) {
@@ -349,6 +358,13 @@ export class GameScene extends Phaser.Scene {
       const s = this.scr(cx + 0.5, cy + 0.5, l);
       if (o.kind === 'turret') lights.push({ x: s.x, y: s.y, r: 55, power: 0.5 });
       else if ((o.burn ?? 0) > 0) lights.push({ x: s.x, y: s.y, r: 120 + Math.sin(time * 20 + i) * 10, power: 1 });
+    }
+    // Faros de los vehículos en marcha.
+    for (const v of this.world.vehicles) {
+      if (!v.driver || !this.shown(0)) continue;
+      const s = this.scr(v.x, v.y, 0);
+      const a = this.scr(v.x + Math.cos(v.angle), v.y + Math.sin(v.angle), 0);
+      lights.push({ x: s.x, y: s.y - 8, r: 260, power: 0.9, angle: Math.atan2(a.y - s.y, a.x - s.x) });
     }
     for (const t of this.tracers) if (t.flash) lights.push({ x: t.x0, y: t.y0 + GUN_HEIGHT, r: 110, power: 0.8 });
     for (const r of this.rings) {
@@ -501,6 +517,14 @@ export class GameScene extends Phaser.Scene {
 
     kb.on('keydown-B', () => this.toggleBuild());
     kb.on('keydown-Q', () => (this.pendingSwitch = 1));
+    // E: un toque sube o baja del vehículo; mantenerla rebusca.
+    kb.on('keydown-E', (ev: KeyboardEvent) => {
+      if (!ev.repeat) this.eDownAt = this.time.now;
+    });
+    kb.on('keyup-E', () => {
+      if (this.eDownAt >= 0 && this.time.now - this.eDownAt < 250) this.pendingVehicle = true;
+      this.eDownAt = -1;
+    });
     kb.on('keydown-F', () => (this.pendingMelee = 'switch'));
     kb.on('keydown-G', () => (this.pendingMelee = 'drop'));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
@@ -587,6 +611,12 @@ export class GameScene extends Phaser.Scene {
     return { x: Math.floor(w.x), y: Math.floor(w.y) };
   }
 
+  private takeVehicle(): boolean {
+    const v = this.pendingVehicle;
+    this.pendingVehicle = false;
+    return v;
+  }
+
   private takeSwitch(): number {
     const s = this.pendingSwitch;
     this.pendingSwitch = 0;
@@ -622,6 +652,7 @@ export class GameScene extends Phaser.Scene {
       switchGun: this.takeSwitch(),
       switchMelee: meleeAction === 'switch',
       dropMelee: meleeAction === 'drop',
+      vehicle: this.takeVehicle(),
       action,
     };
   }
@@ -641,7 +672,8 @@ export class GameScene extends Phaser.Scene {
   private startGame(baseId: string, options: GameOptions): void {
     this.world.start(baseId, options);
     this.unlockedBefore = unlockedKeys(this.progress);
-    this.recordBefore = (options.endless ? this.progress.bestEndless : this.progress.bestWave)[baseId] ?? 0;
+    this.recordBefore =
+      (options.challenges.length > 0 ? this.progress.bestChallenge : options.endless ? this.progress.bestEndless : this.progress.bestWave)[baseId] ?? 0;
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
@@ -816,6 +848,17 @@ export class GameScene extends Phaser.Scene {
         this.emitters[e.kind === 'barricade' || e.kind === 'spikes' ? 'wood' : 'metal'].explode(8, s.x, s.y - 10);
         break;
       }
+      case 'vehicle':
+        if (e.playerId === this.localId) {
+          if (e.on) this.hud.toast(`${VEHICLES[e.kind].label}: atropella zombies. Gasta gasolina · E para bajar`);
+        }
+        break;
+      case 'vehicleHit':
+        this.emitters.metal.explode(3, this.scr(e.x, e.y, 0).x, this.scr(e.x, e.y, 0).y - 12);
+        break;
+      case 'vehicleBroken':
+        if (e.playerId === this.localId) this.hud.banner('¡Ha reventado!', 'Te has quedado a pie');
+        break;
       case 'actionFailed':
         if (e.playerId === this.localId) this.hud.toast(e.reason);
         break;
@@ -859,7 +902,8 @@ export class GameScene extends Phaser.Scene {
   private recordWave(wave: number): void {
     const id = this.world.base!.id;
     const endless = this.world.options.endless;
-    const table = endless ? this.progress.bestEndless : this.progress.bestWave;
+    const challenges = this.world.options.challenges;
+    const table = challenges.length > 0 ? this.progress.bestChallenge : endless ? this.progress.bestEndless : this.progress.bestWave;
     this.runBest = Math.max(this.runBest, wave);
     if (wave > (table[id] ?? 0)) table[id] = wave;
     // Para los logros solo cuentan normal y difícil.
@@ -867,6 +911,7 @@ export class GameScene extends Phaser.Scene {
       const p = this.progress;
       p.rankedWave = Math.max(p.rankedWave, wave);
       if (endless) p.rankedEndless = Math.max(p.rankedEndless, wave);
+      for (const c of challenges) p.challengeWaves[c] = Math.max(p.challengeWaves[c] ?? 0, wave);
     }
     saveProgress(this.progress);
   }
@@ -884,6 +929,7 @@ export class GameScene extends Phaser.Scene {
     if (won) {
       const d = this.world.options.difficulty;
       this.progress.wins[d] = (this.progress.wins[d] ?? 0) + 1;
+      if (this.ranked && this.world.options.challenges.length === 4) this.progress.allChallengesWon = true;
     }
     saveProgress(this.progress);
   }
@@ -934,6 +980,7 @@ export class GameScene extends Phaser.Scene {
     this.syncPlayers(time);
     this.syncZombies(time);
     this.syncPickups(time);
+    this.syncVehicles();
     this.drawFx(dt);
     this.drawBars();
     this.updateGhost();
@@ -1097,7 +1144,7 @@ export class GameScene extends Phaser.Scene {
       }
       const s = this.scr(p.x, p.y, p.level);
       const depth = this.dep(p.x, p.y, p.level);
-      const vis = p.id === this.localId || this.shown(p.level);
+      const vis = (p.id === this.localId || this.shown(p.level)) && p.vehicle === null;
       v.shadow.setPosition(s.x, s.y).setDepth(depth - 1).setVisible(vis);
       v.body.setVisible(vis);
       if (!vis) {
@@ -1172,6 +1219,31 @@ export class GameScene extends Phaser.Scene {
       v.shadow.destroy();
       v.body.destroy();
       this.zombieViews.delete(id);
+    }
+  }
+
+  /** Coches y motos en marcha o aparcados tras usarlos, girados según el morro. */
+  private syncVehicles(): void {
+    const seen = new Set<number>();
+    for (const v of this.world.vehicles) {
+      seen.add(v.id);
+      const alongX = Math.abs(Math.cos(v.angle)) >= Math.abs(Math.sin(v.angle));
+      const look = propLook(v.kind, v.cx, v.cy, alongX)!;
+      let img = this.vehicleViews.get(v.id);
+      if (!img) {
+        img = this.add.image(0, 0, look.key);
+        this.vehicleViews.set(v.id, img);
+      }
+      if (img.texture.key !== look.key) img.setTexture(look.key);
+      const s = this.scr(v.x, v.y, 0);
+      img.setOrigin(look.ox, look.oy).setPosition(s.x, s.y).setDepth(this.dep(v.x, v.y, 0)).setVisible(this.shown(0));
+      if (v.hurtTimer > 0) img.setTintFill(0xffffff);
+      else img.clearTint();
+    }
+    for (const [id, img] of this.vehicleViews) {
+      if (seen.has(id)) continue;
+      img.destroy();
+      this.vehicleViews.delete(id);
     }
   }
 
@@ -1305,6 +1377,11 @@ export class GameScene extends Phaser.Scene {
       if (f > 0) bar(s.x, s.y - 18, 24, f, 0xf06a5c);
       else bar(s.x, s.y - 18, 24, 1, 0x5a5f6b);
     }
+    for (const v of this.world.vehicles) {
+      if (v.hp >= v.maxHp) continue;
+      const s = this.scr(v.x, v.y, 0);
+      bar(s.x, s.y - 44, 32, v.hp / v.maxHp, 0xe6a04a);
+    }
     this.drawSearch(bar);
   }
 
@@ -1318,15 +1395,27 @@ export class GameScene extends Phaser.Scene {
       bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);
       return;
     }
+    if (p.vehicle !== null) return;
     const target = this.world.searchTarget(p);
-    if (target === null) return;
-    const o = this.world.objects.get(target)!;
-    const [cx, cy, l] = this.world.cellOf(target);
-    const s = this.scr(cx + 0.5, cy + 0.5, l);
-    this.searchPrompt
-      .setText(`E  rebuscar ${LOOT[o.kind as LootKind].label}`)
-      .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
-      .setVisible(true);
+    const ride = this.world.options.canDrive ? this.world.vehicleTarget(p) : null;
+    if (target === null && !ride) return;
+    if (target !== null) {
+      const o = this.world.objects.get(target)!;
+      const [cx, cy, l] = this.world.cellOf(target);
+      const s = this.scr(cx + 0.5, cy + 0.5, l);
+      const label = LOOT[o.kind as LootKind].label;
+      this.searchPrompt
+        .setText(ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
+        .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
+        .setVisible(true);
+      return;
+    }
+    const at = ride!.vehicle ? { x: ride!.vehicle.x, y: ride!.vehicle.y } : (() => {
+      const [cx, cy] = this.world.cellOf(ride!.cell!);
+      return { x: cx + 0.5, y: cy + 0.5 };
+    })();
+    const s = this.scr(at.x, at.y, 0);
+    this.searchPrompt.setText('E  subir').setPosition(s.x, s.y - 40).setVisible(true);
   }
 
   private updateGhost(): void {

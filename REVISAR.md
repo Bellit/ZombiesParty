@@ -154,6 +154,29 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Decisiones (repasadas el 8-12-2026)
 22. **Puntos de mejora:** se quedan en uno cada 250 bajas.
 
+## Hito 5, tanda 3: vehículos y desafíos (8-12-2026)
+
+### Hecho
+- **Conducir** (se abre al superar la oleada 8 en normal o difícil): coches y motos aparcados, también los ya saqueados; el autobús no.
+  - Toque corto de E para subir o bajar; mantener E sigue siendo rebuscar. El cartel dice «E subir · mantén E rebuscar».
+  - Te giras hacia donde marcas con las flechas o WASD; si marcas hacia atrás, va marcha atrás.
+  - Gasta un litro de gasolina cada 14 casillas en coche y cada 22 en moto. Sin gasolina no arranca.
+  - Atropellar daña a los zombies según la velocidad y daña un poco el vehículo (más si es un bruto o el jefe). Chocar fuerte contra un muro también lo daña.
+  - Los golpes de los zombies van al vehículo. Si se rompe, explota: daña a los zombies de alrededor y a ti un poco, y te deja a pie.
+  - Conduciendo no se dispara, ni se golpea, ni se rebusca, ni se construye. Lleva faros de noche y barra de vida.
+  - Coche: 260 de vida, más lento y atropella más fuerte. Moto: 110 de vida y más rápida.
+- **Desafíos** (se abren al ganar una partida en normal o difícil), combinables desde el menú:
+  - Solo cuerpo a cuerpo: no se puede disparar.
+  - Sin torretas ni trampas: tampoco pinchos ni trampas de fuego.
+  - Noche permanente: también es de noche en la pausa.
+  - Recursos escasos: la mitad de botín y lo saqueado no vuelve a aparecer.
+  - Con algún desafío, el récord se guarda aparte y sale en la tarjeta de la base («con desafíos, oleada N»).
+- **Premios:** superar la oleada 10 con un desafío activo da su pieza: casco vikingo (cuerpo a cuerpo), parche (sin torretas), casco de minero (noche) y camiseta remendada (escasos). Ganar con los cuatro a la vez da la corona de calavera.
+
+### Dudas
+23. **Vehículos que no vuelven:** un coche del mapa que conduces deja de estar aparcado en su sitio; si explota, desaparece para el resto de la partida. ¿Dejarlo así o que reaparezca alguno?
+24. **Atropellar desgasta:** cada atropello quita 4 de vida al coche y 7 a la moto (el triple con un bruto o el jefe). Chocar a toda velocidad contra un muro quita unos 15–20. Un coche aguanta unos 60 atropellos limpios. ¿Está bien así?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
