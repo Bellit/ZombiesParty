@@ -173,9 +173,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
   - Con algún desafío, el récord se guarda aparte y sale en la tarjeta de la base («con desafíos, oleada N»).
 - **Premios:** superar la oleada 10 con un desafío activo da su pieza: casco vikingo (cuerpo a cuerpo), parche (sin torretas), casco de minero (noche) y camiseta remendada (escasos). Ganar con los cuatro a la vez da la corona de calavera.
 
-### Dudas
-23. **Vehículos que no vuelven:** un coche del mapa que conduces deja de estar aparcado en su sitio; si explota, desaparece para el resto de la partida. ¿Dejarlo así o que reaparezca alguno?
-24. **Atropellar desgasta:** cada atropello quita 4 de vida al coche y 7 a la moto (el triple con un bruto o el jefe). Chocar a toda velocidad contra un muro quita unos 15–20. Un coche aguanta unos 60 atropellos limpios. ¿Está bien así?
+### Decisiones (repasadas el 8-12-2026)
+23. **Vehículos que no vuelven:** se queda así. Un coche que conduces deja su sitio y, si explota, no vuelve en toda la partida.
+24. **Atropellar desgasta:** se queda así. Cada atropello quita 4 de vida al coche y 7 a la moto, el triple con un bruto o el jefe; un coche aguanta unos 60.
 
 ## Ideas para más adelante
 
