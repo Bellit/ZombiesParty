@@ -177,6 +177,21 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 23. **Vehículos que no vuelven:** se queda así. Un coche que conduces deja su sitio y, si explota, no vuelve en toda la partida.
 24. **Atropellar desgasta:** se queda así. Cada atropello quita 4 de vida al coche y 7 a la moto, el triple con un bruto o el jefe; un coche aguanta unos 60.
 
+## Sonido (8-12-2026)
+
+### Hecho
+- **Todo sintetizado** con Web Audio, estilo 8 bits, sin ficheros. Suena tras el primer clic o tecla (los navegadores no dejan antes).
+- **Efectos** de armas, golpes, zombies, explosiones, ácido, pisotón, madera, metal, construir, rebuscar, recoger y coche (motor que sube con la velocidad, puertas, choques). Los efectos repetidos tienen un mínimo de separación para que 50 zombies no saturen.
+- **Avisos:** sirena de oleada, cuenta atrás de 5 s, jefe, latidos con menos del 30 % de vida, victoria, derrota y desbloqueos.
+- **Ambiente:** viento de día; de noche, zumbido grave y grillos. Gemidos de los zombies a menos de 18 casillas.
+- **Música:** menú, pausa entre oleadas (tranquila), oleada (intensa) y jefe. Cambia al acabar el compás.
+- **Posición:** baja con la distancia (se oye hasta 26 casillas), se reparte entre izquierda y derecha y, desde otra planta, suena apagado.
+- **Volumen:** efectos, música y ambiente en el menú (desplegable «Sonido») y en la pausa; M silencia. Se guarda en el navegador.
+
+### Dudas
+25. **Volumen por defecto:** efectos 80 %, música 50 % y ambiente 60 %. ¿Te suena bien la mezcla o algo destaca demasiado?
+26. **Grillos de noche:** solo suenan con menos de 6 zombies vivos, para no tapar la oleada. ¿Bien así?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

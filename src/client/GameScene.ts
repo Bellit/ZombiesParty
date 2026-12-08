@@ -23,6 +23,7 @@ import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
+import { type SfxName, sound } from './audio';
 import { counts, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
@@ -127,6 +128,7 @@ export class GameScene extends Phaser.Scene {
   private pendingAction: PlayerInput['action'] = null;
   private pendingSwitch = 0;
   private paused = false;
+  private lastTick = -1;
   private pendingMelee: 'switch' | 'drop' | null = null;
   private minimap: Minimap | null = null;
   private roofs!: Roofs;
@@ -173,8 +175,12 @@ export class GameScene extends Phaser.Scene {
     const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
     this.focusBase(data?.baseId ?? last.id, false);
     // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
+    sound.setEngine(null, 0);
     if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
     else {
+      sound.setListener(null);
+      sound.setMusic('menu');
+      sound.setAmbient(false, false);
       this.hud.showMenu(
         bases,
         this.progress,
@@ -525,6 +531,10 @@ export class GameScene extends Phaser.Scene {
       if (this.eDownAt >= 0 && this.time.now - this.eDownAt < 250) this.pendingVehicle = true;
       this.eDownAt = -1;
     });
+    kb.on('keydown-M', () => {
+      const muted = sound.toggleMute();
+      if (this.world.phase !== 'menu') this.hud.toast(muted ? 'Sonido quitado (M para volver a ponerlo)' : 'Sonido activado');
+    });
     kb.on('keydown-F', () => (this.pendingMelee = 'switch'));
     kb.on('keydown-G', () => (this.pendingMelee = 'drop'));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
@@ -677,6 +687,8 @@ export class GameScene extends Phaser.Scene {
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
+    sound.setMusic('calm');
+    sound.setAmbient(true, options.challenges.includes('night'));
     this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
     this.syncViews(0, 0);
     const view = this.players.get(this.localId)!;
@@ -695,11 +707,32 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.handleEvents();
+    this.updateAudio(dt);
     this.syncViews(time / 1000, dt);
     if (this.world.phase !== 'menu') {
       this.hud.update(this.world, this.localId, this.buildMode, this.buildKind, dt);
       this.minimap?.update(this.localId, dt);
     }
+  }
+
+  /** Oído en el jugador, motor, gemidos, latidos y la cuenta atrás de la pausa. */
+  private updateAudio(dt: number): void {
+    const me = this.world.players.get(this.localId);
+    if (!me || this.world.phase === 'menu') return;
+    sound.setListener({ x: me.x, y: me.y, l: me.level });
+    const v = me.vehicle !== null ? this.world.vehicles.find((x) => x.id === me.vehicle) : undefined;
+    sound.setEngine(v && this.playing ? v.kind : null, v?.speed ?? 0);
+    if (!this.playing) return;
+    sound.tick(dt, this.world.zombies, { hpFrac: me.hp / me.maxHp, alive: me.alive, searching: me.search !== null });
+    if (this.world.phase === 'prep') {
+      const left = Math.ceil(this.world.timer);
+      if (left !== this.lastTick && left <= 5 && left >= 1) sound.play(left === 1 ? 'tickLast' : 'tick');
+      this.lastTick = left;
+    }
+  }
+
+  private sfx(name: SfxName, x: number, y: number, l: number, vol = 1): void {
+    sound.play(name, { x, y, l }, vol);
   }
 
   private handleEvents(): void {
@@ -714,6 +747,8 @@ export class GameScene extends Phaser.Scene {
         const a = this.scr(e.x0, e.y0, e.l);
         const b = this.scr(e.x1, e.y1, e.l);
         const turret = e.playerId === 'turret';
+        const shooter = this.world.players.get(e.playerId);
+        this.sfx(turret ? 'turret' : (shooter?.gun ?? 'pistol'), e.x0, e.y0, e.l, turret ? 0.7 : 1);
         if (turret) {
           // Fogonazo en la boca del cañón y retroceso de la cabeza.
           const v = this.objectViews.get(this.world.idx(Math.floor(e.x0), Math.floor(e.y0), e.l));
@@ -730,9 +765,11 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'melee':
+        this.sfx('swing', e.x, e.y, e.l);
         this.swings.push({ x: e.x, y: e.y, l: e.l, angle: e.angle, ttl: 0.14, weapon: e.weapon });
         break;
       case 'zombieHit': {
+        this.sfx('zombieHit', e.x, e.y, e.l);
         if (!this.shown(e.l)) break;
         const s = this.scr(e.x, e.y, e.l);
         this.emitters.blood.explode(5, s.x, s.y - 16);
@@ -742,12 +779,14 @@ export class GameScene extends Phaser.Scene {
         if (e.by === 'device' && this.ranked) this.progress.deviceKills++;
         const s = this.scr(e.x, e.y, e.l);
         const big = e.kind === 'brute' || e.kind === 'boss';
+        this.sfx(big ? 'zombieDieBig' : 'zombieDie', e.x, e.y, e.l);
         if (this.shown(e.l)) this.emitters.blood.explode(big ? 40 : 14, s.x, s.y - (big ? 24 : 12));
         this.addSplat(s.x, s.y, e.l);
         if (e.kind === 'boss') this.hud.banner('¡El bruto gigante ha caído!', 'Acaba con los que quedan');
         break;
       }
       case 'explosion': {
+        this.sfx('explosion', e.x, e.y, e.l);
         const s = this.scr(e.x, e.y, e.l);
         if (this.shown(e.l)) this.emitters.boom.explode(50, s.x, s.y - 12);
         this.addSplat(s.x, s.y, e.l, 0x2a2420);
@@ -756,12 +795,14 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'acid': {
+        this.sfx('acid', e.x, e.y, e.l);
         const s = this.scr(e.x, e.y, e.l);
         if (this.shown(e.l)) this.emitters.acid.explode(16, s.x, s.y - 4);
         this.addSplat(s.x, s.y, e.l, 0x7ad83a);
         break;
       }
       case 'stomp': {
+        this.sfx('stomp', e.x, e.y, e.l);
         const s = this.scr(e.x, e.y, e.l);
         if (this.shown(e.l)) this.emitters.dust.explode(40, s.x, s.y);
         this.rings.push({ x: e.x, y: e.y, l: e.l, r: e.r, ttl: 0.45, max: 0.45, color: 0xd8c8a0 });
@@ -769,9 +810,12 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'bossSpawned':
+        sound.play('boss');
+        sound.setMusic('boss');
         this.hud.banner('¡Bruto gigante!', 'Pisotea las defensas y llama a los corredores', true);
         break;
       case 'objectHit': {
+        this.sfx(this.metallic(e.kind) ? 'metal' : 'wood', e.cx + 0.5, e.cy + 0.5, e.l, 0.8);
         const v = this.objectViews.get(this.world.idx(e.cx, e.cy, e.l));
         if (v) v.shake = 0.15;
         if (!this.shown(e.l)) break;
@@ -780,6 +824,7 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'objectBroken': {
+        this.sfx(this.metallic(e.kind) ? 'metalBreak' : 'woodBreak', e.cx + 0.5, e.cy + 0.5, e.l);
         if (!this.shown(e.l)) break;
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.debris(e.kind).explode(18, s.x, s.y - 10);
@@ -788,17 +833,20 @@ export class GameScene extends Phaser.Scene {
       }
       case 'pickup': {
         if (e.playerId !== this.localId) break;
+        sound.play(e.kind === 'ammo' || e.kind === 'shells' || e.kind === 'rifleAmmo' ? 'pickupAmmo' : 'pickup', undefined, 0.8);
         const s = this.scr(e.x, e.y, e.l);
         this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, PICKUP_COLOR[e.kind]);
         break;
       }
       case 'searched': {
+        if (e.playerId === this.localId) sound.play('searched');
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(10, s.x, s.y - 10);
         break;
       }
       case 'weaponFound': {
         if (e.playerId !== this.localId) break;
+        sound.play('found');
         if (this.ranked && !this.progress.weapons.includes(e.weapon)) {
           this.progress.weapons.push(e.weapon);
           saveProgress(this.progress);
@@ -813,12 +861,14 @@ export class GameScene extends Phaser.Scene {
         break;
       }
       case 'weaponBroken':
+        if (e.playerId === this.localId) sound.play('weaponBroken');
         if (e.playerId === this.localId) this.hud.banner(`¡Se ha roto: ${MELEE[e.weapon].label.toLowerCase()}!`, 'Repara tus armas en el banco de trabajo');
         break;
       case 'weaponsRepaired':
         if (e.playerId === this.localId) this.hud.toast('Armas reparadas');
         break;
       case 'blueprintFound': {
+        sound.play('found');
         const def = BUILDABLES[e.kind];
         this.hud.banner('¡Plano encontrado!', `Ya puedes construir: ${def.label.toLowerCase()} (tecla ${def.key})`);
         const p = this.world.players.get(e.playerId);
@@ -831,6 +881,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'playerHurt':
         if (e.playerId === this.localId) {
+          sound.play('hurt');
           this.cameras.main.shake(120, 0.004);
           this.hud.hurt();
         }
@@ -838,11 +889,13 @@ export class GameScene extends Phaser.Scene {
       case 'built':
       case 'repaired': {
         if (e.type === 'built' && e.playerId === this.localId && this.ranked) this.progress.built++;
+        this.sfx(e.type === 'built' ? 'build' : 'repair', e.cx + 0.5, e.cy + 0.5, e.l);
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(12, s.x, s.y - 4);
         break;
       }
       case 'demolished': {
+        this.sfx('demolish', e.cx + 0.5, e.cy + 0.5, e.l);
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(16, s.x, s.y - 4);
         this.emitters[e.kind === 'barricade' || e.kind === 'spikes' ? 'wood' : 'metal'].explode(8, s.x, s.y - 10);
@@ -850,23 +903,35 @@ export class GameScene extends Phaser.Scene {
       }
       case 'vehicle':
         if (e.playerId === this.localId) {
+          sound.play('carDoor');
+          if (e.on) sound.play('carStart', undefined, 0.8);
           if (e.on) this.hud.toast(`${VEHICLES[e.kind].label}: atropella zombies. Gasta gasolina · E para bajar`);
         }
         break;
       case 'vehicleHit':
+        this.sfx('carHit', e.x, e.y, 0);
         this.emitters.metal.explode(3, this.scr(e.x, e.y, 0).x, this.scr(e.x, e.y, 0).y - 12);
         break;
       case 'vehicleBroken':
         if (e.playerId === this.localId) this.hud.banner('¡Ha reventado!', 'Te has quedado a pie');
         break;
       case 'actionFailed':
-        if (e.playerId === this.localId) this.hud.toast(e.reason);
+        if (e.playerId === this.localId) {
+          sound.play('fail');
+          this.hud.toast(e.reason);
+        }
         break;
       case 'waveStarted':
+        sound.play('waveStart');
+        sound.setMusic('tense');
+        sound.setAmbient(true, true);
         this.hud.banner(`Oleada ${e.wave}`, '¡Que vienen! Defiende la base', true);
         break;
       case 'prepStarted':
         if (e.wave > 0) this.recordWave(e.wave);
+        if (e.wave > 0) sound.play('waveClear');
+        sound.setMusic('calm');
+        sound.setAmbient(true, this.world.options.challenges.includes('night'));
         this.hud.banner(
           e.wave === 0 ? 'Prepárate' : `Oleada ${e.wave} superada`,
           `Tienes ${this.world.prepTime} s para saquear y fortificar`,
@@ -886,10 +951,14 @@ export class GameScene extends Phaser.Scene {
     this.buildMode = false;
     if (won) this.recordWave(FINAL_WAVE);
     this.finishRun(won);
+    sound.setMusic('off');
+    sound.setEngine(null, 0);
+    sound.play(won ? 'win' : 'lose');
     const after = unlockedKeys(this.progress);
     const fresh = UNLOCKS.filter((u) => after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)).map(
       (u) => `${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}`,
     );
+    if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
     const best = Math.max(this.recordBefore, this.runBest);
     this.time.delayedCall(1200, () =>
       this.hud.showEnd(won, this.world.wave, this.world.kills, this.world.options.endless, best, this.runBest > this.recordBefore, fresh, () =>
@@ -934,8 +1003,12 @@ export class GameScene extends Phaser.Scene {
     saveProgress(this.progress);
   }
 
+  private metallic(kind: CellObject['kind']): boolean {
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+  }
+
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap'
+    return this.metallic(kind)
       ? this.emitters.metal
       : this.emitters.wood;
   }

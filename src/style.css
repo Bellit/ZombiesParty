@@ -872,3 +872,37 @@ kbd {
     grid-template-columns: 1fr;
   }
 }
+
+/* Sonido: barras de volumen en el menú y en la pausa */
+.audio-ctl {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 4px;
+  text-align: left;
+}
+
+#audio-pause {
+  margin: 18px auto 0;
+  max-width: 100%;
+  padding: 10px 14px;
+  background: var(--panel);
+  border: 3px solid var(--edge);
+}
+
+.audio-row {
+  display: grid;
+  grid-template-columns: 6.5em 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.audio-row input[type='range'] {
+  width: 100%;
+  min-height: 28px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.audio-ctl .opt {
+  justify-self: start;
+}

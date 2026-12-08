@@ -1,4 +1,5 @@
 import { VEHICLES } from '../sim/constants';
+import { type Bus, sound } from './audio';
 import { CHALLENGE_ORDER, CHALLENGES } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
@@ -66,6 +67,8 @@ export class Hud {
   drawLook: (look: Look, canvas: HTMLCanvasElement, scale: number) => void = () => {};
 
   constructor() {
+    audioControls($('audio-menu'), 'menu');
+    audioControls($('audio-pause'), 'pause');
     // Un botón por cada defensa, en el orden de sus teclas.
     const opts = $('build-opts');
     for (const kind of BUILD_ORDER) {
@@ -608,6 +611,50 @@ export class Hud {
 }
 
 /** Botón que pide confirmación: el primer clic cambia el texto y el segundo ejecuta la acción. */
+/** Barras de volumen (efectos, música y ambiente) y el botón de silencio; se guardan solos. */
+function audioControls(box: HTMLElement, idPrefix: string): void {
+  const rows: [Bus, string][] = [
+    ['sfx', 'Efectos'],
+    ['music', 'Música'],
+    ['ambient', 'Ambiente'],
+  ];
+  const inputs = new Map<Bus, HTMLInputElement>();
+  for (const [bus, label] of rows) {
+    const row = document.createElement('div');
+    row.className = 'audio-row';
+    const id = `${idPrefix}-vol-${bus}`;
+    const lab = document.createElement('label');
+    lab.htmlFor = id;
+    lab.textContent = label;
+    const input = document.createElement('input');
+    input.type = 'range';
+    input.id = id;
+    input.min = '0';
+    input.max = '100';
+    input.step = '5';
+    input.addEventListener('input', () => sound.setVolume(bus, Number(input.value) / 100));
+    // Que las flechas muevan la barra sin mover al personaje ni pausar.
+    input.addEventListener('keydown', (ev) => {
+      if (/^(Arrow|Page|Home|End)/.test(ev.key)) ev.stopPropagation();
+    });
+    inputs.set(bus, input);
+    row.append(lab, input);
+    box.append(row);
+  }
+  const mute = document.createElement('button');
+  mute.type = 'button';
+  mute.className = 'opt';
+  mute.addEventListener('click', () => sound.toggleMute());
+  box.append(mute);
+  const sync = () => {
+    for (const [bus, input] of inputs) input.value = String(Math.round(sound.settings[bus] * 100));
+    mute.setAttribute('aria-pressed', String(sound.settings.muted));
+    mute.textContent = sound.settings.muted ? 'Sonido quitado (M)' : 'Quitar sonido (M)';
+  };
+  sound.onChange(sync);
+  sync();
+}
+
 function confirmButton(btn: HTMLButtonElement, label: string, action: () => void): void {
   btn.textContent = label;
   btn.classList.remove('confirm');

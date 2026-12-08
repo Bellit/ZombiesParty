@@ -121,6 +121,15 @@ Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. 
 - [x] Desafíos, que se abren al ganar en normal o difícil y se pueden combinar: solo cuerpo a cuerpo, sin torretas ni trampas, noche permanente y recursos escasos (la mitad de botín y lo saqueado no vuelve). Con desafíos el récord se guarda aparte.
 - [x] Premios: superar la oleada 10 con un desafío da una pieza de aspecto (casco vikingo, parche, casco de minero, camiseta remendada); ganar con los cuatro a la vez da la corona de calavera.
 
+## Sonido (adelantado del hito 7, hecho)
+- [x] Todo generado por código con Web Audio, estilo 8 bits: no hay ficheros de sonido.
+- [x] Efectos: cada arma, golpes, zombies (gemidos, golpes y muertes), explosiones, ácido, pisotón, madera y metal, construir, rebuscar, recoger, coche (motor, puertas y choques).
+- [x] Avisos: sirena al empezar la oleada, cuenta atrás de los 5 últimos segundos de la pausa, jefe, latidos con poca vida, victoria, derrota y desbloqueos.
+- [x] Ambiente: viento de día; de noche, viento flojo, un zumbido grave y grillos. Gemidos de los zombies cercanos, más seguidos cuantos más hay.
+- [x] Música chiptune: tranquila en el menú y en la pausa entre oleadas, intensa en la oleada y otra para el jefe.
+- [x] Sonido con posición: baja con la distancia, suena del lado donde pasa y lo de otras plantas suena apagado.
+- [x] Volumen de efectos, música y ambiente en el menú y en la pausa, y M para silenciar. Se guarda.
+
 ## Hitos siguientes (orientativo)
 6. Multijugador con Colyseus y salas con código.
-7. Arte definitivo, sonido y despliegue.
+7. Arte definitivo, pulir el sonido y despliegue.
