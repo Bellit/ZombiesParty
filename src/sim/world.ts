@@ -320,7 +320,8 @@ export class World {
     if (def.kind === 'fetch') {
       // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
       const options = [...this.objects.entries()].filter(
-        ([i, o]) => !used.has(i) && !o.built && !o.searched && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def),
+        ([i, o]) => !used.has(i) && !o.built && !o.searched && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def) &&
+          (def.level === undefined || this.cellOf(i)[2] === def.level),
       );
       if (options.length > 0) {
         ms.cell = options[Math.floor(this.rng.next() * options.length)][0];
@@ -1915,7 +1916,9 @@ export class World {
   private spawnZombie(x: number, y: number, fromWave: boolean, kind: ZombieKind = 'walker', level = 0): void {
     const w = Math.max(1, this.wave);
     const def = ZOMBIE_KINDS[kind];
+    const vest = this.raid ? this.zone.armored?.[kind] : undefined;
     const hp = Math.round(
+      (vest ?? 1) *
       (kind === 'boss' ? bossHp(this.wave) : ZOMBIE.hp * def.hp * (1 + ZOMBIE.hpPerWave * (w - 1))) *
         DIFFICULTY[this.options.difficulty].zombieHp,
     );
@@ -1945,6 +1948,7 @@ export class World {
       tl: level,
       searchT: 0,
       lostT: 0,
+      ...(vest ? { armored: true } : {}),
     });
   }
 

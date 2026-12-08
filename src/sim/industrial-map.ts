@@ -121,7 +121,7 @@ export function buildIndustrialMap(): MapDef {
   }
 
   // ---- Aparcamiento de camiones (autobuses como camiones), coches y bidones.
-  for (let x = camiones.x0 + 1; x <= camiones.x1; x += 4) place(x, camiones.y0 + 2, 'bus');
+  for (let x = camiones.x0 + 1; x <= camiones.x1; x += 4) place(x, camiones.y0 + 2, 'truck');
   for (let x = camiones.x0 + 3; x <= camiones.x1; x += 5) place(x, camiones.y1 - 1, 'car');
   for (const [x, y] of [[30, 20], [26, 21], [5, 28], [28, 24]]) place(x, y, 'barrel');
 

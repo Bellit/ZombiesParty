@@ -7,7 +7,8 @@ import { buildFarmMap } from './farm-map';
 import type { ItemId } from './items';
 import { buildTownMap, type MapDef } from './map';
 import { buildIndustrialMap } from './industrial-map';
-import { FARM_MISSIONS, FARM_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import { buildPoliceMap } from './police-map';
+import { FARM_MISSIONS, FARM_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, POLICE_MISSIONS, POLICE_STORY, TOWN_MISSIONS, TOWN_STORY } from './missions';
 import type { ZombieKind } from './types';
 
 export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital';
@@ -27,6 +28,8 @@ export interface ZoneDef {
   story: MissionDef[];
   /** Peso extra de cada tipo de zombi al elegir qué sale. */
   kinds: Partial<Record<ZombieKind, number>>;
+  /** Tipos que salen con chaleco en esta zona, y cuánta vida más tienen. */
+  armored?: Partial<Record<ZombieKind, number>>;
   /** Botín extra en todo lo que se rebusca. */
   extra: { item: ItemId; chance: number; min: number; max: number }[];
   /** Posición en el mapa de zonas (en %). */
@@ -83,15 +86,20 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   comisaria: {
     label: 'La comisaría central',
-    about: 'La comisaría de la ciudad, con su armería.',
-    danger: 'Brutos',
+    about: 'Dos plantas de comisaría (calabozos, armería y despachos), un patio con coches patrulla y furgones, y calles con tiendas y pisos.',
+    danger: 'Brutos con chaleco',
     loot: 'Armas y munición',
     duration: 540,
-    build: null,
-    missions: [],
-    story: [],
+    build: buildPoliceMap,
+    missions: POLICE_MISSIONS,
+    story: POLICE_STORY,
     kinds: { brute: 3 },
-    extra: [],
+    armored: { brute: 1.6 },
+    extra: [
+      { item: 'ammo', chance: 0.25, min: 3, max: 8 },
+      { item: 'shells', chance: 0.1, min: 1, max: 3 },
+      { item: 'rifleAmmo', chance: 0.08, min: 1, max: 3 },
+    ],
     pos: { x: 78, y: 68 },
   },
   hospital: {

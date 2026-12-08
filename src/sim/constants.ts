@@ -591,6 +591,39 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'metal', min: 1, max: 2, chance: 0.6 },
     ],
   },
+  truck: {
+    hp: 300,
+    search: 4,
+    noise: 4,
+    label: 'camión',
+    drops: [
+      { kind: 'metal', min: 3, max: 5, chance: 1 },
+      { kind: 'fuel', min: 2, max: 3, chance: 0.8 },
+      { kind: 'parts', min: 1, max: 2, chance: 0.6 },
+    ],
+  },
+  patrol: {
+    hp: 120,
+    search: 2.5,
+    noise: 3,
+    label: 'coche patrulla',
+    drops: [
+      { kind: 'ammo', min: 2, max: 3, chance: 1 },
+      { kind: 'shells', min: 1, max: 1, chance: 0.5 },
+      { kind: 'fuel', min: 1, max: 1, chance: 0.5 },
+    ],
+  },
+  van: {
+    hp: 200,
+    search: 3.5,
+    noise: 3,
+    label: 'furgón policial',
+    drops: [
+      { kind: 'ammo', min: 2, max: 4, chance: 1 },
+      { kind: 'rifleAmmo', min: 1, max: 2, chance: 0.5 },
+      { kind: 'shells', min: 1, max: 2, chance: 0.5 },
+    ],
+  },
   barrel: {
     hp: 8,
     label: 'bidón',
@@ -735,6 +768,22 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'toaster', min: 1, max: 1, chance: 0.1 },
     { item: 'cleaner', min: 1, max: 1, chance: 0.15 },
     { item: 'food', min: 1, max: 1, chance: 0.1 },
+  ],
+  truck: [
+    { item: 'food', min: 1, max: 2, chance: 0.3 },
+    { item: 'cloth', min: 2, max: 4, chance: 0.3 },
+    { item: 'tools', min: 1, max: 1, chance: 0.08 },
+  ],
+  patrol: [
+    { item: 'bandage', min: 1, max: 1, chance: 0.25 },
+    { item: 'helmet', min: 1, max: 1, chance: 0.06 },
+    { item: 'grenade', min: 1, max: 1, chance: 0.08 },
+  ],
+  van: [
+    { item: 'vest', min: 1, max: 1, chance: 0.08 },
+    { item: 'helmet', min: 1, max: 1, chance: 0.1 },
+    { item: 'grenade', min: 1, max: 1, chance: 0.15 },
+    { item: 'gun_shotgun', min: 1, max: 1, chance: 0.06 },
   ],
   wreck: [
     { item: 'pipe', min: 1, max: 1, chance: 0.3 },

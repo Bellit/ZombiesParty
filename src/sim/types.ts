@@ -67,7 +67,11 @@ export type LootKind =
   | 'metalCrate'
   /** Polígono: bidón que explota al romperse, y coches aplastados apilados (desguace). */
   | 'barrel'
-  | 'wreck';
+  | 'wreck'
+  /** Camión (polígono), coche patrulla y furgón policial (comisaría). */
+  | 'truck'
+  | 'patrol'
+  | 'van';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 
@@ -216,6 +220,8 @@ export interface ZombieState {
   lostT: number;
   /** Zombi duro con nombre (misiones y eventos). */
   elite?: string;
+  /** Con chaleco antibalas (brutos de la comisaría): más vida. */
+  armored?: boolean;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */

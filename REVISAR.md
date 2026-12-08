@@ -308,9 +308,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 63. **Historia de la granja:** se queda así.
 64. **El polígono:** naves con estanterías altas, oficinas, aparcamiento de camiones y contenedores, bidones que explotan al dispararles (sirven contra los zombis y te pueden dañar), y al lado un desguace de coches apilados como laberinto, con mucho metal y chatarra. Unos 72 × 72.
 
-### Dudas nuevas (E2, segunda parte)
-65. **Comisaría central:** ¿cómo la imaginas? Por ejemplo: un edificio grande de 2–3 plantas (celdas, despachos, armería cerrada con los códigos), patio con coches patrulla y furgones, y brutos con chaleco (más duros).
-66. **Camiones:** en el aparcamiento del polígono los camiones son, de momento, los autobuses amarillos. ¿Dibujo camiones propios (cabina y remolque)?
+### Decisiones (repasadas el 9-12-2026)
+65. **Comisaría central:** edificio grande de 2 plantas (abajo recepción, calabozos y armería; arriba despachos), patio con coches patrulla y furgones, calles de ciudad alrededor, y brutos con chaleco (más duros).
+66. **Camiones:** sí, dibujar camiones propios (cabina y remolque, varios colores), y en la comisaría coches patrulla y furgones policiales.
 
 ## Ideas para más adelante
 

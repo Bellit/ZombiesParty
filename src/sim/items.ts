@@ -18,7 +18,8 @@ export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', '
 /** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
 export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
   | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
-  | 'q_truckbattery' | 'q_codes' | 'q_forkliftkey' | 'q_invoice' | 'q_manifest' | 'q_toolbox' | 'q_wallet' | 'q_thermos';
+  | 'q_truckbattery' | 'q_codes' | 'q_forkliftkey' | 'q_invoice' | 'q_manifest' | 'q_toolbox' | 'q_wallet' | 'q_thermos'
+  | 'q_badge' | 'q_evidence' | 'q_cellkeys' | 'q_cctv' | 'q_ledger' | 'q_pills' | 'q_patrolradio' | 'q_dispatch';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -47,6 +48,14 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_toolbox: 'Caja de herramientas',
   q_wallet: 'Cartera del camionero',
   q_thermos: 'Termo del vigilante',
+  q_badge: 'Placa de agente',
+  q_evidence: 'Bolsa de pruebas',
+  q_cellkeys: 'Llaves de las celdas',
+  q_cctv: 'Grabación de las cámaras',
+  q_ledger: 'Libro de cuentas',
+  q_pills: 'Pastillas de la vecina',
+  q_patrolradio: 'Emisora del patrulla',
+  q_dispatch: 'Registro de salidas',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';

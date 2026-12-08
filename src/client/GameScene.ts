@@ -1373,7 +1373,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -1655,6 +1655,7 @@ export class GameScene extends Phaser.Scene {
       if (Math.abs(sdx) > 0.05) v.body.setFlipX(sdx < 0);
       if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
       else if (z.elite) v.body.setTint(0xff8a8a);
+      else if (z.armored) v.body.setTint(0x9fb4e8);
       else v.body.clearTint();
       if (z.elite) {
         let tag = this.eliteTags.get(z.id);

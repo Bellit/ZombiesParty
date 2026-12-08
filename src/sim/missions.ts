@@ -303,8 +303,8 @@ export const FARM_STORY: MissionDef[] = [
 export type RaidEventId = 'elite' | 'pack' | 'airdrop';
 export const RAID_EVENT_CHANCE = 1 / 3;
 export const RAID_EVENTS: Record<RaidEventId, { text: string }> = {
-  elite: { text: 'Se oyen pasos enormes: un bruto acorazado ronda el pueblo.' },
-  pack: { text: 'Una manada de corredores viene hacia el pueblo. Llegará en un par de minutos.' },
+  elite: { text: 'Se oyen pasos enormes: un bruto acorazado ronda por aquí.' },
+  pack: { text: 'Una manada de corredores viene hacia aquí. Llegará en un par de minutos.' },
   airdrop: { text: 'Un avión ha soltado una caja de suministros. Está marcada en el mapa.' },
 };
 
@@ -449,5 +449,131 @@ export const INDUSTRIAL_STORY: MissionDef[] = [
     clue: 'El encargado tenía los códigos de acceso. Lo último que se sabe es que se encerró en el taller de camiones.',
     after: 'Con los códigos se abre la armería de la comisaría central.',
     reward: { xp: 140, items: [{ id: 'grenade', n: 2 }, { id: 'rifleAmmo', n: 16 }] },
+  },
+];
+
+/** Misiones de la comisaría central. */
+export const POLICE_MISSIONS: MissionDef[] = [
+  {
+    id: 'badge', title: 'La placa del agente', kind: 'fetch', place: 'despachos', level: 1, item: 'q_badge',
+    clue: 'Una foto de graduación: «Mi placa sigue en mi mesa, arriba, en los despachos. Que alguien la recupere».',
+    reward: { xp: 35, items: [{ id: 'ammo', n: 30 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'evidence', title: 'La bolsa de pruebas', kind: 'fetch', place: 'calabozos', item: 'q_evidence',
+    clue: 'Un atestado a medias: «La bolsa de pruebas del caso se quedó en los calabozos, con el detenido».',
+    reward: { xp: 35, items: [{ id: 'chemicals', n: 8 }, { id: 'shells', n: 8 }] },
+  },
+  {
+    id: 'cellkeys', title: 'Las llaves de las celdas', kind: 'fetch', place: 'calabozos', item: 'q_cellkeys',
+    clue: 'Un llavero vacío colgado en la recepción. Debajo: «Las llaves, en los calabozos. NO abrir la tres».',
+    reward: { xp: 30, items: [{ id: 'metal', n: 15 }, { id: 'ammo', n: 20 }] },
+  },
+  {
+    id: 'cctv', title: 'Las grabaciones', kind: 'fetch', place: 'despachos', level: 1, item: 'q_cctv',
+    clue: 'Un monitor roto: «Las cámaras lo grabaron todo. La cinta está arriba, en un despacho».',
+    reward: { xp: 35, items: [{ id: 'parts', n: 8 }, { id: 'battery', n: 1 }] },
+  },
+  {
+    id: 'ledger', title: 'El libro de cuentas', kind: 'fetch', place: 'tiendas', item: 'q_ledger',
+    clue: 'Una factura arrugada: «Si quieres saber quién se llevó la comida, mira mi libro de cuentas en la tienda».',
+    reward: { xp: 25, items: [{ id: 'food', n: 3 }, { id: 'cloth', n: 10 }] },
+  },
+  {
+    id: 'pills', title: 'Las pastillas de la vecina', kind: 'fetch', place: 'bloques', item: 'q_pills',
+    clue: 'Una nota en un buzón: «Doña Carmen no puede bajar. Sus pastillas están en su piso».',
+    reward: { xp: 25, items: [{ id: 'bandage', n: 3 }, { id: 'chemicals', n: 5 }] },
+  },
+  {
+    id: 'patrolradio', title: 'La emisora del patrulla', kind: 'fetch', place: 'patio', item: 'q_patrolradio',
+    clue: 'Un parte de radio: «Unidad 7 sin respuesta. La emisora sigue en el coche, en el patio».',
+    reward: { xp: 35, items: [{ id: 'parts', n: 6 }, { id: 'rifleAmmo', n: 8 }] },
+  },
+  {
+    id: 'armory', title: 'La armería', kind: 'reach', place: 'armeria',
+    clue: 'Un cartel de «SOLO PERSONAL AUTORIZADO» con una flecha: «Armería».',
+    reward: { xp: 25, items: [{ id: 'ammo', n: 30 }] },
+  },
+  {
+    id: 'yardcheck', title: 'El patio', kind: 'reach', place: 'patio',
+    clue: 'Un mapa de la comisaría: «Punto de evacuación: el patio. Los furgones esperan allí».',
+    reward: { xp: 20, items: [{ id: 'fuel', n: 6 }] },
+  },
+  {
+    id: 'garage', title: 'El garaje', kind: 'reach', place: 'garajePolicia',
+    clue: 'Una orden de trabajo: «Revisar el furgón 3 en el garaje. Faltan piezas».',
+    reward: { xp: 20, items: [{ id: 'parts', n: 6 }] },
+  },
+  {
+    id: 'upstairs', title: 'Los despachos', kind: 'reach', place: 'despachos', level: 1,
+    clue: 'Un aviso en la escalera: «Planta 1: despachos. Prohibido el paso a detenidos».',
+    reward: { xp: 20, items: [{ id: 'cloth', n: 8 }] },
+  },
+  {
+    id: 'sergeant', title: 'El sargento', kind: 'hunt', place: 'patio', guard: 'brute', guardName: 'El sargento',
+    clue: 'Un galón arrancado: «El sargento no dejó salir a nadie del patio. Sigue haciendo la ronda».',
+    reward: { xp: 60, items: [{ id: 'rifleAmmo', n: 12 }, { id: 'helmet', n: 1 }] },
+  },
+  {
+    id: 'prisoner', title: 'El preso de la tres', kind: 'hunt', place: 'calabozos', guard: 'runner', guardName: 'El preso',
+    clue: 'Unas esposas rotas: «El de la celda tres se escapó. Era rápido antes, ahora lo es más».',
+    reward: { xp: 40, items: [{ id: 'adrenaline', n: 1 }, { id: 'ammo', n: 20 }] },
+  },
+  {
+    id: 'cashier', title: 'La cajera', kind: 'hunt', place: 'tiendas', guard: 'spitter', guardName: 'La cajera',
+    clue: 'Un tique con manchas de ácido: «Sigue detrás del mostrador. No te acerques».',
+    reward: { xp: 45, items: [{ id: 'chemicals', n: 10 }, { id: 'food', n: 2 }] },
+  },
+  {
+    id: 'doorman', title: 'El portero', kind: 'hunt', place: 'bloques', guard: 'brute', guardName: 'El portero',
+    clue: 'Un cartel en un portal: «Portero 24 h». Alguien ha añadido: «Todavía».',
+    reward: { xp: 60, items: [{ id: 'shells', n: 12 }, { id: 'metal', n: 15 }] },
+  },
+  {
+    id: 'riot', title: 'Antidisturbios', kind: 'kills', target: 'brute', n: 3,
+    clue: 'Un escudo abollado: «La unidad de antidisturbios llevaba chaleco. Hace falta mucho plomo».',
+    reward: { xp: 55, items: [{ id: 'vest', n: 1 }] },
+  },
+  {
+    id: 'precinct', title: 'Limpiar la zona', kind: 'kills', target: 'any', n: 25,
+    clue: 'Un megáfono: «Despejen la calle. Repito: despejen la calle».',
+    reward: { xp: 50, items: [{ id: 'ammo', n: 45 }] },
+  },
+  {
+    id: 'patrols', title: 'Los coches patrulla', kind: 'searches', target: 'patrol', n: 3,
+    clue: 'Una lista de vehículos: «Unidades 1 a 9, todas en la calle o en el patio. Revisar».',
+    reward: { xp: 35, items: [{ id: 'ammo', n: 30 }, { id: 'fuel', n: 4 }] },
+  },
+  {
+    id: 'vans', title: 'Los furgones', kind: 'searches', target: 'van', n: 2,
+    clue: 'Un parte de material: «Chalecos y cascos de repuesto en los furgones».',
+    reward: { xp: 35, items: [{ id: 'helmet', n: 1 }, { id: 'shells', n: 8 }] },
+  },
+  {
+    id: 'armorycrates', title: 'Las cajas de la armería', kind: 'searches', target: 'metalCrate', n: 3,
+    clue: 'Una llave con una etiqueta: «Cajas de seguridad de la armería y del garaje».',
+    reward: { xp: 40, items: [{ id: 'rifleAmmo', n: 12 }, { id: 'grenade', n: 1 }] },
+  },
+];
+
+/** Historia de la comisaría central: el último paso abre el hospital. */
+export const POLICE_STORY: MissionDef[] = [
+  {
+    id: 'pstory1', title: 'Historia: la armería', kind: 'reach', place: 'armeria',
+    clue: 'Con los códigos del polígono, la armería de la comisaría central se abre. Llega hasta ella.',
+    after: 'La armería está medio vacía. Una nota: «Nos llevamos lo grande. Todo está apuntado en el registro de salidas, arriba».',
+    reward: { xp: 90, items: [{ id: 'ammo', n: 40 }, { id: 'shells', n: 10 }] },
+  },
+  {
+    id: 'pstory2', title: 'Historia: el registro de salidas', kind: 'fetch', place: 'despachos', level: 1, item: 'q_dispatch',
+    clue: 'El registro de salidas tiene que estar en los despachos de la primera planta.',
+    after: 'El registro dice que la gente y las armas se fueron al hospital. Último apunte: «El comisario se queda en los calabozos. No abrir».',
+    reward: { xp: 110, items: [{ id: 'rifleAmmo', n: 16 }, { id: 'bandage', n: 3 }] },
+  },
+  {
+    id: 'pstory3', title: 'Historia: el comisario', kind: 'hunt', place: 'calabozos', guard: 'brute', guardName: 'El comisario',
+    clue: 'El comisario se encerró en los calabozos. Si alguien sabe qué pasa en el hospital, es él.',
+    after: 'En el bolsillo del comisario, un pase del hospital: «Planta 3 — acceso restringido».',
+    reward: { xp: 160, items: [{ id: 'vest', n: 1 }, { id: 'grenade', n: 2 }] },
   },
 ];

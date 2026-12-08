@@ -30,6 +30,9 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   metalCrate: 20,
   barrel: 22,
   wreck: 30,
+  truck: 40,
+  patrol: 24,
+  van: 30,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -49,8 +52,8 @@ function axis(alongU: boolean) {
     alongU ? [a0, b0, a1, b1] : [b0, a0, b1, a1];
 }
 
-function drawCar(g: G, color: number, alongU: boolean): void {
-  const P = propPainter(g, PROP_H.car!);
+function drawCar(g: G, color: number, alongU: boolean, height = PROP_H.car!): void {
+  const P = propPainter(g, height);
   const R = axis(alongU);
   const body = tones(color);
   const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
@@ -123,6 +126,78 @@ function drawBus(g: G, alongU: boolean): void {
   // Rótulo en el techo.
   const [ru0, rv0, ru1, rv1] = R(0.1, 0.35, 0.9, 0.65);
   P.prism(ru0, rv0, ru1, rv1, 1, tones(0xf2d060), H - 2, false);
+}
+
+const TRUCK_COLORS = [0xe8e4da, 0xc8463c, 0x3a6fb0, 0x4e8a4a];
+
+/** Camión: cabina delante y remolque largo detrás. */
+function drawTruck(g: G, color: number, alongU: boolean): void {
+  const H = PROP_H.truck!;
+  const P = propPainter(g, H);
+  const R = axis(alongU);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.5, 0.12, 1.5, 0.88);
+  P.shadow(su0, sv0, su1, sv1);
+  for (const a of [-0.35, 0.05, 1.2]) box(a, 0.13, a + 0.22, 0.22, 9, TYRE);
+  // Remolque (caja alta) y cabina (más baja, con luna).
+  box(-0.5, 0.14, 0.95, 0.86, 30, tones(color), 5);
+  box(1.0, 0.18, 1.5, 0.82, 22, tones(0x5a5f6b), 4);
+  box(1.0, 0.18, 1.5, 0.82, 6, { top: 0x5a7fa8, left: GLASS.left, right: GLASS.right }, 17);
+  for (const a of [-0.35, 0.05, 1.2]) box(a, 0.78, a + 0.22, 0.87, 9, TYRE);
+  // Franja en el lateral del remolque y faros.
+  if (alongU) {
+    P.south(0.86, -0.45, 0.9, 12, 15, shade(color, 0.7));
+    P.dot(1.5, 0.28, 8, 0xfff1b0);
+    P.dot(1.5, 0.72, 8, 0xfff1b0);
+  } else {
+    P.east(0.86, -0.45, 0.9, 12, 15, shade(color, 0.6));
+    P.dot(0.28, 1.5, 8, 0xfff1b0);
+    P.dot(0.72, 1.5, 8, 0xfff1b0);
+  }
+}
+
+/** Coche patrulla: blanco con franja azul y luces en el techo. */
+function drawPatrol(g: G, alongU: boolean): void {
+  drawCar(g, 0xe8e4da, alongU, PROP_H.patrol!);
+  const P = propPainter(g, PROP_H.patrol!);
+  const R = axis(alongU);
+  const [u0, v0, u1, v1] = R(0.42, 0.34, 0.56, 0.5);
+  P.prism(u0, v0, u1, v1, 3, tones(0xd03a3a), 19, false);
+  const [w0, x0, w1, x1] = R(0.42, 0.5, 0.56, 0.66);
+  P.prism(w0, x0, w1, x1, 3, tones(0x3a6fd0), 19, false);
+  if (alongU) P.line([-0.05, 0.77, 8], [1.05, 0.77, 8], 0x2a4a9a);
+  else P.line([0.77, -0.05, 8], [0.77, 1.05, 8], 0x2a4a9a);
+}
+
+/** Furgón policial: alto, blanco y azul, con rejilla en las ventanillas. */
+function drawVan(g: G, alongU: boolean): void {
+  const H = PROP_H.van!;
+  const P = propPainter(g, H);
+  const R = axis(alongU);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.2, 0.15, 1.2, 0.85);
+  P.shadow(su0, sv0, su1, sv1);
+  box(0.0, 0.16, 0.2, 0.24, 8, TYRE);
+  box(0.8, 0.16, 1.0, 0.24, 8, TYRE);
+  box(-0.2, 0.18, 1.2, 0.82, 22, tones(0xe8e4da), 4);
+  box(0.0, 0.76, 0.2, 0.84, 8, TYRE);
+  box(0.8, 0.76, 1.0, 0.84, 8, TYRE);
+  box(0.4, 0.4, 0.6, 0.6, 3, tones(0x3a6fd0), 26);
+  if (alongU) {
+    P.south(0.82, -0.2, 1.2, 10, 14, 0x2a4a9a);
+    for (let a = -0.1; a < 0.8; a += 0.25) P.south(0.82, a, a + 0.18, 17, 23, GLASS.left);
+    P.east(1.2, 0.25, 0.75, 16, 24, GLASS.right);
+  } else {
+    P.east(0.82, -0.2, 1.2, 10, 14, 0x1f3a7a);
+    for (let a = -0.1; a < 0.8; a += 0.25) P.east(0.82, a, a + 0.18, 17, 23, GLASS.right);
+    P.south(1.2, 0.25, 0.75, 16, 24, GLASS.left);
+  }
 }
 
 function drawMoto(g: G, color: number, alongU: boolean): void {
@@ -438,6 +513,11 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
       return look(kind, `prop_car_${(h >>> 7) % CAR_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'bus':
       return look(kind, `prop_bus_${dir ? 'u' : 'v'}`);
+    case 'truck':
+      return look(kind, `prop_truck_${(h >>> 7) % TRUCK_COLORS.length}_${dir ? 'u' : 'v'}`);
+    case 'patrol':
+    case 'van':
+      return look(kind, `prop_${kind}_${dir ? 'u' : 'v'}`);
     case 'moto':
       return look(kind, `prop_moto_${(h >>> 7) % MOTO_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'crate':
@@ -480,6 +560,9 @@ export function generateProps(scene: Phaser.Scene): void {
     CAR_COLORS.forEach((c, i) => sized('car', `prop_car_${i}_${d}`, (g) => drawCar(g, c, dir)));
     MOTO_COLORS.forEach((c, i) => sized('moto', `prop_moto_${i}_${d}`, (g) => drawMoto(g, c, dir)));
     sized('bus', `prop_bus_${d}`, (g) => drawBus(g, dir));
+    TRUCK_COLORS.forEach((c, i) => sized('truck', `prop_truck_${i}_${d}`, (g) => drawTruck(g, c, dir)));
+    sized('patrol', `prop_patrol_${d}`, (g) => drawPatrol(g, dir));
+    sized('van', `prop_van_${d}`, (g) => drawVan(g, dir));
   }
   sized('crate', 'prop_crate', drawCrate);
   sized('ammoBox', 'prop_ammoBox', drawAmmoBox);
