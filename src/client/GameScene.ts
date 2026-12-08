@@ -32,7 +32,8 @@ import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
-import { buildHomeMap } from '../sim/home-map';
+import { buildHomeMap, PILE_SPOT } from '../sim/home-map';
+import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
@@ -101,7 +102,7 @@ export class GameScene extends Phaser.Scene {
   /** Pulsar E (sin mantener) sube o baja del vehículo. */
   private eDownAt = -1;
   /** En la base: lo que tienes delante para pulsar E (una parcela o la puerta). */
-  private homeTarget: BuildingId | 'gate' | null = null;
+  private homeTarget: BuildingId | 'gate' | 'pile' | null = null;
   private pendingVehicle = false;
   private objectViews = new Map<number, ObjectView>();
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
@@ -170,7 +171,7 @@ export class GameScene extends Phaser.Scene {
 
     this.progress = loadProgress();
     this.homeTarget = null;
-    this.world = new World(data?.home ? buildHomeMap(this.progress.base) : buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
+    this.world = new World(data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0) : buildTownMap(), (Math.random() * 2 ** 32) >>> 0);
 
     this.drawGround();
     this.createZones();
@@ -234,7 +235,15 @@ export class GameScene extends Phaser.Scene {
       this.add.text(s.x, s.y - (lv > 0 ? (pl.building === 'garden' ? 62 : 70) : 20), text, style).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
     }
     const g = this.scr(home.gate.x, home.gate.y, 0);
-    this.add.text(g.x, g.y - 30, 'Salir a saquear', { ...style, color: '#8ff0b0' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
+    const full = this.progress.pile.length > 0;
+    this.add
+      .text(g.x, g.y - 30, full ? 'Salir a saquear\n(primero vacía la pila)' : 'Salir a saquear', { ...style, color: full ? '#f08a6a' : '#8ff0b0' })
+      .setOrigin(0.5, 1)
+      .setDepth(FX_DEPTH + 3);
+    if (full) {
+      const ps = this.scr(PILE_SPOT.x - 1, PILE_SPOT.y - 1, 0);
+      this.add.text(ps.x, ps.y - 40, 'Pila: no cabía en el almacén', { ...style, color: '#f08a6a' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
+    }
     this.syncViews(0, 0);
     const view = this.players.get(this.localId)!;
     this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
@@ -246,12 +255,18 @@ export class GameScene extends Phaser.Scene {
     const t = this.homeTarget;
     if (!t) return;
     this.paused = true;
-    if (t === 'gate') this.openLoadout(validOptions(this.progress), true);
+    if (t === 'pile') showPile(this.progress, () => this.scene.restart({ home: true }));
+    else if (t === 'gate') this.openLoadout(validOptions(this.progress), true);
     else showBase(this.progress, () => this.scene.restart({ home: true }), t);
   }
 
   /** Antes de salir al pueblo: elegir qué te llevas del almacén. */
   private openLoadout(options: GameOptions, fromHome = false): void {
+    // Con cosas en la pila de la puerta no se sale: primero hay que guardarlas o tirarlas.
+    if (this.progress.pile.length > 0) {
+      showPile(this.progress, () => this.scene.restart(fromHome ? { home: true } : {}), 'No puedes salir hasta vaciar la pila.');
+      return;
+    }
     showLoadout(
       this.progress,
       (kit) => {
@@ -467,6 +482,12 @@ export class GameScene extends Phaser.Scene {
     const o = wallOrigin();
     const w = this.world;
     const indoor = new Set<number>([Tile.Floor, Tile.Stairs, Tile.StairUp, Tile.StairDown]);
+    // Edificios sin ventanas (los de la base a nivel 1).
+    const blind = new Set<number>();
+    for (const b of w.map.buildings) {
+      if (b.windows !== false) continue;
+      for (let y = b.r.y0; y <= b.r.y1; y++) for (let x = b.r.x0; x <= b.r.x1; x++) blind.add(y * w.width + x);
+    }
     for (let l = 0; l < w.map.levels; l++) {
       const isWall = (x: number, y: number) => w.inBounds(x, y) && w.tileAt(x, y, l) === Tile.Wall;
       // Cara que mira a (nx, ny): interior si da a un suelo de edificio, ventana cada dos casillas de un tramo recto.
@@ -474,7 +495,7 @@ export class GameScene extends Phaser.Scene {
         if (!w.inBounds(nx, ny) || isWall(nx, ny)) return Face.Plain;
         if (indoor.has(w.tileAt(nx, ny, l))) return Face.Inside;
         const straight = isWall(x - along[0], y - along[1]) && isWall(x + along[0], y + along[1]);
-        return straight && k % 2 === 1 ? Face.Window : Face.Plain;
+        return straight && k % 2 === 1 && !blind.has(y * w.width + x) ? Face.Window : Face.Plain;
       };
       for (let y = 0; y < w.height; y++) {
         for (let x = 0; x < w.width; x++) {
@@ -1262,7 +1283,9 @@ export class GameScene extends Phaser.Scene {
         }
       }
       if (lost.length > 0) {
-        made.push(`Almacén lleno, se pierde: ${mergeStacks(lost).map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')}`);
+        // Lo que no cabe espera en la pila de la puerta.
+        this.progress.pile = mergeStacks([...this.progress.pile, ...lost]);
+        made.push(`No cabe en el almacén (queda en la pila de la puerta): ${mergeStacks(lost).map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')}`);
       }
       // La experiencia solo cuenta si vuelves con vida.
       const earned = this.world.players.get(this.localId)?.xp ?? 0;
@@ -1784,15 +1807,16 @@ export class GameScene extends Phaser.Scene {
     // En la base: la parcela o la puerta más cerca.
     const home = this.world.map.home;
     if (home) {
-      let best: { d: number; t: BuildingId | 'gate'; x: number; y: number; label: string } | null = null;
-      const consider = (t: BuildingId | 'gate', x: number, y: number, label: string) => {
+      let best: { d: number; t: BuildingId | 'gate' | 'pile'; x: number; y: number; label: string } | null = null;
+      const consider = (t: BuildingId | 'gate' | 'pile', x: number, y: number, label: string) => {
         const d = Math.hypot(p.x - x, p.y - y);
         if (d < 1.8 && (!best || d < best.d)) best = { d, t, x, y, label };
       };
       for (const pl of home.plots) if (pl.building) consider(pl.building, pl.front.x, pl.front.y, pl.label);
       consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
+      if (this.progress.pile.length > 0) consider('pile', PILE_SPOT.x, PILE_SPOT.y, 'mirar la pila');
       if (best) {
-        const b = best as { t: BuildingId | 'gate'; x: number; y: number; label: string };
+        const b = best as { t: BuildingId | 'gate' | 'pile'; x: number; y: number; label: string };
         this.homeTarget = b.t;
         const s = this.scr(b.x, b.y, 0);
         this.searchPrompt.setText(`E  ${b.label}`).setPosition(s.x, s.y - 40).setVisible(true);

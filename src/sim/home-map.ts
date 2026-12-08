@@ -24,6 +24,14 @@ export interface HomeDef {
   gate: Vec;
 }
 
+/** Lo que se va amontonando fuera de cada edificio al subir de nivel (uno por nivel). */
+const PROPS: Partial<Record<BuildingId, LootKind[]>> = {
+  workshop: ['scrap', 'crate', 'machine'],
+  storage: ['crate', 'crate', 'chest'],
+  medbay: ['crate', 'chest', 'crate'],
+  armory: ['ammoBox', 'crate', 'metalCrate'],
+};
+
 const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
   workshop: WallStyle.Metal,
   storage: WallStyle.Brick,
@@ -31,7 +39,10 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
   armory: WallStyle.Stone,
 };
 
-export function buildHomeMap(levels: BaseLevels): MapDef {
+/** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
+export const PILE_SPOT: Vec = { x: 15.5, y: 28.5 };
+
+export function buildHomeMap(levels: BaseLevels, pile = false): MapDef {
   const W = 36;
   const H = 32;
   const N = W * H;
@@ -43,6 +54,12 @@ export function buildHomeMap(levels: BaseLevels): MapDef {
   const objects: { x: number; y: number; l: number; kind: LootKind }[] = [];
   const doors: Vec[] = [];
   const buildings: MapDef['buildings'] = [];
+  const lamps: Vec[] = [
+    { x: 16, y: 10 },
+    { x: 19, y: 14 },
+    { x: 16, y: 24 },
+    { x: 19, y: 29 },
+  ];
 
   // Camino: una calle entre las dos filas de parcelas y otra hasta la puerta.
   for (let y = 11; y <= 13; y++) for (let x = 2; x <= 33; x++) set(x, y, Tile.Asphalt);
@@ -95,11 +112,23 @@ export function buildHomeMap(levels: BaseLevels): MapDef {
     set(door.x, door.y, Tile.Floor);
     wallStyle[at(door.x, door.y)] = 0;
     doors.push(door);
-    buildings.push({ r: br, style: STYLE[b]!, doors: [door], floors: 1 });
+    // Cada nivel se nota: ventanas a partir del 2, chimenea y farol en el 3, y cosas fuera.
+    buildings.push({ r: br, style: STYLE[b]!, doors: [door], floors: 1, windows: lv >= 2, chimney: lv >= 3 });
+    const yOut = north ? r.y1 : r.y0;
+    const spots: Vec[] = [{ x: r.x1 - 1, y: yOut }, { x: r.x1, y: yOut }, { x: r.x1, y: north ? yOut - 1 : yOut + 1 }];
+    (PROPS[b] ?? []).slice(0, lv).forEach((kind, k) => objects.push({ x: spots[k].x, y: spots[k].y, l: 0, kind }));
+    if (lv >= 3) lamps.push({ x: r.x0 + 1, y: yOut });
   };
   // Fila de arriba: las puertas miran al sur (al camino); la de abajo, al norte.
   row1.forEach((b, k) => plot(b, xs[k], 3, true));
   row2.forEach((b, k) => plot(b, xs[k], 15, false));
+
+  // La pila de lo que no cabía en el almacén.
+  if (pile) {
+    objects.push({ x: 14, y: 27, l: 0, kind: 'crate' });
+    objects.push({ x: 15, y: 27, l: 0, kind: 'scrap' });
+    objects.push({ x: 14, y: 28, l: 0, kind: 'crate' });
+  }
 
   const home: HomeDef = { spawn: { x: 18, y: 25.5 }, plots, gate: { x: 18, y: H - 1.5 } };
   return {
@@ -115,12 +144,7 @@ export function buildHomeMap(levels: BaseLevels): MapDef {
     bases: [],
     zombieSpawns: [],
     wanderSpots: [],
-    lamps: [
-      { x: 16, y: 10 },
-      { x: 19, y: 14 },
-      { x: 16, y: 24 },
-      { x: 19, y: 29 },
-    ],
+    lamps,
     raid: { entries: [], edges: [], carNear: { x: 18, y: 18 } },
     home,
   };

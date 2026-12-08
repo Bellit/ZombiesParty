@@ -61,6 +61,8 @@ export interface Progress {
   basePaid: BasePaid;
   /** Encargos que tardan una salida: están listos al volver de la siguiente. */
   orders: ItemStack[];
+  /** Lo que no cupo en el almacén: espera junto a la puerta y no deja salir hasta recogerlo o tirarlo. */
+  pile: ItemStack[];
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -129,7 +131,7 @@ export function stashTake(s: Stash, id: ItemId, n: number): number {
 
 /**
  * Suma lo traído al almacén hasta llenarlo (cap casillas). Los planos de armas se
- * aprenden. Devuelve lo que no ha cabido, que se pierde.
+ * aprenden. Devuelve lo que no ha cabido (va a la pila de la puerta).
  */
 export function addHaul(s: Stash, h: Haul, cap = Infinity): ItemStack[] {
   const lost: ItemStack[] = [];
@@ -210,6 +212,7 @@ function empty(): Progress {
     base: {},
     basePaid: {},
     orders: [],
+    pile: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

@@ -127,6 +127,7 @@ export class Hud {
     $('hud').hidden = true;
     $('char').hidden = true;
     $('base-screen').hidden = true;
+    $('pile-screen').hidden = true;
     $('menu').hidden = false;
     const opts = validOptions(progress);
     const save = () => {

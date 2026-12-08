@@ -58,7 +58,16 @@ export interface MapDef {
   /** Puertas de los edificios (huecos en la pared). */
   doors: Vec[];
   /** Edificios: rectángulo (paredes incluidas), estilo y puertas. Para los tejados. */
-  buildings: { r: Rect; style: WallStyleId; doors: Vec[]; floors: number }[];
+  buildings: {
+    r: Rect;
+    style: WallStyleId;
+    doors: Vec[];
+    floors: number;
+    /** false: paredes lisas, sin ventanas (edificios de la base a nivel 1). */
+    windows?: boolean;
+    /** Chimenea en el tejado. */
+    chimney?: boolean;
+  }[];
   objects: { x: number; y: number; l: number; kind: LootKind }[];
   bases: BaseDef[];
   zombieSpawns: Vec[];

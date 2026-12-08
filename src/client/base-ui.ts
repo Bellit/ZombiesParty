@@ -87,7 +87,7 @@ export function showBase(progress: Progress, onBack: () => void, focus?: Buildin
       c.append(el('h2', undefined, l.label), el('p', 'plot-about', `Próximamente: ${l.when}`));
       list.append(c);
     }
-    $('base-space').textContent = `Almacén: ${stashUsed(progress.stash)} / ${storageCap(progress)} casillas ocupadas. Lo que no quepa al volver se pierde.`;
+    $('base-space').textContent = `Almacén: ${stashUsed(progress.stash)} / ${storageCap(progress)} casillas ocupadas. Lo que no quepa al volver espera en la pila de la puerta.`;
     renderCraft();
     renderBags();
     renderOrders();

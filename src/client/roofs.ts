@@ -57,6 +57,7 @@ export class Roofs {
       const z = b.floors * WALL_H;
       if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
       else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
+      if (b.chimney) drawChimney(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.flat, z);
       this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors, floors: b.floors });
     }
   }
@@ -187,4 +188,35 @@ function drawFlat(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: nu
   edge(g, [x1, y0, top], [x1, y1, top], shade(color, 1.25));
   edge(g, [x0, y1, z], [x1, y1, z], OUTLINE);
   edge(g, [x1, y0, z], [x1, y1, z], OUTLINE);
+}
+
+/** Chimenea de ladrillo, un poco al noreste del centro, con humo oscuro en la boca. */
+function drawChimney(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, flat: boolean, z: number): void {
+  const cx = (x0 + x1) / 2 + 0.7;
+  const cy = (y0 + y1) / 2 - 0.9;
+  // En un tejado a cuatro aguas arranca de la altura del faldón en ese punto.
+  let base = z;
+  if (!flat) {
+    const e = 0.25;
+    const half = Math.min(x1 - x0, y1 - y0) / 2 + e;
+    const rise = Math.min(34, half * 14);
+    const off = Math.max(Math.abs(cx - (x0 + x1) / 2), Math.abs(cy - (y0 + y1) / 2));
+    base = z + rise * (1 - off / half) - 2;
+  }
+  const s = 0.3;
+  const top = base + (flat ? 26 : 20);
+  const brick = 0x9a4a3a;
+  const u0 = cx - s;
+  const u1 = cx + s;
+  const v0 = cy - s;
+  const v1 = cy + s;
+  face(g, [[u1, v0, base], [u1, v1, base], [u1, v1, top], [u1, v0, top]], shade(brick, 0.72));
+  face(g, [[u0, v1, base], [u1, v1, base], [u1, v1, top], [u0, v1, top]], brick);
+  face(g, [[u0 - 0.06, v0 - 0.06, top], [u1 + 0.06, v0 - 0.06, top], [u1 + 0.06, v1 + 0.06, top], [u0 - 0.06, v1 + 0.06, top]], shade(brick, 1.2));
+  face(g, [[u0 + 0.1, v0 + 0.1, top], [u1 - 0.1, v0 + 0.1, top], [u1 - 0.1, v1 - 0.1, top], [u0 + 0.1, v1 - 0.1, top]], 0x2a2420);
+  // Hiladas de ladrillo en la cara sur.
+  for (let h = base + 5; h < top; h += 5) edge(g, [u0, v1, h], [u1, v1, h], shade(brick, 0.8));
+  edge(g, [u0, v1, base], [u0, v1, top], OUTLINE);
+  edge(g, [u1, v1, base], [u1, v1, top], OUTLINE);
+  edge(g, [u1, v0, top], [u1, v0, base], OUTLINE);
 }

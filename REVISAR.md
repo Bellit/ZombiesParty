@@ -272,10 +272,10 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Decisiones 35, 39, 40, 42–46 aplicadas: experiencia que se pierde al morir, botón de repartir habilidades, cinco mochilas con niveles (y bolsillo seguro según la mochila), almacén con límite, edificios caros que se pagan poco a poco, armería, planos de armas, encargos y mapa de la base para caminar. Detalles en GDD-EXTRACCION.md.
 
 ### Decisiones (repasadas el 8-12-2026)
-47. **Aspecto de los edificios:** mismo tamaño, pero cada nivel añade detalles (ventanas, chimenea, luces, cajas o maquinaria fuera). Pendiente.
+47. **Aspecto de los edificios:** mismo tamaño, pero cada nivel añade detalles (ventanas, chimenea, luces, cajas o maquinaria fuera). Hecho: ventanas desde el nivel 2, chimenea y farol en el 3, y una cosa más fuera por nivel.
 48. **Asaltos:** se jugarán en este mapa de la base, con muros, torretas y trampas alrededor de la valla. Para la fase F.
 49. **Primer taller:** se queda en 150 madera y 50 metal.
-50. **Almacén lleno:** lo que no cabe espera en una pila junto a la puerta de la base; no se puede salir otra vez hasta hacer sitio o descartarlo. Pendiente.
+50. **Almacén lleno:** lo que no cabe espera en una pila junto a la puerta de la base; no se puede salir otra vez hasta hacer sitio o descartarlo. Hecho: pantalla de la pila (guardar, tirar, desmontar o tirar del almacén).
 
 ## Ideas para más adelante
 
