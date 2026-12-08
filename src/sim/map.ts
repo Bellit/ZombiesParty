@@ -30,6 +30,8 @@ export const WallStyle = {
   Metal: 7,
   Shop: 8,
   Flats: 9,
+  /** Trozos de pared de las casas derrumbadas: bajos y rotos. */
+  Ruin: 10,
 } as const;
 export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
 
@@ -226,7 +228,7 @@ export function buildTownMap(): MapDef {
         const edge = x === r.x0 || x === r.x1 || y === r.y0 || y === r.y1;
         const wall = edge && rng.next() < 0.45;
         set(x, y, wall ? Tile.Wall : Tile.Floor);
-        if (wall) wallStyle[at(x, y)] = WallStyle.Brick;
+        if (wall) wallStyle[at(x, y)] = WallStyle.Ruin;
       }
     }
   }

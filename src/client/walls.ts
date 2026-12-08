@@ -129,7 +129,62 @@ const STYLES: Record<WallStyleId, Style> = {
       band(40, 44, 0xece4d4, 0xc8c0b0)(P, face);
     },
   },
+  // No se usa: las ruinas se dibujan aparte (drawRuin).
+  [WallStyle.Ruin]: { top: 0xa0705a, south: 0xb0745a, east: 0x8f5a45, inside: 0xd8c8a0 },
 };
+
+/** Variantes de pared derrumbada (se elige una por casilla). */
+export const RUIN_VARIANTS = 4;
+
+/**
+ * Trozo de pared derrumbada: ladrillo en una rejilla de 4×4 bloques de alturas
+ * distintas, más bajo que una pared entera y con el borde de arriba roto.
+ */
+function drawRuin(g: G, variant: number): void {
+  const P = new IsoPainter(g, WALL_H);
+  let seed = 97 + variant * 7919;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  const N = 4;
+  const hs: number[] = [];
+  // Cada variante se inclina hacia un lado (un extremo más entero) y lleva ruido encima.
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      const t = variant === 0 ? i : variant === 1 ? N - 1 - i : variant === 2 ? j : N - 1 - j;
+      const base = 6 + (t / (N - 1)) * 14;
+      hs.push(Math.max(3, Math.round(base + (rnd() - 0.5) * 12)));
+    }
+  }
+  // De atrás adelante para que los bloques delanteros tapen a los de detrás.
+  const order: [number, number][] = [];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) order.push([i, j]);
+  order.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
+  const d = 1 / N;
+  for (const [i, j] of order) {
+    const h = hs[j * N + i];
+    const k = 0.9 + rnd() * 0.2;
+    const u0 = i * d;
+    const v0 = j * d;
+    const c = { top: shade(0xa0705a, k), left: shade(0xb0745a, k), right: shade(0x8f5a45, k) };
+    P.prism(u0, v0, u0 + d, v0 + d, h, c, 0, false);
+    // Hiladas de ladrillo en las caras que se ven.
+    for (let z = 5; z < h; z += 5) {
+      P.line([u0, v0 + d, z], [u0 + d, v0 + d, z], 0x93604b);
+      P.line([u0 + d, v0, z], [u0 + d, v0 + d, z], 0x744838);
+    }
+    P.line([u0, v0 + d, h], [u0 + d, v0 + d, h], shade(c.top, 1.15));
+  }
+  // Cascotes al pie.
+  for (let n = 0; n < 5; n++) P.dot(0.1 + rnd() * 0.85, 0.92 + rnd() * 0.08, 0, rnd() < 0.5 ? 0x8a7a68 : 0x9a5a45, 2);
+  P.line([0, 1, 0], [1, 1, 0], OUTLINE);
+  P.line([1, 0, 0], [1, 1, 0], OUTLINE);
+}
+
+export function ruinKey(x: number, y: number): string {
+  return `ruin_${(x * 7 + y * 13) % RUIN_VARIANTS}`;
+}
 
 function drawWall(g: G, style: WallStyleId, south: FaceId, east: FaceId): void {
   const s = STYLES[style];
@@ -183,7 +238,9 @@ export function wallOrigin(): { x: number; y: number } {
 }
 
 export function generateWalls(scene: Phaser.Scene): void {
+  for (let v = 0; v < RUIN_VARIANTS; v++) make(scene, `ruin_${v}`, 64, 32 + WALL_H, (g) => drawRuin(g, v));
   for (const style of Object.values(WallStyle)) {
+    if (style === WallStyle.Ruin) continue;
     for (const south of [Face.Plain, Face.Window, Face.Inside]) {
       for (const east of [Face.Plain, Face.Window, Face.Inside]) {
         make(scene, wallKey(style, south, east), 64, 32 + WALL_H, (g) => drawWall(g, style, south, east));

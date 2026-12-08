@@ -229,7 +229,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Tres casas derrumbadas y árboles frutales en los jardines. Detalles en GDD-EXTRACCION.md.
 
 ### Dudas
-33. **Casas derrumbadas:** sus trozos de pared se dibujan como pared de ladrillo normal, con ventanas. ¿Se dejan así o se hacen más bajas y rotas?
+33. **Casas derrumbadas:** paredes más bajas y rotas, sin ventanas (4 dibujos distintos). Hecho.
 34. **Pesos y ruidos:** ¿se dejan así y se ajustan al jugar?
 
 ## Ideas para más adelante

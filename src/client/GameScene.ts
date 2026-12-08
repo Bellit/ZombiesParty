@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
-import { buildTownMap } from '../sim/map';
+import { buildTownMap, WallStyle } from '../sim/map';
 import {
   Tile,
   type BuildKind,
@@ -22,7 +22,7 @@ import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
 import { VEHICLES } from '../sim/constants';
-import { Face, type FaceId, WALL_H, wallKey, wallOrigin } from './walls';
+import { Face, type FaceId, ruinKey, WALL_H, wallKey, wallOrigin } from './walls';
 import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
@@ -428,11 +428,11 @@ export class GameScene extends Phaser.Scene {
       for (let y = 0; y < w.height; y++) {
         for (let x = 0; x < w.width; x++) {
           if (!isWall(x, y)) continue;
-          const key = wallKey(
-            w.map.wallStyle[w.idx(x, y, l)],
-            face(x, y, x, y + 1, [1, 0], x),
-            face(x, y, x + 1, y, [0, 1], y),
-          );
+          const style = w.map.wallStyle[w.idx(x, y, l)];
+          const key =
+            style === WallStyle.Ruin
+              ? ruinKey(x, y)
+              : wallKey(style, face(x, y, x, y + 1, [1, 0], x), face(x, y, x + 1, y, [0, 1], y));
           const s = this.scr(x + 0.5, y + 0.5, l);
           const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(this.dep(x + 0.5, y + 0.5, l));
           this.wallImages.push({ img, l });
