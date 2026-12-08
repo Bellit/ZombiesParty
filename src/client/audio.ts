@@ -8,7 +8,7 @@
  */
 
 export type Bus = 'sfx' | 'music' | 'ambient';
-export type MusicMode = 'off' | 'menu' | 'calm' | 'tense' | 'boss';
+export type MusicMode = 'off' | 'menu' | 'calm' | 'tense' | 'action' | 'boss';
 
 export interface AudioSettings {
   sfx: number;
@@ -905,11 +905,65 @@ function playNight(a: AudioEngine, t: number, step: number, dur: number, out: Ou
   }
 }
 
+// ---- Oleada: cañera pero de tensión (la menor frigio, 132 ppm).
+
+const kick = (a: AudioEngine, t: number, o: Out, g: number) => voice(a, o, 'sine', 140, t, 0.2, g, 0.003, 0, 38);
+const snare = (a: AudioEngine, t: number, o: Out, g: number) => {
+  a.noise(o, t, 0.14, g, 'bandpass', 2400, 1300, 0.8);
+  voice(a, o, 'triangle', 200, t, 0.08, g * 0.5, 0.002, 0, 150);
+};
+const hat = (a: AudioEngine, t: number, o: Out, g: number) => a.noise(o, t, 0.03, g, 'highpass', 7500);
+
+/** Raíz del bajo en cada compás: la, la, si bemol, la, fa, sol, mi, mi. */
+const ACTION_ROOTS = [33, 33, 34, 33, 29, 31, 28, 28];
+/** Bajo galopante: qué semicorcheas suenan. */
+const GALLOP = [1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 0];
+
+function playAction(a: AudioEngine, t: number, step: number, dur: number, out: Out, boss: boolean): void {
+  const bar = Math.floor(step / 16) % 8;
+  const s = step % 16;
+  const root = ACTION_ROOTS[bar];
+  // Bajo que galopa, con la octava en los acentos.
+  if (GALLOP[s]) {
+    const n = root + 12 + (s % 4 === 0 ? 0 : s === 14 ? 1 : 0);
+    voice(a, out, 'sawtooth', midi(n), t, dur * 0.9, 0.13, 0.004, 520);
+    voice(a, out, 'square', midi(n - 12), t, dur * 0.9, 0.06, 0.004, 300);
+  }
+  // Batería: bombo sincopado, caja en el 2 y el 4, charles seguido.
+  if (s === 0 || s === 8 || s === 10 || (boss && (s === 3 || s === 14))) kick(a, t, out, boss ? 0.75 : 0.62);
+  if (s === 4 || s === 12) snare(a, t, out, 0.28);
+  if (bar === 7 && s >= 12) snare(a, t, out, 0.14 + (s - 12) * 0.05); // redoble antes de repetir
+  hat(a, t, out, s % 2 ? 0.04 : 0.025);
+  // Cuerdas cortas a contratiempo: acorde menor con la segunda menor colgando.
+  if (s % 4 === 2) {
+    for (const iv of [12, 15, 19]) voice(a, out, 'sawtooth', midi(root + 24 + iv), t, dur * 0.8, 0.022, 0.004, 2400);
+  }
+  // Segunda mitad: trémolo agudo de medio tono (mi–fa) que no deja respirar.
+  if (bar >= 4 && s % 2 === 0) {
+    const n = s % 4 === 0 ? 76 : 77;
+    voice(a, out, 'square', midi(n), t, dur * 1.2, 0.03, 0.004, 3000);
+  }
+  // Primera mitad: una llamada de metal grave cada dos compases.
+  if (bar < 4 && bar % 2 === 0 && s === 0) {
+    voice(a, out, 'sawtooth', midi(root + 24), t, dur * 6, 0.06, 0.02, 900, midi(root + 23));
+    voice(a, out, 'sawtooth', midi(root + 31), t, dur * 6, 0.04, 0.02, 900, midi(root + 30));
+  }
+  // Subida de ruido al final de la vuelta.
+  if (bar === 7 && s === 0) a.noise(out, t, dur * 16, 0.12, 'bandpass', 300, 5000, 2, dur * 15);
+  // Con el jefe, tambores graves y un dron que no para.
+  if (boss && (s === 0 || s === 6 || s === 12)) {
+    voice(a, out, 'sine', 80, t, 0.6, 0.6, 0.004, 0, 28);
+    a.noise(out, t, 0.35, 0.2, 'lowpass', 500, 80, 0.8);
+  }
+  if (boss && s === 0 && bar % 2 === 0) voice(a, out, 'sawtooth', midi(root), t, dur * 32, 0.06, 0.5, 200);
+}
+
 const SONGS: Record<Exclude<MusicMode, 'off'>, Song> = {
   menu: { bpm: 70, bars: 16, play: (a, t, s, d, o) => playDay(a, t, s, d, o, true) },
   calm: { bpm: 76, bars: 16, play: (a, t, s, d, o) => playDay(a, t, s, d, o, false) },
   tense: { bpm: 60, bars: 8, play: (a, t, s, d, o) => playNight(a, t, s, d, o, false) },
-  boss: { bpm: 78, bars: 8, play: (a, t, s, d, o) => playNight(a, t, s, d, o, true) },
+  action: { bpm: 132, bars: 8, play: (a, t, s, d, o) => playAction(a, t, s, d, o, false) },
+  boss: { bpm: 140, bars: 8, play: (a, t, s, d, o) => playAction(a, t, s, d, o, true) },
 };
 
 export const sound = new AudioEngine();

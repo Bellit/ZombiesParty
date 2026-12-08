@@ -687,7 +687,7 @@ export class GameScene extends Phaser.Scene {
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
     for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
     this.hud.startGame();
-    sound.setMusic(options.challenges.includes('night') ? 'tense' : 'calm');
+    sound.setMusic('tense');
     sound.setAmbient(true, options.challenges.includes('night'));
     this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
     this.syncViews(0, 0);
@@ -923,14 +923,14 @@ export class GameScene extends Phaser.Scene {
         break;
       case 'waveStarted':
         sound.play('waveStart');
-        sound.setMusic('tense');
+        sound.setMusic('action');
         sound.setAmbient(true, true);
         this.hud.banner(`Oleada ${e.wave}`, '¡Que vienen! Defiende la base', true);
         break;
       case 'prepStarted':
         if (e.wave > 0) this.recordWave(e.wave);
         if (e.wave > 0) sound.play('waveClear');
-        sound.setMusic(this.world.options.challenges.includes('night') ? 'tense' : 'calm');
+        sound.setMusic('tense');
         sound.setAmbient(true, this.world.options.challenges.includes('night'));
         this.hud.banner(
           e.wave === 0 ? 'Prepárate' : `Oleada ${e.wave} superada`,
