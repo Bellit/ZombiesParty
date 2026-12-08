@@ -294,6 +294,10 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 59. **Historia:** varios pasos por zona (3), en orden, uno por salida; el último abre la zona siguiente.
 60. **Eventos:** 1 de cada 3 salidas, como mucho uno por salida, con aviso al empezar o al aparecer.
 
+### Dudas nuevas (E1)
+61. **Repetir misiones:** ahora una misión ya cumplida puede volver a salir en otra salida. ¿Se quedan así, o cada una se hace una sola vez (y cuando se acaban las 20, se repiten)?
+62. **Cómo se viaja a la granja:** ¿al salir de la base eliges zona en el equipo (pueblo o granja), o hay un mapa de zonas para elegir?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
