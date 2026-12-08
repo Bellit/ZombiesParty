@@ -43,7 +43,8 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Antes de salir, pantalla «Equipo»:** a la izquierda el almacén, a la derecha lo que te llevas. «Llevar» mete una pila en la mochila, o pone el arma o la ropa en su sitio; un clic en lo que llevas lo devuelve. Lo que te llevas sale del almacén al pulsar «Salir al pueblo».
 - **Gratis en cada salida:** pistola, bate, riñonera y 30 balas.
 - **Mochilas:** riñonera (6 casillas y 2 de uso rápido), escolar (10 y 3) y de montaña (15 y 5). Las dos grandes se encuentran en coches, autobuses y cofres. Cambiar de mochila pasa todo a la nueva si cabe.
-- **Pilas por casilla:** 60 balas, 20 cartuchos, 20 de rifle; 10 de madera, metal o tela; 5 de electrónica, gasolina o químicos; 3 latas, 5 frutas, 4 vendas, 2 adrenalinas, 3 granadas. Las armas, la ropa y las mochilas, una por casilla.
+- **Pilas por casilla:** 120 balas, 40 cartuchos, 40 de rifle; 50 de madera, metal o tela; 20 de electrónica, gasolina o químicos; 3 latas, 5 frutas, 4 vendas, 2 adrenalinas, 3 granadas. Las armas, la ropa y las mochilas, una por casilla.
+- **Peso:** la riñonera aguanta 20 kg, la escolar 35 y la de montaña 55. Hasta el 70 % vas normal; a partir de ahí, cada vez más lento, hasta ir al 60 % de velocidad con la mochila al tope. Al tope ya no coges nada más. Ejemplos: madera y metal 0,5 kg; tela 0,1; electrónica 0,2; chaleco 4; batería de coche 4; escopeta 3. El peso sale en la barra de abajo (en amarillo si vas lento), en la mochila, en la ventana de rebuscar y en el equipo.
 - **La munición y los materiales se gastan de la mochila:** disparar quita balas de ahí y el coche de la salida se lleva su gasolina de ahí.
 - **En la mano:** un arma de fuego y una cuerpo a cuerpo, más el bate de repuesto. Las armas que encuentras van a la mochila y se cambian con Tab (la cuerpo a cuerpo va a la mano si solo llevas el bate).
 - **Uso rápido (teclas 1–5, o clic):** lata (25 de vida en 5 s), fruta (10 en 3 s), venda (35 de golpe tras 2,5 s; un golpe la corta), adrenalina (+35 % de velocidad 12 s) y granada (se lanza hacia el cursor hasta 8 m; mecha de 1,2 s; se ve el círculo de la explosión). Comer o vendarse te frena a la mitad, y disparar lo corta.
@@ -57,6 +58,23 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Al volver:** todo lo que llevas va al almacén, menos las 30 balas gratis (se descuentan). Si mueres, solo lo del bolsillo.
 - **Iconos:** en pixel art, en la mochila, la ventana de rebuscar, el equipo y en el suelo.
 - **Guardados antiguos:** el almacén de la fase A se pasa solo al nuevo (recursos, munición y armas).
+
+## Fase B2: cómo quedó (8-12-2026)
+
+- **Sitios nuevos donde rebuscar (mantener E), con su tiempo y su ruido cada segundo:**
+  - Armario 2,5 s, se oye a 3 casillas: tela, ropa vieja, sábanas; rara vez chaqueta, casco o mochila escolar.
+  - Sofá 1,5 s, a 2: tela; a veces una bala, comida o una venda.
+  - Televisión 2 s, a 3: electrónica, algo de metal y alguna radio.
+  - Estantería 1,5 s, a 2: comida, fruta, vendas, productos de limpieza; rara vez adrenalina.
+  - Máquina (expendedora o lavadora) 3,5 s, a 7: metal y electrónica; a veces comida, batería o herramientas.
+  - Árbol frutal 2 s, a 1: 2–4 frutas.
+  - Escombros 4 s, a 5: madera y metal, y trastos (tuberías, herramientas, radios, tostadoras…).
+  - Caja de metal 5 s, a 9: munición, granadas, adrenalina, vendas, herramientas; rara vez chaleco.
+  Coches y autobuses se oyen a 3, motos y surtidores a 2, cofres a 3. Si se oye a 6 o más, el aviso dice «(hace ruido)».
+- **Dónde están:** las casas y cada planta de los pisos tienen armario, sofá y tele; la gasolinera, 2 estanterías y una máquina; el súper, 6 estanterías y 2 máquinas; el taller, 3 cajas de metal y 2 máquinas; la comisaría, 2 cajas de metal; el granero, una.
+- **Casas derrumbadas:** tres (oeste, centro y noreste), con trozos de pared de ladrillo, 5 escombros y algún armario o sofá.
+- **Árboles frutales:** dos en cada jardín vallado.
+- **Cajas de madera:** las de siempre, se abren a golpes.
 
 ## Equipo
 
@@ -97,7 +115,7 @@ Cada uno en su parcela, con niveles 1–3:
 
 - **A. Núcleo de la salida (hecha, 8-12-2026).** Una zona (el pueblo actual), temporizador, puntos de salida, horda final, morir pierde lo que llevas, y volver a una base sencilla con lo traído.
 - **B1. Inventario y objetos (hecha, 8-12-2026).** Mochila por casillas, armas en la mano, uso rápido, ropa, bolsillo seguro, ventana de rebuscar, equipo antes de salir y desmontar en la base.
-- **B2. Más sitios donde rebuscar.** Armarios, estanterías, televisiones, sofás, máquinas, árboles frutales y casas derrumbadas, cada uno con su tiempo y su ruido; cajas de madera que se abren a golpes y de metal que hay que forzar.
+- **B2. Más sitios donde rebuscar (hecha, 8-12-2026).** Armarios, estanterías, televisiones, sofás, máquinas, árboles frutales y casas derrumbadas, cada uno con su tiempo y su ruido; cajas de madera que se abren a golpes y de metal que hay que forzar.
 - **Experiencia y habilidades.** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal.** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar.** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.

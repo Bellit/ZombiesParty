@@ -68,6 +68,7 @@ export function cubeOrigin(t: CubeTexture): { x: number; y: number } {
  */
 export const CUBES: Partial<Record<LootKind, CubeTexture>> = {
   tree: { key: 'obj_tree', fw: 56, h: 74 },
+  fruitTree: { key: 'obj_fruitTree', fw: 56, h: 60 },
   bush: { key: 'obj_bush', fw: 40, h: 16 },
   fence: { key: 'obj_fence_0', fw: 64, h: 22 },
 };
@@ -161,6 +162,34 @@ export function generateTextures(scene: Phaser.Scene): void {
       g.fillStyle(0x6cb85e, 1);
       g.fillEllipse(cx - 5, ground - 62, 14, 8);
       g.fillEllipse(cx - 15, ground - 44, 8, 5);
+    });
+  }
+  // Árbol frutal: más bajo y redondo, con manzanas rojas.
+  {
+    const { fw, h } = CUBES.fruitTree!;
+    make(scene, CUBES.fruitTree!.key, fw, fw / 2 + h, (g) => {
+      const cx = fw / 2;
+      const ground = h + fw / 4;
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(cx, ground, 38, 13);
+      px(g, cx - 4, ground - 22, 8, 23, OUTLINE);
+      px(g, cx - 3, ground - 22, 6, 22, 0x7a5232);
+      px(g, cx - 3, ground - 22, 2, 22, 0x936540);
+      const blob = (x: number, y: number, rx: number, ry: number, c: number) => {
+        g.fillStyle(OUTLINE, 1);
+        g.fillEllipse(x, y, rx * 2 + 2, ry * 2 + 2);
+        g.fillStyle(c, 1);
+        g.fillEllipse(x, y, rx * 2, ry * 2);
+      };
+      blob(cx - 9, ground - 32, 13, 10, 0x4f8f3a);
+      blob(cx + 9, ground - 33, 13, 10, 0x4a8a35);
+      blob(cx, ground - 44, 16, 12, 0x5aa044);
+      g.fillStyle(0x7cc86a, 1);
+      g.fillEllipse(cx - 5, ground - 50, 12, 6);
+      for (const [x, y] of [[-12, -30], [6, -28], [-3, -40], [11, -38], [-9, -46], [4, -50], [15, -31]]) {
+        px(g, cx + x - 1, ground + y - 1, 4, 4, OUTLINE);
+        px(g, cx + x, ground + y, 2, 2, 0xd9483b);
+      }
     });
   }
   {

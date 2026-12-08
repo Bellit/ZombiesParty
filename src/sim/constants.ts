@@ -420,7 +420,7 @@ export interface Drop {
  * Objetos del mapa. Los que tienen `search` se rebuscan manteniendo E durante
  * esos segundos y quedan vacíos; el resto se rompe a golpes.
  */
-export const LOOT: Record<LootKind, { hp: number; search?: number; label: string; drops: Drop[] }> = {
+export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: number; label: string; drops: Drop[] }> = {
   crate: {
     hp: 40,
     label: 'caja',
@@ -472,6 +472,7 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
   car: {
     hp: 110,
     search: 2.5,
+    noise: 3,
     label: 'coche',
     drops: [
       { kind: 'metal', min: 3, max: 4, chance: 1 },
@@ -483,6 +484,7 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
   bus: {
     hp: 200,
     search: 4,
+    noise: 3,
     label: 'autobús',
     drops: [
       { kind: 'metal', min: 4, max: 6, chance: 1 },
@@ -494,6 +496,7 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
   moto: {
     hp: 60,
     search: 1.5,
+    noise: 2,
     label: 'moto',
     drops: [
       { kind: 'metal', min: 1, max: 2, chance: 1 },
@@ -504,18 +507,97 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; label: string
   pump: {
     hp: 150,
     search: 3,
+    noise: 2,
     label: 'surtidor',
     drops: [{ kind: 'fuel', min: 2, max: 4, chance: 1 }],
   },
   chest: {
     hp: 80,
     search: 2,
+    noise: 3,
     label: 'cofre',
     drops: [
       { kind: 'ammo', min: 2, max: 3, chance: 1 },
       { kind: 'shells', min: 1, max: 2, chance: 0.7 },
       { kind: 'rifleAmmo', min: 1, max: 2, chance: 0.5 },
       { kind: 'parts', min: 1, max: 1, chance: 0.3 },
+    ],
+  },
+  // ---- Sitios nuevos donde rebuscar (fase B2). noise = casillas a las que se oye, cada segundo.
+  wardrobe: {
+    hp: 70,
+    search: 2.5,
+    noise: 3,
+    label: 'armario',
+    drops: [
+      { kind: 'cloth', min: 1, max: 3, chance: 0.8 },
+      { kind: 'wood', min: 1, max: 1, chance: 0.3 },
+    ],
+  },
+  sofa: {
+    hp: 60,
+    search: 1.5,
+    noise: 2,
+    label: 'sofá',
+    drops: [
+      { kind: 'cloth', min: 1, max: 2, chance: 0.6 },
+      { kind: 'ammo', min: 1, max: 1, chance: 0.15 },
+    ],
+  },
+  tv: {
+    hp: 40,
+    search: 2,
+    noise: 3,
+    label: 'televisión',
+    drops: [
+      { kind: 'parts', min: 1, max: 2, chance: 1 },
+      { kind: 'metal', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
+  shelf: {
+    hp: 50,
+    search: 1.5,
+    noise: 2,
+    label: 'estantería',
+    drops: [{ kind: 'parts', min: 1, max: 1, chance: 0.15 }],
+  },
+  machine: {
+    hp: 150,
+    search: 3.5,
+    noise: 7,
+    label: 'máquina',
+    drops: [
+      { kind: 'metal', min: 2, max: 3, chance: 1 },
+      { kind: 'parts', min: 1, max: 2, chance: 0.7 },
+    ],
+  },
+  fruitTree: {
+    hp: 90,
+    search: 2,
+    noise: 1,
+    label: 'árbol frutal',
+    drops: [{ kind: 'wood', min: 1, max: 1, chance: 0.3 }],
+  },
+  rubble: {
+    hp: 200,
+    search: 4,
+    noise: 5,
+    label: 'escombros',
+    drops: [
+      { kind: 'wood', min: 2, max: 4, chance: 1 },
+      { kind: 'metal', min: 1, max: 2, chance: 0.6 },
+    ],
+  },
+  metalCrate: {
+    hp: 200,
+    search: 5,
+    noise: 9,
+    label: 'caja de metal',
+    drops: [
+      { kind: 'ammo', min: 1, max: 2, chance: 0.8 },
+      { kind: 'shells', min: 1, max: 1, chance: 0.5 },
+      { kind: 'rifleAmmo', min: 1, max: 1, chance: 0.35 },
+      { kind: 'parts', min: 1, max: 1, chance: 0.4 },
     ],
   },
 };
@@ -599,6 +681,47 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
   pump: [
     { item: 'cleaner', min: 1, max: 1, chance: 0.3 },
     { item: 'food', min: 1, max: 1, chance: 0.2 },
+  ],
+  wardrobe: [
+    { item: 'oldClothes', min: 1, max: 2, chance: 0.5 },
+    { item: 'sheets', min: 1, max: 1, chance: 0.3 },
+    { item: 'jacket', min: 1, max: 1, chance: 0.08 },
+    { item: 'school', min: 1, max: 1, chance: 0.05 },
+    { item: 'helmet', min: 1, max: 1, chance: 0.03 },
+  ],
+  sofa: [
+    { item: 'food', min: 1, max: 1, chance: 0.1 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.1 },
+  ],
+  tv: [{ item: 'radio', min: 1, max: 1, chance: 0.1 }],
+  shelf: [
+    { item: 'food', min: 1, max: 2, chance: 0.5 },
+    { item: 'fruit', min: 1, max: 2, chance: 0.2 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.25 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.25 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.05 },
+  ],
+  machine: [
+    { item: 'food', min: 1, max: 2, chance: 0.35 },
+    { item: 'battery', min: 1, max: 1, chance: 0.15 },
+    { item: 'tools', min: 1, max: 1, chance: 0.1 },
+  ],
+  fruitTree: [{ item: 'fruit', min: 2, max: 4, chance: 1 }],
+  rubble: [
+    { item: 'pipe', min: 1, max: 1, chance: 0.3 },
+    { item: 'tools', min: 1, max: 1, chance: 0.15 },
+    { item: 'oldClothes', min: 1, max: 1, chance: 0.3 },
+    { item: 'radio', min: 1, max: 1, chance: 0.1 },
+    { item: 'toaster', min: 1, max: 1, chance: 0.1 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.15 },
+    { item: 'food', min: 1, max: 1, chance: 0.1 },
+  ],
+  metalCrate: [
+    { item: 'grenade', min: 1, max: 1, chance: 0.3 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.2 },
+    { item: 'bandage', min: 1, max: 2, chance: 0.2 },
+    { item: 'tools', min: 1, max: 1, chance: 0.2 },
+    { item: 'vest', min: 1, max: 1, chance: 0.08 },
   ],
   chest: [
     { item: 'grenade', min: 1, max: 2, chance: 0.4 },

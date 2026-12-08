@@ -39,11 +39,44 @@ export interface Bag {
   pocket: (ItemStack | null)[];
 }
 
-export const BAGS: Record<BagId, { slots: number; quick: number }> = {
-  fanny: { slots: 6, quick: 2 },
-  school: { slots: 10, quick: 3 },
-  hiking: { slots: 15, quick: 5 },
+/** Casillas, casillas de uso rápido y peso máximo (kg) de cada mochila. */
+export const BAGS: Record<BagId, { slots: number; quick: number; maxWeight: number }> = {
+  fanny: { slots: 6, quick: 2, maxWeight: 20 },
+  school: { slots: 10, quick: 3, maxWeight: 35 },
+  hiking: { slots: 15, quick: 5, maxWeight: 55 },
 };
+
+/** Con más de esta parte del peso máximo empiezas a ir más lento... */
+export const WEIGHT_SLOW_FROM = 0.7;
+/** ...hasta ir a esta velocidad con la mochila al tope. */
+export const WEIGHT_SLOWEST = 0.6;
+
+/** Peso de cada unidad (kg). */
+export const WEIGHT: Record<ItemId, number> = {
+  wood: 0.5, metal: 0.5, parts: 0.2, fuel: 0.5, cloth: 0.1, chemicals: 0.3,
+  ammo: 0.01, shells: 0.04, rifleAmmo: 0.03,
+  food: 0.4, fruit: 0.2, bandage: 0.1, adrenaline: 0.1, grenade: 0.4,
+  toaster: 1.5, radio: 1, sheets: 0.6, pipe: 1.5, battery: 4, cleaner: 0.6, oldClothes: 0.4, tools: 3,
+  fanny: 0.3, school: 0.8, hiking: 1.5,
+  jacket: 1.5, helmet: 1.2, vest: 4,
+  gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5,
+  melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8,
+};
+
+/** Peso de lo que hay en la mochila (casillas, uso rápido y bolsillo). */
+export function bagWeight(bag: Bag): number {
+  let w = 0;
+  for (const s of [...bag.slots, ...bag.quick, ...bag.pocket]) if (s) w += WEIGHT[s.id] * s.n;
+  return w;
+}
+
+/** Velocidad según el peso: normal hasta el 70 % y luego más lento, hasta un 60 % al tope. */
+export function weightSpeed(bag: Bag): number {
+  const f = bagWeight(bag) / BAGS[bag.kind].maxWeight;
+  if (f <= WEIGHT_SLOW_FROM) return 1;
+  const k = Math.min(1, (f - WEIGHT_SLOW_FROM) / (1 - WEIGHT_SLOW_FROM));
+  return 1 - (1 - WEIGHT_SLOWEST) * k;
+}
 
 export const POCKET_SLOTS = 1;
 
@@ -63,15 +96,15 @@ export const CONSUMABLE = {
 };
 
 export const ITEMS: Record<ItemId, ItemDef> = {
-  wood: { label: 'Madera', kind: 'material', stack: 10 },
-  metal: { label: 'Metal', kind: 'material', stack: 10 },
-  parts: { label: 'Electrónica', kind: 'material', stack: 5 },
-  fuel: { label: 'Gasolina', kind: 'material', stack: 5 },
-  cloth: { label: 'Tela', kind: 'material', stack: 10 },
-  chemicals: { label: 'Químicos', kind: 'material', stack: 5 },
-  ammo: { label: 'Balas', kind: 'ammo', stack: 60 },
-  shells: { label: 'Cartuchos', kind: 'ammo', stack: 20 },
-  rifleAmmo: { label: 'Balas de rifle', kind: 'ammo', stack: 20 },
+  wood: { label: 'Madera', kind: 'material', stack: 50 },
+  metal: { label: 'Metal', kind: 'material', stack: 50 },
+  parts: { label: 'Electrónica', kind: 'material', stack: 20 },
+  fuel: { label: 'Gasolina', kind: 'material', stack: 20 },
+  cloth: { label: 'Tela', kind: 'material', stack: 50 },
+  chemicals: { label: 'Químicos', kind: 'material', stack: 20 },
+  ammo: { label: 'Balas', kind: 'ammo', stack: 120 },
+  shells: { label: 'Cartuchos', kind: 'ammo', stack: 40 },
+  rifleAmmo: { label: 'Balas de rifle', kind: 'ammo', stack: 40 },
   food: { label: 'Lata de comida', kind: 'consumable', stack: 3 },
   fruit: { label: 'Fruta', kind: 'consumable', stack: 5 },
   bandage: { label: 'Venda', kind: 'consumable', stack: 4 },
@@ -137,7 +170,11 @@ export function bagCount(bag: Bag, id: ItemId): number {
  */
 export function bagAdd(bag: Bag, stack: ItemStack): number {
   const def = ITEMS[stack.id];
-  let left = stack.n;
+  // Lo que no quepa por peso se queda fuera.
+  const spare = BAGS[bag.kind].maxWeight - bagWeight(bag);
+  const byWeight = Math.max(0, Math.floor(spare / WEIGHT[stack.id] + 1e-6));
+  const over = Math.max(0, stack.n - byWeight);
+  let left = stack.n - over;
   const rows = isConsumable(stack.id) ? [bag.quick, bag.slots] : [bag.slots];
   // Completar pilas (las cosas con desgaste no se apilan).
   if (stack.dur === undefined) {
@@ -160,7 +197,7 @@ export function bagAdd(bag: Bag, stack: ItemStack): number {
       left -= k;
     }
   }
-  return left;
+  return left + over;
 }
 
 /** Saca n de un objeto (de las últimas casillas primero; el bolsillo, lo último). Devuelve cuántos sacó. */

@@ -52,6 +52,9 @@ import {
   bagRemove,
   bagRoom,
   bagStacks,
+  bagWeight,
+  BAGS,
+  weightSpeed,
   fullDur,
   gunItem,
   meleeItem,
@@ -386,7 +389,12 @@ export class World {
   private bagFull(p: PlayerState): void {
     if (p.fullCd > 0) return;
     p.fullCd = 2.5;
-    this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Mochila llena (Tab para ordenarla)' });
+    const heavy = p.bag && bagWeight(p.bag) > BAGS[p.bag.kind].maxWeight - 1;
+    this.events.push({
+      type: 'actionFailed',
+      playerId: p.id,
+      reason: heavy ? 'Llevas demasiado peso (Tab para soltar algo)' : 'Mochila llena (Tab para ordenarla)',
+    });
   }
 
   /** Lo que le cuesta a este jugador una defensa (al carpintero, menos). */
@@ -860,6 +868,7 @@ export class World {
   speedFactor(p: PlayerState): number {
     let f = 1;
     if (p.boostT > 0) f *= CONSUMABLE.adrenaline.speed;
+    if (p.bag) f *= weightSpeed(p.bag);
     if (p.using) f *= 0.5;
     return f;
   }
@@ -1215,6 +1224,10 @@ export class World {
         this.events.push({ type: 'searchStopped', playerId: p.id });
         return;
       }
+      // En una salida, rebuscar hace ruido cada segundo (forzar una caja de metal, mucho).
+      const loud = LOOT[o.kind as LootKind].noise ?? 0;
+      if (this.raid && loud > 0 && !o.searched && Math.floor(p.search.t) !== Math.floor(p.search.t + dt)) this.noise(cx + 0.5, cy + 0.5, l, loud);
+      if (this.raid && loud > 0 && !o.searched && p.search.t === 0) this.noise(cx + 0.5, cy + 0.5, l, loud);
       p.search.t += dt;
       if (p.search.t >= p.search.total) {
         p.search = null;

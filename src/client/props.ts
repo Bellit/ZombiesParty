@@ -21,6 +21,13 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   chest: 20,
   ammoBox: 16,
   pump: 34,
+  wardrobe: 32,
+  sofa: 20,
+  tv: 22,
+  shelf: 30,
+  machine: 34,
+  rubble: 14,
+  metalCrate: 20,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -257,6 +264,115 @@ function drawPump(g: G): void {
   P.dot(0.82, 0.5, 6, 0x2a2a2a, 3);
 }
 
+// ---- Sitios nuevos donde rebuscar (fase B2)
+
+const WARDROBE_WOOD = [0x8a5a3a, 0xb08050, 0x6a5a4a];
+
+function drawWardrobe(g: G, wood: number): void {
+  const P = propPainter(g, PROP_H.wardrobe!);
+  const c = tones(wood);
+  P.shadow(0.18, 0.25, 0.86, 0.8, 0.2);
+  P.prism(0.2, 0.28, 0.82, 0.72, 30, c);
+  P.prism(0.18, 0.26, 0.84, 0.74, 2, tones(shade(wood, 0.85)), 30); // cornisa
+  // Dos puertas con tiradores y un cajón abajo.
+  P.line([0.51, 0.72, 7], [0.51, 0.72, 29], shade(wood, 0.6));
+  P.stripe(0.2, 0.28, 0.82, 0.72, 7, shade(wood, 0.6), shade(wood, 0.5));
+  P.dot(0.45, 0.72, 18, 0xd4b06a);
+  P.dot(0.57, 0.72, 18, 0xd4b06a);
+  P.dot(0.5, 0.72, 3, 0xd4b06a);
+}
+
+function drawSofa(g: G, tint: number): void {
+  const P = propPainter(g, PROP_H.sofa!);
+  const c = tones(tint);
+  P.shadow(0.12, 0.25, 0.9, 0.8, 0.2);
+  P.prism(0.14, 0.28, 0.86, 0.76, 7, c);
+  P.prism(0.14, 0.28, 0.86, 0.42, 9, tones(shade(tint, 0.9)), 7); // respaldo
+  P.prism(0.14, 0.42, 0.26, 0.76, 4, c, 7); // brazos
+  P.prism(0.74, 0.42, 0.86, 0.76, 4, c, 7);
+  P.prism(0.27, 0.43, 0.49, 0.74, 2, tones(shade(tint, 1.1)), 7); // cojines
+  P.prism(0.51, 0.43, 0.73, 0.74, 2, tones(shade(tint, 1.1)), 7);
+}
+
+function drawTv(g: G): void {
+  const P = propPainter(g, PROP_H.tv!);
+  const wood = { top: 0x8a5a3a, left: 0x6f452b, right: 0x5a3722 };
+  P.shadow(0.2, 0.3, 0.85, 0.75, 0.2);
+  P.prism(0.22, 0.32, 0.8, 0.72, 8, wood); // mueble
+  P.prism(0.3, 0.42, 0.72, 0.6, 13, tones(0x2a2d36), 8); // tele de tubo
+  P.south(0.6, 0.34, 0.68, 10, 19, 0x3a4a5a); // pantalla
+  P.south(0.6, 0.38, 0.46, 15, 18, 0x6a8aa8);
+  P.line([0.5, 0.5, 21], [0.4, 0.45, 27], 0x8a909c); // antena
+  P.line([0.5, 0.5, 21], [0.62, 0.48, 27], 0x8a909c);
+}
+
+function drawShelf(g: G): void {
+  const P = propPainter(g, PROP_H.shelf!);
+  const steel = { top: 0xb8c0c8, left: 0x9aa3ae, right: 0x7a838e };
+  P.shadow(0.15, 0.3, 0.9, 0.72, 0.2);
+  for (const [u, v] of [[0.16, 0.34], [0.84, 0.34], [0.16, 0.66], [0.84, 0.66]]) P.prism(u - 0.02, v - 0.02, u + 0.02, v + 0.02, 30, steel);
+  const goods = [0xd9483b, 0x3a7ad9, 0xe6c84a, 0x5aa84a, 0xe8e4da, 0xd96a9a];
+  [2, 11, 20].forEach((z, k) => {
+    P.prism(0.14, 0.32, 0.86, 0.68, 2, steel, z);
+    for (let i = 0; i < 5; i++) {
+      const u = 0.18 + i * 0.13;
+      P.prism(u, 0.4, u + 0.09, 0.62, 5 + ((i + k) % 3), tones(goods[(i * 2 + k) % goods.length]), z + 2, false);
+    }
+  });
+}
+
+const MACHINE_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da];
+
+function drawMachine(g: G, color: number, kind: number): void {
+  const P = propPainter(g, PROP_H.machine!);
+  P.shadow(0.2, 0.25, 0.85, 0.8, 0.22);
+  if (kind === 0) {
+    // Máquina expendedora: alta, con cristal y botones.
+    P.prism(0.24, 0.3, 0.78, 0.72, 32, tones(color));
+    P.south(0.72, 0.28, 0.6, 10, 29, 0x22304a);
+    for (const z of [14, 19, 24]) P.south(0.72, 0.3, 0.58, z, z + 2, [0xe6c84a, 0xd9483b, 0x7fd99a][z % 3]);
+    P.south(0.72, 0.64, 0.74, 18, 26, 0x3a3f47);
+    P.south(0.72, 0.3, 0.6, 4, 7, 0x1a1c2c);
+  } else {
+    // Lavadora o máquina de taller: cubo blanco con ojo de buey.
+    P.prism(0.24, 0.3, 0.78, 0.72, 20, tones(0xd8dde3));
+    P.south(0.72, 0.36, 0.66, 4, 16, 0x5a6a7a);
+    P.south(0.72, 0.42, 0.6, 6, 14, 0x8fbaff);
+    P.south(0.72, 0.3, 0.74, 17, 19, color);
+  }
+}
+
+function drawRubble(g: G, seed: number): void {
+  const P = propPainter(g, PROP_H.rubble!);
+  const rng = new Rng(seed);
+  P.shadow(0.08, 0.08, 0.92, 0.92, 0.2);
+  const mats = [0xa8553f, 0x8a4535, 0x9a978e, 0x7a7870, 0x8a6234, 0xc8b89a];
+  const pieces: [number, number, number, number, number, number][] = [];
+  for (let i = 0; i < 9; i++) {
+    const u = rng.range(0.1, 0.7);
+    const v = rng.range(0.1, 0.7);
+    pieces.push([u, v, u + rng.range(0.1, 0.25), v + rng.range(0.08, 0.2), rng.int(2, 5), rng.int(0, 7)]);
+  }
+  pieces.sort((a, b) => a[0] + a[1] - (b[0] + b[1]));
+  for (const [u0, v0, u1, v1, h, z0] of pieces) P.prism(u0, v0, u1, v1, h, tones(rng.pick(mats)), z0);
+  // Una viga de madera atravesada.
+  P.prism(0.2, 0.45, 0.85, 0.53, 3, tones(0x7a5232), 6);
+}
+
+function drawMetalCrate(g: G): void {
+  const P = propPainter(g, PROP_H.metalCrate!);
+  const metal = { top: 0x7a8a6a, left: 0x5f6e52, right: 0x4a5640 };
+  P.shadow(0.14, 0.24, 0.9, 0.82);
+  P.prism(0.16, 0.28, 0.86, 0.76, 16, metal);
+  P.prism(0.14, 0.26, 0.88, 0.78, 3, tones(0x6a7a5a), 16);
+  // Nervios, esquinas reforzadas y un candado.
+  for (const u of [0.3, 0.5, 0.7]) P.south(0.76, u, u + 0.03, 1, 16, 0x4a5640);
+  for (const v of [0.4, 0.62]) P.east(0.86, v, v + 0.03, 1, 16, 0x3a4432);
+  P.south(0.78, 0.47, 0.55, 9, 14, 0xc9a03a);
+  P.dot(0.51, 0.78, 8, 0x3a3f47, 2);
+  P.south(0.76, 0.18, 0.82, 4, 5, 0xe6c84a);
+}
+
 export interface PropLook {
   key: string;
   ox: number;
@@ -297,6 +413,18 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
       return look(kind, `prop_scrap_${h % 3}`);
     case 'furniture':
       return look(kind, `prop_furniture_${h % FURNITURE_TYPES.length}_${(h >>> 3) % SOFA_COLORS.length}`);
+    case 'wardrobe':
+      return look(kind, `prop_wardrobe_${h % WARDROBE_WOOD.length}`);
+    case 'sofa':
+      return look(kind, `prop_sofa_${h % SOFA_COLORS.length}`);
+    case 'tv':
+    case 'shelf':
+    case 'metalCrate':
+      return look(kind, `prop_${kind}`);
+    case 'machine':
+      return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
+    case 'rubble':
+      return look(kind, `prop_rubble_${h % 3}`);
     default:
       return null;
   }
@@ -318,6 +446,13 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('chest', 'prop_chest', drawChest);
   sized('pump', 'prop_pump', drawPump);
   for (let i = 0; i < 3; i++) sized('scrap', `prop_scrap_${i}`, (g) => drawScrap(g, 100 + i * 17));
+  WARDROBE_WOOD.forEach((c, i) => sized('wardrobe', `prop_wardrobe_${i}`, (g) => drawWardrobe(g, c)));
+  SOFA_COLORS.forEach((c, i) => sized('sofa', `prop_sofa_${i}`, (g) => drawSofa(g, c)));
+  sized('tv', 'prop_tv', drawTv);
+  sized('shelf', 'prop_shelf', drawShelf);
+  sized('metalCrate', 'prop_metalCrate', drawMetalCrate);
+  for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
+  for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
   FURNITURE_TYPES.forEach((t, i) =>
     SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),
   );

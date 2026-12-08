@@ -17,6 +17,10 @@ import {
   bagAdd,
   bagFill,
   bagRoom,
+  bagWeight,
+  weightSpeed,
+  WEIGHT,
+  type Bag,
   fullDur,
   newBag,
 } from '../sim/items';
@@ -40,6 +44,13 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 export const ICON_URL = new Map<ItemId, string>();
 const meleeDur = (m: MeleeId) => MELEE[m].durability;
 
+/** «12,5 / 20 kg» (y «lento» si el peso ya te frena). */
+export function weightText(bag: Bag): string {
+  const w = bagWeight(bag);
+  const fmt = (n: number) => n.toLocaleString('es-ES', { maximumFractionDigits: 1 });
+  return `${fmt(w)} / ${BAGS[bag.kind].maxWeight} kg${weightSpeed(bag) < 1 ? ' · lento' : ''}`;
+}
+
 /** «Hacha 64 %», «Balas ×45». */
 export function itemText(s: ItemStack): string {
   const def = ITEMS[s.id];
@@ -48,8 +59,13 @@ export function itemText(s: ItemStack): string {
   return `${def.label}${s.n > 1 ? ` ×${s.n}` : ''}${wear}`;
 }
 
-/** Qué hace un objeto, para la ayuda de la casilla elegida. */
+/** Qué hace un objeto y cuánto pesa, para la ayuda de la casilla elegida. */
 function itemHint(id: ItemId): string {
+  const w = WEIGHT[id];
+  return `${itemUse(id)} Pesa ${w < 0.1 ? `${Math.round(w * 1000)} g` : `${w.toLocaleString('es-ES')} kg`}${ITEMS[id].stack > 1 ? ' cada uno' : ''}.`;
+}
+
+function itemUse(id: ItemId): string {
   const def = ITEMS[id];
   switch (def.kind) {
     case 'consumable':
@@ -180,7 +196,7 @@ export class BagUi {
     const bag = p.bag!;
     const fill = bagFill(bag);
     const using = p.using ? `${p.using.row}:${p.using.i}:${Math.floor((p.using.t / p.using.total) * 10)}` : '';
-    const sig = JSON.stringify([bag.quick, fill, using, p.armor, Math.ceil(p.boostT)]);
+    const sig = JSON.stringify([bag.quick, fill, using, p.armor, Math.ceil(p.boostT), Math.round(bagWeight(bag) * 10)]);
     if (sig === this.quickSig) return;
     this.quickSig = sig;
     const box = $('quickbar');
@@ -194,7 +210,8 @@ export class BagUi {
       b.addEventListener('click', () => this.onOp({ op: 'use', row: 'quick', i }));
       box.append(b);
     });
-    const info = el('span', 'quick-info', `Mochila ${fill.used}/${fill.total} · Tab`);
+    const info = el('span', 'quick-info', `Mochila ${fill.used}/${fill.total} · ${weightText(bag)} · Tab`);
+    info.classList.toggle('heavy', weightSpeed(bag) < 1);
     box.append(info);
     for (const slotName of ['head', 'body'] as const) {
       const a = p.armor[slotName];
@@ -250,7 +267,7 @@ export class BagUi {
     };
     rowBox('quick', 'Uso rápido (teclas 1–5)', true);
     const fill = bagFill(bag);
-    rowBox('slots', `Mochila (${fill.used}/${fill.total})`, false);
+    rowBox('slots', `Mochila (${fill.used}/${fill.total} · ${weightText(bag)})`, false);
     rowBox('pocket', 'Bolsillo seguro (no se pierde al morir)', false);
 
     // Lo elegido: qué es y qué se puede hacer.
@@ -325,7 +342,7 @@ export class BagUi {
       list.append(row);
     });
     const fill = bagFill(p.bag!);
-    $('loot-fill').textContent = `Mochila: ${fill.used}/${fill.total} casillas`;
+    $('loot-fill').textContent = `Mochila: ${fill.used}/${fill.total} casillas · ${weightText(p.bag!)}`;
   }
 }
 
@@ -439,7 +456,7 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
     const bag = kitBag();
     const fill = bagFill(bag);
     for (const row of ['quick', 'slots'] as const) {
-      right.append(el('h3', '', row === 'quick' ? 'Uso rápido' : `Mochila: ${ITEMS[kit.bag].label} (${fill.used}/${fill.total})`));
+      right.append(el('h3', '', row === 'quick' ? 'Uso rápido' : `Mochila: ${ITEMS[kit.bag].label} (${fill.used}/${fill.total} · ${weightText(bag)})`));
       const grid = el('div', 'slot-grid');
       for (const s of bag[row]) {
         const b = slot(s);

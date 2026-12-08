@@ -220,6 +220,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 31. **Iconos:** dibujados en pixel art (los 19 objetos nuevos; materiales, munición y armas usan su dibujo del suelo). Hecho.
 32. **Romper a golpes:** se queda así, lo que cae se recoge al pasar; solo lo rebuscado con E abre la ventana.
 
+## Extracción: peso y fase B2 (8-12-2026)
+
+### Hecho
+- Pilas más grandes: 50 de madera, metal o tela; 20 de electrónica, gasolina o químicos; 120 balas, 40 cartuchos y 40 de rifle.
+- Peso máximo por mochila (20, 35 y 55 kg): a partir del 70 % vas más lento, hasta el 60 % de velocidad; al tope no coges más.
+- Sitios nuevos donde rebuscar: armarios, sofás, teles, estanterías, máquinas, árboles frutales, escombros y cajas de metal, cada uno con su tiempo y su ruido.
+- Tres casas derrumbadas y árboles frutales en los jardines. Detalles en GDD-EXTRACCION.md.
+
+### Dudas
+33. **Casas derrumbadas:** sus trozos de pared se dibujan como pared de ladrillo normal, con ventanas. ¿Se dejan así o se hacen más bajas y rotas?
+34. **Pesos y ruidos:** ¿se dejan así y se ajustan al jugar?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

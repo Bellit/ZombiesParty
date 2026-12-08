@@ -80,7 +80,16 @@ interface Building {
   fence?: boolean;
   /** Plantas (1 si no se dice). */
   floors?: number;
+  /** Sitios donde rebuscar propios del edificio (en cada planta): armarios, estanterías... */
+  extra?: [LootKind, number][];
 }
+
+/** Lo que hay en una casa: un armario, un sofá y una tele. */
+const HOME: [LootKind, number][] = [
+  ['wardrobe', 1],
+  ['sofa', 1],
+  ['tv', 1],
+];
 
 /**
  * Pueblo de 80x80 casillas. Una cruz de carreteras lo divide en cuatro barrios:
@@ -138,7 +147,7 @@ export function buildTownMap(): MapDef {
 
   const buildings: Building[] = [
     // Tienda de la gasolinera (base A).
-    { r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 3, chests: 1 },
+    { r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 0, chests: 1, extra: [['shelf', 2], ['machine', 1]] },
     // Comisaría (base B).
     {
       r: { x0: 51, y0: 49, x1: 61, y1: 57 },
@@ -148,11 +157,12 @@ export function buildTownMap(): MapDef {
         { x: 51, y: 53 },
       ],
       style: WallStyle.Police,
-      furniture: 4,
+      furniture: 3,
       chests: 1,
+      extra: [['metalCrate', 2]],
     },
     // Supermercado.
-    { r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 9, chests: 1 },
+    { r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 2, chests: 1, extra: [['shelf', 6], ['machine', 2]] },
     // Iglesia.
     { r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
     // Bloque de pisos (base C): tres plantas junto al cruce principal.
@@ -160,23 +170,31 @@ export function buildTownMap(): MapDef {
       r: { x0: 44, y0: 25, x1: 55, y1: 34 },
       doors: [{ x: 49, y: 34 }, { x: 50, y: 34 }, { x: 44, y: 31 }],
       style: WallStyle.Flats,
-      furniture: 4,
+      furniture: 2,
+      extra: HOME,
       chests: 1,
       floors: 3,
     },
     // Casa del barrio noreste.
-    { r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 3, chests: 1, fence: true },
+    { r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 1, chests: 1, fence: true, extra: HOME },
     // Casas del suroeste, a los dos lados de su calle.
-    { r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 3, fence: true },
-    { r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 3, chests: 1, fence: true },
-    { r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 4, fence: true },
-    { r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 3, fence: true },
-    { r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 4, chests: 1, fence: true },
-    { r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 3, fence: true },
+    { r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 1, fence: true, extra: HOME },
+    { r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 1, chests: 1, fence: true, extra: HOME },
+    { r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 2, fence: true, extra: HOME },
+    { r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 1, fence: true, extra: HOME },
+    { r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 2, chests: 1, fence: true, extra: HOME },
+    { r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 1, fence: true, extra: HOME },
     // Taller mecánico.
-    { r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1 },
+    { r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1, extra: [['metalCrate', 3], ['machine', 2]] },
     // Granero junto al bosque.
-    { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1 },
+    { r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1]] },
+  ];
+
+  // Casas derrumbadas: suelo, trozos de pared y escombros por dentro.
+  const ruins: Rect[] = [
+    { x0: 4, y0: 43, x1: 9, y1: 47 },
+    { x0: 28, y0: 22, x1: 33, y1: 27 },
+    { x0: 68, y0: 14, x1: 74, y1: 18 },
   ];
 
   const blocked = new Set<number>(); // casillas que deben quedar libres (puertas, escaleras y su entorno)
@@ -198,6 +216,18 @@ export function buildTownMap(): MapDef {
       wallStyle[at(d.x, d.y)] = 0;
       doors.push(d);
       for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(d.x + dx, d.y + dy);
+    }
+  }
+
+  // Paredes de las casas derrumbadas: quedan trozos sueltos, con huecos para entrar.
+  for (const r of ruins) {
+    for (let y = r.y0; y <= r.y1; y++) {
+      for (let x = r.x0; x <= r.x1; x++) {
+        const edge = x === r.x0 || x === r.x1 || y === r.y0 || y === r.y1;
+        const wall = edge && rng.next() < 0.45;
+        set(x, y, wall ? Tile.Wall : Tile.Floor);
+        if (wall) wallStyle[at(x, y)] = WallStyle.Brick;
+      }
     }
   }
 
@@ -385,9 +415,32 @@ export function buildTownMap(): MapDef {
         }
       };
       fillInside('chest', b.chests ?? 0);
+      for (const [kind, n] of b.extra ?? []) fillInside(kind, n);
       fillInside('furniture', b.furniture);
     }
   }
+
+  // ---- Árboles frutales en los jardines de las casas con valla.
+  for (const b of buildings) {
+    if (!b.fence) continue;
+    let placed = 0;
+    for (let tries = 0; tries < 60 && placed < 2; tries++) {
+      const x = rng.int(b.r.x0 - 1, b.r.x1 + 1);
+      const y = rng.int(b.r.y0 - 1, b.r.y1 + 1);
+      if (x >= b.r.x0 && x <= b.r.x1 && y >= b.r.y0 && y <= b.r.y1) continue;
+      if (onGrass(x, y, 'fruitTree')) placed++;
+    }
+  }
+  // ---- Escombros en las casas derrumbadas (y algún mueble que quedó en pie).
+  ruins.forEach((r, k) => {
+    let placed = 0;
+    for (let tries = 0; tries < 80 && placed < 5; tries++) {
+      if (place(rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.y0 + 1, r.y1 - 1), 'rubble')) placed++;
+    }
+    for (let tries = 0; tries < 30; tries++) {
+      if (place(rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.y0 + 1, r.y1 - 1), k === 1 ? 'wardrobe' : 'sofa')) break;
+    }
+  });
 
   // ---- Naturaleza: bosque al noroeste y al sureste, árboles sueltos y arbustos.
   const forest = (r: Rect, density: number) => {

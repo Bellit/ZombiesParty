@@ -1189,7 +1189,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -1689,7 +1689,8 @@ export class GameScene extends Phaser.Scene {
       const o = this.world.objects.get(target)!;
       const [cx, cy, l] = this.world.cellOf(target);
       const s = this.scr(cx + 0.5, cy + 0.5, l);
-      const label = LOOT[o.kind as LootKind].label;
+      const loud = this.world.raiding && (LOOT[o.kind as LootKind].noise ?? 0) >= 6 && !o.searched;
+      const label = `${LOOT[o.kind as LootKind].label}${loud ? ' (hace ruido)' : ''}`;
       this.searchPrompt
         .setText(ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
         .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)

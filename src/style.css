@@ -1241,3 +1241,7 @@ button.loot-row:focus-visible {
   object-fit: contain;
   image-rendering: pixelated;
 }
+
+.quick-info.heavy {
+  color: var(--accent);
+}

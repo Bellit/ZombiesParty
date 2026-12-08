@@ -52,7 +52,15 @@ export type LootKind =
   | 'bus'
   | 'moto'
   | 'chest'
-  | 'pump';
+  | 'pump'
+  | 'wardrobe'
+  | 'sofa'
+  | 'tv'
+  | 'shelf'
+  | 'machine'
+  | 'fruitTree'
+  | 'rubble'
+  | 'metalCrate';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 
