@@ -279,24 +279,42 @@ export class AudioEngine {
 
   private buildAmbient(): void {
     const ctx = this.ctx!;
-    // Viento: ruido en bucle con un filtro que se mueve despacio.
+    // Viento: ruido marrón (solo graves, sin siseo) con rachas que suben y bajan despacio.
+    const len = ctx.sampleRate * 4;
+    const brown = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = brown.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02;
+      d[i] = last * 3.5;
+    }
+    // Que el bucle empalme sin chasquido.
+    for (let i = 0; i < 2000; i++) d[len - 1 - i] *= i / 2000;
     const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
+    src.buffer = brown;
     src.loop = true;
     this.windFilter = ctx.createBiquadFilter();
-    this.windFilter.type = 'bandpass';
-    this.windFilter.frequency.value = 420;
-    this.windFilter.Q.value = 0.7;
+    this.windFilter.type = 'lowpass';
+    this.windFilter.frequency.value = 320;
+    this.windFilter.Q.value = 0.5;
     const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.08;
+    lfo.frequency.value = 0.07;
     const lfoGain = ctx.createGain();
-    lfoGain.gain.value = 220;
+    lfoGain.gain.value = 120;
     lfo.connect(lfoGain).connect(this.windFilter.frequency);
+    const gust = ctx.createGain();
+    gust.gain.value = 0.7;
+    const gustLfo = ctx.createOscillator();
+    gustLfo.frequency.value = 0.045;
+    const gustDepth = ctx.createGain();
+    gustDepth.gain.value = 0.3;
+    gustLfo.connect(gustDepth).connect(gust.gain);
     this.wind = ctx.createGain();
     this.wind.gain.value = 0;
-    src.connect(this.windFilter).connect(this.wind).connect(this.buses.ambient);
+    src.connect(this.windFilter).connect(gust).connect(this.wind).connect(this.buses.ambient);
     src.start();
     lfo.start();
+    gustLfo.start();
     // Zumbido grave de noche: dos senos casi iguales que laten.
     this.drone = ctx.createGain();
     this.drone.gain.value = 0;
@@ -322,7 +340,7 @@ export class AudioEngine {
     this.night = night;
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
-    this.wind.gain.setTargetAtTime(active ? (night ? 0.12 : 0.22) : 0.08, t, 1.2);
+    this.wind.gain.setTargetAtTime(active ? (night ? 0.18 : 0.3) : 0, t, 1.2);
     this.drone.gain.setTargetAtTime(active && night ? 0.05 : 0, t, 1.5);
   }
 
