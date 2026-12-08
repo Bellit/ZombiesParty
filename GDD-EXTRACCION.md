@@ -135,7 +135,16 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Objetos nuevos:** **bidón rojo**: se rompe de un par de tiros o golpes y explota (radio 2,4; mucho daño a zombis, 40 a ti si estás cerca, y revienta los bidones de al lado en cadena); hace mucho ruido. **Coches apilados**: muro del laberinto que no se rompe; se rebuscan (3 s, algo de ruido) y dan metal, electrónica, tuberías y baterías.
 - **Zombis:** explosivos ×3 desde el primer minuto. **Botín extra:** metal, electrónica y algo de químicos.
 - **Misiones:** 20 propias (llave de la carretilla, albaranes, manifiesto, caja de herramientas, cartera del camionero, termo del vigilante; ir al desguace, los contenedores o las naves; cazar al soldador, al camionero, al chatarrero o a la recepcionista; matar 3 explosivos o 20 zombis; rebuscar coches apilados, máquinas, estanterías o cajas de metal).
-- **Historia:** 1) las oficinas; 2) traer una batería de camión del desguace; 3) traer los códigos de acceso del taller de camiones, que guarda «El encargado». Abre la comisaría central (llegará en la siguiente parte).
+- **Historia:** 1) las oficinas; 2) traer una batería de camión del desguace; 3) traer los códigos de acceso del taller de camiones, que guarda «El encargado». Abre la comisaría central.
+- **Camiones:** el aparcamiento ya tiene camiones de verdad (cabina y remolque, en cuatro colores); se rebuscan (4 s, ruidoso) y dan metal, gasolina y electrónica.
+
+## Fase E2 (tercera parte): la comisaría central, cómo quedó (9-12-2026)
+
+- **La comisaría central (72 × 72, 9 minutos):** una manzana en el centro rodeada por cuatro calles, con tiendas y bloques de pisos al otro lado. En medio, la **comisaría de dos plantas**: abajo, los **calabozos** al oeste (tres celdas y una sala), el **vestíbulo** con el mostrador de recepción, las taquillas y la escalera, y la **armería** al este (cajas de metal y munición al fondo, se entra por el vestuario); arriba, seis **despachos** a los lados de un pasillo. Detrás, un **patio** vallado (paso a la puerta trasera y verja al sur) con **coches patrulla**, **furgones**, barricadas de cajas y el **garaje** de la policía. Entras por una de las cuatro calles; el coche para salir está aparcado por la calle del sur.
+- **Vehículos nuevos:** **coche patrulla** (blanco con franja azul y luces en el techo; munición, cartuchos y gasolina) y **furgón policial** (alto, con rejillas; munición, balas de rifle, cartuchos y, con suerte, un chaleco, un casco o una escopeta).
+- **Zombis:** brutos ×3 desde el primer minuto, y aquí llevan **chaleco**: 1,6 veces la vida de un bruto normal (se ven azulados). **Botín extra:** munición de pistola, cartuchos y balas de rifle.
+- **Misiones:** 20 propias (la placa del agente y las grabaciones, arriba en los despachos; la bolsa de pruebas y las llaves de las celdas en los calabozos; el libro de cuentas de la tienda; las pastillas de la vecina; la emisora de un patrulla; llegar a la armería, al patio, al garaje o a la primera planta; cazar al sargento, al preso de la tres, a la cajera o al portero; matar 3 brutos o 25 zombis; rebuscar coches patrulla, furgones o cajas de metal). Las misiones de traer algo pueden pedir una planta concreta.
+- **Historia:** 1) llegar a la armería; 2) traer el registro de salidas de los despachos (primera planta); 3) cazar a «El comisario» en los calabozos (bruto con chaleco y nombre). Abre el hospital.
 
 ## Equipo
 
@@ -180,7 +189,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
-- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 empezada: mapa de zonas, granja y polígono).** E2, lo que falta: comisaría central y hospital. Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
+- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 casi hecha: mapa de zonas, granja, polígono y comisaría central).** E2, lo que falta: el hospital. Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 

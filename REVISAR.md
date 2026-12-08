@@ -312,11 +312,20 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 65. **Comisaría central:** edificio grande de 2 plantas (abajo recepción, calabozos y armería; arriba despachos), patio con coches patrulla y furgones, calles de ciudad alrededor, y brutos con chaleco (más duros).
 66. **Camiones:** sí, dibujar camiones propios (cabina y remolque, varios colores), y en la comisaría coches patrulla y furgones policiales.
 
+### Hecho (E2, tercera parte, 9-12-2026)
+- La comisaría central: comisaría de 2 plantas (calabozos, vestíbulo y armería; despachos arriba), patio con coches patrulla, furgones y garaje, calles con tiendas y pisos, brutos con chaleco, 20 misiones y su historia (abre el hospital). Camiones de verdad en el polígono. Detalles en GDD-EXTRACCION.md.
+- De paso: los avisos de eventos ya no dicen «el pueblo» en las otras zonas.
+
+### Dudas nuevas (E2, cuarta parte: el hospital)
+67. **Plantas del hospital:** ¿abajo urgencias y farmacia, en medio habitaciones, y arriba quirófanos con el jefe? ¿O prefieres otro reparto?
+68. **El jefe del hospital:** ¿el jefe grande que ya existe con otro nombre («El doctor») y escupidores alrededor, o uno nuevo que haga algo distinto (por ejemplo, que llame a zombis)?
+69. **Al terminar el hospital:** ¿la historia acaba ahí (con un final y las zonas abiertas para seguir saqueando), o lleva a otra cosa (por ejemplo, la fase de rescatar supervivientes)?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
 - Mejoras de defensas (barricada a muro reforzado) en lugar de construir de cero.
 - Un sonido distinto para cada defensa al recibir golpes.
-- Coches de policía en la comisaría y una gasolinera con marquesina.
+- Una gasolinera con marquesina.
 - Que el autobús ocupe dos casillas (ahora ocupa una y se sale un poco del dibujo).
 - Las farolas y los zombies muy altos pegados a la fachada sur del bloque se dibujan un poco por detrás de las plantas de arriba.
