@@ -130,6 +130,9 @@ Lo que se abre se gana con **logros**, y el progreso se guarda en el navegador. 
 - [x] Sonido con posición: baja con la distancia, suena del lado donde pasa y lo de otras plantas suena apagado.
 - [x] Volumen de efectos, música y ambiente en el menú y en la pausa, y M para silenciar. Se guarda.
 
-## Hitos siguientes (orientativo)
+## Nueva dirección: extracción (8-12-2026)
+El juego pasa a ser de extracción: base principal con edificios y salidas de 5–10 minutos a zonas del mapa. El diseño está en GDD-EXTRACCION.md y sustituye a los hitos siguientes.
+
+## Hitos siguientes (antes del giro a extracción)
 6. Multijugador con Colyseus y salas con código.
 7. Arte definitivo, pulir el sonido y despliegue.
