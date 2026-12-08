@@ -36,7 +36,28 @@ import {
   DEFAULT_OPTIONS,
   DIFFICULTY,
   type GameOptions,
+  RAID_DROPS,
 } from './constants';
+import {
+  ARMOR,
+  CONSUMABLE,
+  ITEMS,
+  type ArmorId,
+  type BagId,
+  type BagRow,
+  type ItemId,
+  type ItemStack,
+  bagAdd,
+  bagCount,
+  bagRemove,
+  bagRoom,
+  bagStacks,
+  fullDur,
+  gunItem,
+  meleeItem,
+  newBag,
+  rowAccepts,
+} from './items';
 import { FlowField } from './flowfield';
 import { DEFAULT_LOADOUT, type Loadout, modsFor } from './characters';
 import type { BaseDef, MapDef } from './map';
@@ -69,7 +90,20 @@ import {
   type VehicleState,
   type RaidState,
   type ExitDef,
+  type GrenadeState,
+  type InvOp,
+  RESOURCES,
 } from './types';
+
+/** Lo que se lleva a una salida: mochila con lo que hay dentro, armas en la mano y ropa. */
+export interface RaidKit {
+  bag: BagId;
+  items: ItemStack[];
+  gun: GunId | null;
+  melee: { weapon: MeleeId; dur: number } | null;
+  head: ItemStack | null;
+  body: ItemStack | null;
+}
 
 interface Circle {
   x: number;
@@ -90,6 +124,8 @@ export class World {
   pickups: PickupState[] = [];
   /** Escupitajos de ácido en el aire. */
   spits: SpitState[] = [];
+  /** Granadas en el aire o en el suelo a punto de explotar. */
+  grenades: GrenadeState[] = [];
   /** Coches y motos que alguien ha usado (los demás siguen siendo objetos del mapa). */
   vehicles: VehicleState[] = [];
   /** Último atropello de cada zombie (id → tiempo), para no golpearlo en cada tick. */
@@ -223,7 +259,7 @@ export class World {
       aimX: s.x + 1,
       aimY: s.y,
       ammo: { pistol: Math.round(AMMO.pistol.start * mods.startAmmo), shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
-      inventory: { wood: this.raid ? 0 : 4, metal: 0, parts: 0, fuel: 0 },
+      inventory: { wood: this.raid ? 0 : 4, metal: 0, parts: 0, fuel: 0, cloth: 0, chemicals: 0 },
       guns: ['pistol'],
       gun: 'pistol',
       melees: [{ weapon: 'bat', dur: 0 }],
@@ -237,7 +273,20 @@ export class World {
       vehicle: null,
       extract: 0,
       extracted: false,
+      bag: null,
+      armor: { head: null, body: null },
+      regen: { rate: 0, t: 0 },
+      boostT: 0,
+      using: null,
+      searchLatch: false,
+      fullCd: 0,
     };
+    // En una salida, el equipo gratis: riñonera con unas balas, pistola y bate.
+    if (this.raid) {
+      p.bag = newBag('fanny');
+      bagAdd(p.bag, { id: 'ammo', n: RAID.freeAmmo });
+      this.syncBag(p);
+    }
     // Arma extra elegida en el menú.
     const extra = this.options.extraWeapon;
     if (extra && extra in GUNS) {
@@ -253,7 +302,82 @@ export class World {
 
   /** Munición máxima de un arma para este jugador (la policía y la mejora llevan más). */
   ammoMax(p: PlayerState, g: GunId): number {
+    // En las salidas, la munición ocupa sitio en la mochila: el límite es el espacio.
+    if (p.bag) return 9999;
     return Math.round(AMMO[g].max * p.mods.ammoMax);
+  }
+
+  /**
+   * Equipo elegido antes de salir (sustituye al de serie). Sin arma de fuego, la
+   * pistola; el bate va siempre.
+   */
+  equipRaid(p: PlayerState, kit: RaidKit): void {
+    p.bag = newBag(kit.bag);
+    bagAdd(p.bag, { id: 'ammo', n: RAID.freeAmmo });
+    for (const s of kit.items) bagAdd(p.bag, { ...s });
+    p.guns = [kit.gun ?? 'pistol'];
+    p.gun = p.guns[0];
+    p.melees = [{ weapon: 'bat', dur: 0 }];
+    if (kit.melee && kit.melee.weapon !== 'bat') p.melees.push({ ...kit.melee });
+    p.meleeSlot = p.melees.length - 1;
+    p.armor = { head: kit.head ? { ...kit.head } : null, body: kit.body ? { ...kit.body } : null };
+    this.syncBag(p);
+  }
+
+  /**
+   * Todo lo que lleva encima (mochila, armas en la mano, ropa y la mochila misma),
+   * para guardarlo en la base al volver. El bate, la riñonera y la pistola de serie
+   * no se cuentan: son gratis.
+   */
+  carried(p: PlayerState): ItemStack[] {
+    if (!p.bag) return [];
+    const out = bagStacks(p.bag).map((s) => ({ ...s }));
+    for (const g of p.guns) if (g !== 'pistol') out.push({ id: gunItem(g), n: 1 });
+    for (const m of p.melees) if (m.weapon !== 'bat') out.push({ id: meleeItem(m.weapon), n: 1, dur: m.dur });
+    if (p.armor.head) out.push({ ...p.armor.head });
+    if (p.armor.body) out.push({ ...p.armor.body });
+    if (p.bag.kind !== 'fanny') out.push({ id: p.bag.kind, n: 1 });
+    return out;
+  }
+
+  /** Lo que se salva al morir: lo del bolsillo seguro. */
+  pocketOf(p: PlayerState): ItemStack[] {
+    return p.bag ? p.bag.pocket.filter((s): s is ItemStack => s !== null).map((s) => ({ ...s })) : [];
+  }
+
+  /**
+   * La munición y los materiales de la mochila son los que cuentan para disparar o
+   * pagar: p.ammo y p.inventory se igualan a lo que hay dentro; si se gastó algo,
+   * se quita de la mochila.
+   */
+  private settleBag(p: PlayerState): void {
+    const bag = p.bag;
+    if (!bag) return;
+    for (const g of GUN_ORDER) {
+      const k = AMMO[g].pickup;
+      const have = bagCount(bag, k);
+      if (p.ammo[g] < have) bagRemove(bag, k, have - p.ammo[g]);
+      p.ammo[g] = bagCount(bag, k);
+    }
+    for (const r of RESOURCES) {
+      const have = bagCount(bag, r);
+      if (p.inventory[r] < have) bagRemove(bag, r, have - p.inventory[r]);
+      p.inventory[r] = bagCount(bag, r);
+    }
+  }
+
+  /** Tras meter o sacar cosas de la mochila: munición y materiales, iguales a lo que hay dentro. */
+  private syncBag(p: PlayerState): void {
+    const bag = p.bag;
+    if (!bag) return;
+    for (const g of GUN_ORDER) p.ammo[g] = bagCount(bag, AMMO[g].pickup);
+    for (const r of RESOURCES) p.inventory[r] = bagCount(bag, r);
+  }
+
+  private bagFull(p: PlayerState): void {
+    if (p.fullCd > 0) return;
+    p.fullCd = 2.5;
+    this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Mochila llena (Tab para ordenarla)' });
   }
 
   /** Lo que le cuesta a este jugador una defensa (al carpintero, menos). */
@@ -306,6 +430,7 @@ export class World {
 
     this.updateZombies(dt);
     this.updateSpits(dt);
+    this.updateGrenades(dt);
     this.updateTurrets(dt);
     this.updateFireTraps(dt);
     this.separate();
@@ -314,6 +439,7 @@ export class World {
     if (this.raid) {
       this.noiseFromEvents(firstEvent);
       this.updateRaid(dt);
+      for (const p of this.players.values()) this.settleBag(p);
     } else {
       this.updatePhase(dt);
     }
@@ -651,7 +777,13 @@ export class World {
     p.fireCd = Math.max(0, p.fireCd - dt);
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     p.hurtTimer = Math.max(0, p.hurtTimer - dt);
-
+    p.fullCd = Math.max(0, p.fullCd - dt);
+    p.boostT = Math.max(0, p.boostT - dt);
+    if (p.regen.t > 0) {
+      const t = Math.min(dt, p.regen.t);
+      p.regen.t -= t;
+      p.hp = Math.min(p.maxHp, p.hp + p.regen.rate * t);
+    }
     if (input.vehicle) this.toggleVehicle(p);
     if (p.vehicle !== null) {
       const v = this.vehicles.find((x) => x.id === p.vehicle);
@@ -670,14 +802,18 @@ export class World {
       my /= len;
     }
     p.moving = len > 0.01;
-    p.x += mx * PLAYER.speed * p.mods.speed * dt;
-    p.y += my * PLAYER.speed * p.mods.speed * dt;
+    const speed = PLAYER.speed * p.mods.speed * this.speedFactor(p);
+    p.x += mx * speed * dt;
+    p.y += my * speed * dt;
     this.resolveCollision(p, PLAYER.radius, 'player');
     this.pushOutOfVehicles(p, PLAYER.radius);
     this.takeStairs(p);
 
     p.aimX = input.aimX;
     p.aimY = input.aimY;
+    if (input.inv) this.invOp(p, input.inv);
+    if (input.use !== undefined) this.useItem(p, 'quick', input.use);
+    this.updateUsing(p, dt);
 
     if (input.switchGun) {
       const owned = GUN_ORDER.filter((g) => p.guns.includes(g));
@@ -706,7 +842,326 @@ export class World {
       }
     }
     if (input.melee && p.meleeCd === 0) this.melee(p);
+    // Disparar o golpear corta lo que estuvieras usando (vendarte, comer...).
+    if (p.using && (input.shoot || input.melee)) p.using = null;
     this.updateSearch(p, input.search, dt);
+  }
+
+  /** Velocidad a pie: la adrenalina acelera; vendarse o comer frena. */
+  speedFactor(p: PlayerState): number {
+    let f = 1;
+    if (p.boostT > 0) f *= CONSUMABLE.adrenaline.speed;
+    if (p.using) f *= 0.5;
+    return f;
+  }
+
+  private slotRow(p: PlayerState, row: BagRow): (ItemStack | null)[] | null {
+    return p.bag ? p.bag[row] : null;
+  }
+
+  /**
+   * Usar lo que hay en una casilla: consumibles (se tarda un poco, salvo la granada),
+   * ropa (te la pones), armas (cambias la de la mano) y mochilas (te cambias de mochila).
+   */
+  private useItem(p: PlayerState, row: BagRow, i: number): void {
+    const list = this.slotRow(p, row);
+    const s = list?.[i];
+    if (!list || !s || p.vehicle !== null) return;
+    const def = ITEMS[s.id];
+    switch (def.kind) {
+      case 'consumable': {
+        if (s.id === 'grenade') {
+          this.throwGrenade(p);
+          s.n--;
+          if (s.n <= 0) list[i] = null;
+          return;
+        }
+        if (p.using) return;
+        if (s.id !== 'adrenaline' && p.hp >= p.maxHp && p.regen.t <= 0) {
+          this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Tienes la vida llena' });
+          return;
+        }
+        const c = CONSUMABLE[s.id as 'food' | 'fruit' | 'bandage' | 'adrenaline'];
+        p.using = { row, i, id: s.id, t: 0, total: c.use };
+        return;
+      }
+      case 'armor': {
+        const a = ARMOR[s.id as ArmorId];
+        const old = p.armor[a.slot];
+        p.armor[a.slot] = { ...s, n: 1 };
+        list[i] = old;
+        this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+        return;
+      }
+      case 'gun': {
+        const g = s.id.slice(4) as GunId;
+        const old = p.guns[0];
+        p.guns = [g];
+        p.gun = g;
+        p.fireCd = Math.max(p.fireCd, 0.3);
+        list[i] = old ? { id: gunItem(old), n: 1 } : null;
+        this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+        return;
+      }
+      case 'melee': {
+        const m = s.id.slice(6) as MeleeId;
+        const held = p.melees.find((x) => x.weapon !== 'bat');
+        const item = { weapon: m, dur: s.dur ?? MELEE[m].durability };
+        if (held) {
+          p.melees[p.melees.indexOf(held)] = item;
+          list[i] = { id: meleeItem(held.weapon), n: 1, dur: held.dur };
+        } else {
+          p.melees.push(item);
+          list[i] = null;
+        }
+        p.meleeSlot = p.melees.indexOf(item);
+        this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+        return;
+      }
+      case 'bag': {
+        const bag = p.bag!;
+        const kind = s.id as BagId;
+        list[i] = null;
+        const next = newBag(kind);
+        const old = bag.kind;
+        // Todo lo de la vieja pasa a la nueva (y la vieja, dentro, si no es la riñonera).
+        const all = [...bag.slots, ...bag.quick].filter((x): x is ItemStack => x !== null);
+        next.pocket = bag.pocket.map((x) => (x ? { ...x } : null));
+        const extra: ItemStack[] = old !== 'fanny' ? [{ id: old, n: 1 }] : [];
+        let fits = true;
+        for (const x of [...all, ...extra]) if (bagAdd(next, { ...x }) > 0) fits = false;
+        if (!fits) {
+          list[i] = s;
+          this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'No cabe todo en esa mochila' });
+          return;
+        }
+        p.bag = next;
+        this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+        return;
+      }
+      default:
+        this.events.push({
+          type: 'actionFailed',
+          playerId: p.id,
+          reason: def.kind === 'junk' ? `${def.label}: se desmonta en la base` : `${def.label}: no se usa así`,
+        });
+    }
+  }
+
+  /** Vendarse, comer o pincharse adrenalina lleva un momento; al acabar hace efecto. */
+  private updateUsing(p: PlayerState, dt: number): void {
+    const u = p.using;
+    if (!u) return;
+    u.t += dt;
+    if (u.t < u.total) return;
+    p.using = null;
+    const list = this.slotRow(p, u.row);
+    const s = list?.[u.i];
+    if (!list || !s || s.id !== u.id) return;
+    s.n--;
+    if (s.n <= 0) list[u.i] = null;
+    const c = CONSUMABLE[u.id as 'food' | 'fruit' | 'bandage' | 'adrenaline'];
+    if (c.over > 0) {
+      p.regen = { rate: c.heal / c.over, t: c.over };
+    } else {
+      p.hp = Math.min(p.maxHp, p.hp + c.heal);
+    }
+    if ('time' in c) p.boostT = c.time;
+    this.events.push({ type: 'itemUsed', playerId: p.id, item: u.id });
+  }
+
+  private throwGrenade(p: PlayerState): void {
+    const g = CONSUMABLE.grenade;
+    let dx = p.aimX - p.x;
+    let dy = p.aimY - p.y;
+    const d = Math.hypot(dx, dy);
+    if (d > g.range) {
+      dx *= g.range / d;
+      dy *= g.range / d;
+    }
+    // Que no atraviese muros: se queda donde choca.
+    let t = 1;
+    const steps = Math.ceil(Math.hypot(dx, dy) / 0.1);
+    for (let k = 1; k <= steps; k++) {
+      const f = k / steps;
+      if (this.solid(Math.floor(p.x + dx * f), Math.floor(p.y + dy * f), p.level)) {
+        t = Math.max(0, (k - 1) / steps);
+        break;
+      }
+    }
+    this.grenades.push({
+      id: this.nextId++,
+      x0: p.x,
+      y0: p.y,
+      x1: p.x + dx * t,
+      y1: p.y + dy * t,
+      level: p.level,
+      t: 0,
+      flight: g.flight,
+      fuse: g.fuse,
+      owner: p.id,
+    });
+    this.events.push({ type: 'grenadeThrown', playerId: p.id });
+  }
+
+  private updateGrenades(dt: number): void {
+    const g = CONSUMABLE.grenade;
+    for (const gr of this.grenades) {
+      gr.t += dt;
+      if (gr.t < gr.fuse) continue;
+      this.blast(gr.x1, gr.y1, gr.level, g.radius, g.playerDamage, 60, g.damage, 'player');
+    }
+    this.grenades = this.grenades.filter((gr) => gr.t < gr.fuse);
+  }
+
+  private invOp(p: PlayerState, op: InvOp): void {
+    if (!p.bag) return;
+    this.settleBag(p);
+    if (op.op === 'take') {
+      this.takeFrom(p, op.cell, op.k);
+      return;
+    }
+    if (op.op === 'use') {
+      this.useItem(p, op.row, op.i);
+      return;
+    }
+    const list = p.bag[op.row];
+    const s = list[op.i];
+    if (!s) return;
+    if (p.using && p.using.row === op.row && p.using.i === op.i) p.using = null;
+    if (op.op === 'drop') {
+      list[op.i] = null;
+      this.syncBag(p);
+      const { dx, dy } = this.aimDir(p);
+      this.dropItem(s, p.x + dx * 0.9, p.y + dy * 0.9, p.level, 1.5);
+      return;
+    }
+    // Mover: a una casilla vacía, juntar con la misma pila o intercambiar.
+    const to = p.bag[op.to];
+    if (!to || op.j < 0 || op.j >= to.length || (op.to === op.row && op.j === op.i)) return;
+    const t = to[op.j];
+    if (!rowAccepts(op.to, s.id) || (t && !rowAccepts(op.row, t.id))) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Ahí solo van cosas de uso rápido' });
+      return;
+    }
+    if (t && t.id === s.id && t.dur === undefined && s.dur === undefined) {
+      const k = Math.min(s.n, ITEMS[s.id].stack - t.n);
+      t.n += k;
+      s.n -= k;
+      if (s.n <= 0) list[op.i] = null;
+      return;
+    }
+    to[op.j] = s;
+    list[op.i] = t;
+  }
+
+  /** Suelta un objeto al suelo (tarda en poder recogerse, para que no vuelva solo a la mochila). */
+  private dropItem(s: ItemStack, x: number, y: number, l: number, delay?: number): void {
+    const k: PickupState = {
+      id: this.nextId++,
+      kind: 'item',
+      item: s.id,
+      dur: s.dur,
+      delay,
+      amount: s.n,
+      x: x + this.rng.range(-0.2, 0.2),
+      y: y + this.rng.range(-0.2, 0.2),
+      level: l,
+    };
+    this.resolveCollision(k, 0.15);
+    this.pickups.push(k);
+  }
+
+  /** Coger de un mueble rebuscado (al alcance) la pila k, o todo lo que quepa con k = -1. */
+  private takeFrom(p: PlayerState, cell: number, k: number): void {
+    const o = this.objects.get(cell);
+    if (!o?.contents) return;
+    const [cx, cy, l] = this.cellOf(cell);
+    if (l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.6) return;
+    const picks = k < 0 ? o.contents.map((_, j) => j) : [k];
+    let full = false;
+    for (const j of picks) {
+      const s = o.contents[j];
+      if (!s) continue;
+      const before = s.n;
+      s.n = this.giveItem(p, s, true);
+      if (s.n < before) {
+        this.events.push({ type: 'pickup', playerId: p.id, kind: 'item', item: s.id, amount: before - s.n, x: cx + 0.5, y: cy + 0.5, l });
+      }
+      if (s.n > 0) full = true;
+    }
+    o.contents = o.contents.filter((s) => s.n > 0);
+    if (full) this.bagFull(p);
+  }
+
+  /**
+   * Da un objeto al jugador en una salida: las armas van a la mano si la tiene libre;
+   * lo demás, a la mochila. Devuelve cuántos no cupieron.
+   */
+  private giveItem(p: PlayerState, s: ItemStack, quiet = false): number {
+    const def = ITEMS[s.id];
+    if (def.kind === 'gun') {
+      const g = s.id.slice(4) as GunId;
+      // Con la pistola de serie en la mano, la nueva la sustituye (la pistola se queda en el suelo).
+      if (!p.guns.length || (p.guns[0] === 'pistol' && g !== 'pistol')) {
+        if (p.guns[0] === 'pistol') this.dropItem({ id: gunItem('pistol'), n: 1 }, p.x, p.y, p.level, 3);
+        p.guns = [g];
+        p.gun = g;
+        this.events.push({ type: 'weaponFound', playerId: p.id, weapon: g });
+        return s.n - 1;
+      }
+    } else if (def.kind === 'melee') {
+      const m = s.id.slice(6) as MeleeId;
+      if (!p.melees.some((x) => x.weapon !== 'bat')) {
+        p.melees.push({ weapon: m, dur: s.dur ?? MELEE[m].durability });
+        p.meleeSlot = p.melees.length - 1;
+        this.events.push({ type: 'weaponFound', playerId: p.id, weapon: m });
+        return s.n - 1;
+      }
+    } else if (def.kind === 'armor') {
+      const slot = ARMOR[s.id as ArmorId].slot;
+      if (!p.armor[slot]) {
+        p.armor[slot] = { id: s.id, n: 1, dur: s.dur ?? ARMOR[s.id as ArmorId].dur };
+        this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+        return s.n - 1;
+      }
+    }
+    if (!p.bag) return s.n;
+    this.settleBag(p);
+    const left = bagAdd(p.bag, { id: s.id, n: s.n, dur: s.dur ?? fullDur(s.id, (m) => MELEE[m].durability) });
+    this.syncBag(p);
+    if (left > 0 && !quiet) this.bagFull(p);
+    return left;
+  }
+
+  /** Lo que sale de un objeto rebuscado en una salida (se queda dentro hasta cogerlo). */
+  private rollContents(kind: LootKind, p: PlayerState): ItemStack[] {
+    const out: ItemStack[] = [];
+    const add = (id: ItemId, n: number) => {
+      const same = out.find((s) => s.id === id && ITEMS[id].stack > 1);
+      if (same) same.n += n;
+      else out.push({ id, n, dur: fullDur(id, (m) => MELEE[m].durability) });
+    };
+    for (const drop of LOOT[kind].drops) {
+      if (this.rng.next() > drop.chance) continue;
+      const n = this.rng.int(drop.min, drop.max);
+      if (isAmmo(drop.kind)) add(drop.kind, n * AMMO[AMMO_GUN[drop.kind]].amount);
+      else if (drop.kind !== 'blueprint' && drop.kind !== 'weapon' && drop.kind !== 'item') add(drop.kind, n);
+    }
+    for (const d of RAID_DROPS[kind] ?? []) {
+      if (this.rng.next() < d.chance) add(d.item, this.rng.int(d.min, d.max));
+    }
+    if (kind === 'chest' && this.rng.next() < CHEST_WEAPON_CHANCE) {
+      const options: WeaponId[] = [...GUN_ORDER.filter((g) => g !== 'pistol' && !p.guns.includes(g)), 'axe', 'machete'];
+      const w = this.rng.pick(options);
+      if (w in GUNS) {
+        add(gunItem(w as GunId), 1);
+        add(AMMO[w as GunId].pickup, AMMO[w as GunId].withGun);
+      } else {
+        add(meleeItem(w as MeleeId), 1);
+      }
+    }
+    return out;
   }
 
   /** Vehículo o cofre sin rebuscar al alcance del jugador (el más cercano). */
@@ -720,7 +1175,9 @@ export class World {
         if (!this.inBounds(cx, cy)) continue;
         const i = this.idx(cx, cy, p.level);
         const o = this.objects.get(i);
-        if (!o || o.built || o.searched || !LOOT[o.kind as LootKind].search) continue;
+        if (!o || o.built || !LOOT[o.kind as LootKind].search) continue;
+        // En una salida, lo rebuscado se puede volver a abrir mientras quede algo dentro.
+        if (o.searched && !(o.contents && o.contents.length > 0)) continue;
         const d = this.distToCell(cx, cy, p.level, p.x, p.y);
         if (d < bestD) {
           bestD = d;
@@ -732,6 +1189,8 @@ export class World {
   }
 
   private updateSearch(p: PlayerState, holding: boolean, dt: number): void {
+    if (!holding) p.searchLatch = false;
+    if (p.searchLatch) return;
     if (!holding) {
       if (p.search) {
         p.search = null;
@@ -743,7 +1202,7 @@ export class World {
       const o = this.objects.get(p.search.cell);
       const [cx, cy, l] = this.cellOf(p.search.cell);
       // Se corta si te alejas, cambias de planta o el objeto ya no está.
-      if (!o || o.searched || l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
+      if (!o || (o.searched && !o.contents?.length) || l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
         p.search = null;
         this.events.push({ type: 'searchStopped', playerId: p.id });
         return;
@@ -758,11 +1217,21 @@ export class World {
     const target = this.searchTarget(p);
     if (target === null) return;
     const o = this.objects.get(target)!;
-    p.search = { cell: target, t: 0, total: LOOT[o.kind as LootKind].search! / p.mods.search };
+    // Ya rebuscado: se abre al momento.
+    const total = o.searched ? 0.05 : LOOT[o.kind as LootKind].search! / p.mods.search;
+    p.search = { cell: target, t: 0, total };
   }
 
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
     const kind = o.kind as LootKind;
+    p.searchLatch = true;
+    // En una salida se abre una ventana con lo que hay y eliges qué coger.
+    if (this.raid) {
+      if (!o.searched) o.contents = this.rollContents(kind, p);
+      o.searched = true;
+      this.events.push({ type: 'searched', playerId: p.id, cx, cy, l: p.level, kind });
+      return;
+    }
     o.searched = true;
     this.depleted.set(this.idx(cx, cy, p.level), { kind, back: this.wave + LOOT_RESPAWN.waves });
     this.events.push({ type: 'searched', playerId: p.id, cx, cy, l: p.level, kind });
@@ -793,6 +1262,13 @@ export class World {
       for (let k = 0; k < n; k++) {
         const amount = isAmmo(drop.kind) ? AMMO[AMMO_GUN[drop.kind]].amount : 1;
         this.dropPickup(drop.kind, amount, x, y, l);
+      }
+    }
+    if (this.raid) {
+      for (const d of RAID_DROPS[kind] ?? []) {
+        if (this.rng.next() >= d.chance) continue;
+        const id = d.item;
+        this.dropItem({ id, n: this.rng.int(d.min, d.max), dur: fullDur(id, (m) => MELEE[m].durability) }, x, y, l);
       }
     }
     this.maybeDropBlueprint(x, y, l);
@@ -1474,16 +1950,20 @@ export class World {
     const self = z.hp > 0; // reventó al tocar algo (no cuenta como muerte tuya)
     z.hp = 0;
     if (self) this.events.push({ type: 'zombieDied', x: z.x, y: z.y, l: z.level, kind: z.kind, by: 'other' });
-    const r = EXPLODER.radius;
-    this.events.push({ type: 'explosion', x: z.x, y: z.y, l: z.level, r });
+    this.blast(z.x, z.y, z.level, EXPLODER.radius, EXPLODER.playerDamage, EXPLODER.objectDamage, EXPLODER.zombieDamage, 'other', z);
+  }
+
+  /** Una explosión: daña jugadores, defensas y zombies en el radio (y la oyen de lejos). */
+  private blast(x: number, y: number, l: number, r: number, playerDmg: number, objectDmg: number, zombieDmg: number, by: KillSource, except?: ZombieState): void {
+    this.events.push({ type: 'explosion', x, y, l, r });
     for (const pl of this.players.values()) {
-      if (pl.level === z.level && Math.hypot(pl.x - z.x, pl.y - z.y) < r) this.hurtPlayer(pl, EXPLODER.playerDamage);
+      if (pl.level === l && Math.hypot(pl.x - x, pl.y - y) < r) this.hurtPlayer(pl, playerDmg);
     }
-    this.damageBuiltAround(z.x, z.y, z.level, r, EXPLODER.objectDamage);
+    this.damageBuiltAround(x, y, l, r, objectDmg);
     for (const o of this.zombies) {
-      if (o !== z && o.level === z.level && Math.hypot(o.x - z.x, o.y - z.y) < r) {
-        const d = Math.hypot(o.x - z.x, o.y - z.y) || 1;
-        this.damageZombie(o, EXPLODER.zombieDamage, ((o.x - z.x) / d) * 0.4, ((o.y - z.y) / d) * 0.4, 'other');
+      if (o !== except && o.level === l && Math.hypot(o.x - x, o.y - y) < r) {
+        const d = Math.hypot(o.x - x, o.y - y) || 1;
+        this.damageZombie(o, zombieDmg, ((o.x - x) / d) * 0.4, ((o.y - y) / d) * 0.4, by);
       }
     }
   }
@@ -1634,8 +2114,22 @@ export class World {
       this.damageVehicle(v, dmg);
       return;
     }
-    p.hp -= dmg;
+    // La ropa quita parte del daño y se gasta con cada golpe.
+    let reduce = 0;
+    for (const slot of ['head', 'body'] as const) {
+      const a = p.armor[slot];
+      if (!a) continue;
+      reduce += ARMOR[a.id as ArmorId].reduce;
+      a.dur = (a.dur ?? 0) - dmg;
+      if (a.dur <= 0) {
+        p.armor[slot] = null;
+        this.events.push({ type: 'armorBroken', playerId: p.id, item: a.id });
+      }
+    }
+    p.hp -= dmg * (1 - Math.min(0.6, reduce));
     p.hurtTimer = 0.25;
+    // Un golpe corta el vendaje.
+    if (p.using?.id === 'bandage') p.using = null;
     this.events.push({ type: 'playerHurt', playerId: p.id });
     if (p.search) {
       p.search = null;
@@ -1785,9 +2279,13 @@ export class World {
       }
       const { p, d } = this.nearestPlayer(k.x, k.y, k.level);
       if (!p) return true;
+      // Con la mochila llena, lo que no cabe se queda en el suelo.
+      if (p.bag && k.kind !== 'blueprint' && this.roomFor(p, k) === 0) {
+        if (d < PLAYER.pickupRadius) this.bagFull(p);
+        return true;
+      }
       if (d < PLAYER.pickupRadius) {
-        this.collect(p, k);
-        return false;
+        return !this.collect(p, k);
       }
       if (d < PLAYER.magnetRadius) {
         const s = (7 * dt) / d;
@@ -1798,7 +2296,48 @@ export class World {
     });
   }
 
-  private collect(p: PlayerState, k: PickupState): void {
+  /** Lo que se recoge del suelo, como objeto de mochila (null si no va a la mochila). */
+  private pickupStack(k: PickupState): ItemStack | null {
+    if (k.kind === 'item') return { id: k.item!, n: k.amount, dur: k.dur };
+    if (k.kind === 'weapon') {
+      const w = k.weapon!;
+      return w in GUNS ? { id: gunItem(w as GunId), n: 1 } : { id: meleeItem(w as MeleeId), n: 1, dur: k.dur ?? MELEE[w as MeleeId].durability };
+    }
+    if (k.kind === 'blueprint') return null;
+    return { id: k.kind, n: k.amount };
+  }
+
+  /** Cuántos de un recogible le caben (armas y ropa a la mano cuentan como sitio). */
+  private roomFor(p: PlayerState, k: PickupState): number {
+    const s = this.pickupStack(k);
+    if (!s || !p.bag) return k.amount;
+    const def = ITEMS[s.id];
+    if (def.kind === 'gun' && (!p.guns.length || p.guns[0] === 'pistol')) return 1;
+    if (def.kind === 'melee' && !p.melees.some((x) => x.weapon !== 'bat')) return 1;
+    if (def.kind === 'armor' && !p.armor[ARMOR[s.id as ArmorId].slot]) return 1;
+    return bagRoom(p.bag, s);
+  }
+
+  /** Recoge algo del suelo. Devuelve true si se lo llevó entero (si no, queda el resto). */
+  private collect(p: PlayerState, k: PickupState): boolean {
+    if (p.bag && k.kind !== 'blueprint') {
+      const s = this.pickupStack(k)!;
+      const before = this.events.length;
+      const left = this.giveItem(p, s);
+      const got = s.n - left;
+      // Si fue a la mano (arma o ropa) ya hay aviso; si fue a la mochila, el de recoger.
+      const equipped = this.events.slice(before).some((e) => e.type === 'weaponFound' || e.type === 'itemUsed');
+      if (got > 0 && !equipped) {
+        this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, item: s.id, amount: got, x: k.x, y: k.y, l: k.level });
+      }
+      k.amount = left;
+      return left <= 0;
+    }
+    this.collectSiege(p, k);
+    return true;
+  }
+
+  private collectSiege(p: PlayerState, k: PickupState): void {
     if (k.kind === 'weapon') {
       const w = k.weapon!;
       if (w in GUNS) {
@@ -1824,7 +2363,7 @@ export class World {
     if (isAmmo(k.kind)) {
       const gun = AMMO_GUN[k.kind];
       p.ammo[gun] = Math.min(this.ammoMax(p, gun), p.ammo[gun] + k.amount);
-    } else {
+    } else if (k.kind !== 'item') {
       p.inventory[k.kind] += k.amount;
     }
     this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, amount: k.amount, x: k.x, y: k.y, l: k.level });

@@ -1,4 +1,5 @@
 import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, WeaponId, ZombieKind } from './types';
+import type { ItemId } from './items';
 
 /** Paso fijo de la simulación (60 Hz). */
 export const TICK = 1 / 60;
@@ -163,6 +164,8 @@ export const BOSS = {
 export const RAID = {
   /** Segundos hasta que llega la horda. */
   duration: 420,
+  /** Balas de pistola gratis en cada salida (con la pistola, el bate y la riñonera). */
+  freeAmmo: 30,
   /** Anochece cuando quedan estos segundos. */
   duskAt: 60,
   /** Segundos dentro de un punto de salida para salir. */
@@ -537,11 +540,75 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
   metal: 'metal',
   parts: 'electrónica',
   fuel: 'gasolina',
+  cloth: 'tela',
+  chemicals: 'químicos',
   ammo: 'balas',
   shells: 'cartuchos',
   rifleAmmo: 'balas de rifle',
   blueprint: 'plano',
   weapon: 'arma',
+  item: 'objeto',
+};
+
+/**
+ * Lo que además puede salir en una salida al pueblo: comida, vendas, trastos para
+ * desmontar, ropa y mochilas. Se suma a los drops normales de cada objeto.
+ */
+export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; max: number; chance: number }[]>> = {
+  crate: [
+    { item: 'food', min: 1, max: 1, chance: 0.25 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.15 },
+    { item: 'oldClothes', min: 1, max: 1, chance: 0.15 },
+  ],
+  furniture: [
+    { item: 'oldClothes', min: 1, max: 2, chance: 0.3 },
+    { item: 'sheets', min: 1, max: 1, chance: 0.25 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.15 },
+    { item: 'toaster', min: 1, max: 1, chance: 0.1 },
+    { item: 'radio', min: 1, max: 1, chance: 0.08 },
+    { item: 'food', min: 1, max: 1, chance: 0.12 },
+  ],
+  scrap: [
+    { item: 'pipe', min: 1, max: 1, chance: 0.35 },
+    { item: 'tools', min: 1, max: 1, chance: 0.15 },
+    { item: 'battery', min: 1, max: 1, chance: 0.1 },
+  ],
+  ammoBox: [{ item: 'grenade', min: 1, max: 1, chance: 0.15 }],
+  tree: [{ item: 'fruit', min: 1, max: 3, chance: 0.35 }],
+  bush: [{ item: 'fruit', min: 1, max: 1, chance: 0.15 }],
+  car: [
+    { item: 'food', min: 1, max: 1, chance: 0.2 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.2 },
+    { item: 'battery', min: 1, max: 1, chance: 0.25 },
+    { item: 'tools', min: 1, max: 1, chance: 0.15 },
+    { item: 'jacket', min: 1, max: 1, chance: 0.06 },
+    { item: 'school', min: 1, max: 1, chance: 0.06 },
+  ],
+  bus: [
+    { item: 'food', min: 1, max: 2, chance: 0.35 },
+    { item: 'bandage', min: 1, max: 2, chance: 0.3 },
+    { item: 'oldClothes', min: 1, max: 2, chance: 0.4 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.1 },
+    { item: 'jacket', min: 1, max: 1, chance: 0.1 },
+    { item: 'school', min: 1, max: 1, chance: 0.15 },
+  ],
+  moto: [
+    { item: 'helmet', min: 1, max: 1, chance: 0.15 },
+    { item: 'battery', min: 1, max: 1, chance: 0.2 },
+  ],
+  pump: [
+    { item: 'cleaner', min: 1, max: 1, chance: 0.3 },
+    { item: 'food', min: 1, max: 1, chance: 0.2 },
+  ],
+  chest: [
+    { item: 'grenade', min: 1, max: 2, chance: 0.4 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.25 },
+    { item: 'bandage', min: 1, max: 2, chance: 0.4 },
+    { item: 'vest', min: 1, max: 1, chance: 0.1 },
+    { item: 'helmet', min: 1, max: 1, chance: 0.12 },
+    { item: 'school', min: 1, max: 1, chance: 0.15 },
+    { item: 'hiking', min: 1, max: 1, chance: 0.08 },
+  ],
 };
 
 /** Color de cada recogible en los textos flotantes y el marcador. */
@@ -550,11 +617,14 @@ export const PICKUP_COLOR: Record<PickupKind, string> = {
   metal: '#c8d0da',
   parts: '#7fd99a',
   fuel: '#f06a5c',
+  cloth: '#d9a0c8',
+  chemicals: '#9fe0e0',
   ammo: '#e6c84a',
   shells: '#e07a5a',
   rifleAmmo: '#d8c07a',
   blueprint: '#8fbaff',
   weapon: '#ffffff',
+  item: '#d8e0ea',
 };
 
 /** ¿Le llega el inventario para pagar ese coste? */

@@ -335,6 +335,32 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 3, 7, 5, 1, 0xa8332a);
   });
 
+  // Tela: rollo rosado.
+  make(scene, 'pk_cloth', 14, 12, (g) => {
+    px(g, 0, 2, 14, 9, OUTLINE);
+    px(g, 1, 3, 12, 7, 0xc77fb0);
+    px(g, 1, 3, 12, 2, 0xe6a8d4);
+    px(g, 4, 3, 1, 7, 0x9a5a88);
+    px(g, 9, 3, 1, 7, 0x9a5a88);
+  });
+  // Químicos: frasco con líquido azul.
+  make(scene, 'pk_chemicals', 10, 14, (g) => {
+    px(g, 3, 0, 4, 4, OUTLINE);
+    px(g, 0, 3, 10, 11, OUTLINE);
+    px(g, 1, 4, 8, 9, 0xd8e8ea);
+    px(g, 1, 8, 8, 5, 0x4ac0c8);
+    px(g, 4, 1, 2, 3, 0x9a7a5a);
+  });
+  // Objeto cualquiera: un fardo claro que se tiñe con el color de su tipo.
+  make(scene, 'pk_item', 14, 13, (g) => {
+    px(g, 0, 2, 14, 11, OUTLINE);
+    px(g, 1, 3, 12, 9, 0xe8e8e8);
+    px(g, 1, 3, 12, 2, 0xffffff);
+    px(g, 5, 0, 4, 4, OUTLINE);
+    px(g, 6, 1, 2, 2, 0xc8c8c8);
+    px(g, 1, 7, 12, 1, 0xb0b0b0);
+  });
+
   generateDefenseTextures(scene);
   generateZombieTextures(scene);
   generateProps(scene);

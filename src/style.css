@@ -921,3 +921,311 @@ kbd {
 .stash-card ul {
   columns: 2;
 }
+
+/* ---------- Mochila: uso rápido, mochila abierta, rebuscar y equipo */
+
+#quickbar {
+  position: absolute;
+  bottom: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.quick-info,
+.quick-armor {
+  padding: 4px 8px;
+  background: var(--panel);
+  border: 2px solid var(--edge);
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+.slot {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 2px solid var(--edge);
+  background: color-mix(in srgb, var(--tint, #2a3040) 22%, #1d222e);
+  box-shadow: inset 0 -4px 0 color-mix(in srgb, var(--tint, #2a3040) 55%, transparent);
+  color: var(--ink);
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+.slot.empty {
+  background: rgba(29, 34, 46, 0.75);
+  box-shadow: none;
+}
+
+.slot:disabled {
+  cursor: default;
+}
+
+.slot:not(:disabled):hover,
+.slot:focus-visible,
+.slot.sel {
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.slot-ico {
+  font-size: 1.5rem;
+  line-height: 44px;
+}
+
+.slot-n {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-shadow: 1px 1px 0 var(--edge);
+}
+
+.slot-key {
+  position: absolute;
+  left: 2px;
+  top: 1px;
+  font-size: 0.7rem;
+  color: var(--ink-dim);
+}
+
+.slot-dur {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 3px;
+  height: 3px;
+  background: var(--zombie);
+  transform-origin: left;
+}
+
+.slot.using::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(230, 200, 74, 0.35);
+  transform-origin: bottom;
+  transform: scaleY(var(--prog, 0));
+}
+
+.inv-panel {
+  position: absolute;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 24px));
+  max-height: calc(100% - 170px);
+  overflow-y: auto;
+  padding: 10px 14px 14px;
+  background: var(--panel);
+  border: 3px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
+  pointer-events: auto;
+}
+
+#loot-panel {
+  left: auto;
+  right: 16px;
+  transform: none;
+  width: min(420px, calc(100% - 24px));
+}
+
+.inv-panel header,
+.inv-panel footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inv-panel footer {
+  margin-top: 10px;
+}
+
+.inv-panel h2 {
+  margin: 0;
+  font-size: 1.3rem;
+  color: var(--accent);
+}
+
+.inv-panel h3,
+#loadout-kit h3 {
+  margin: 10px 0 6px;
+  font-size: 1rem;
+  color: var(--ink-dim);
+}
+
+.slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.bag-hands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.bag-held {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-size: 0.8rem;
+  color: var(--ink-dim);
+}
+
+#bag-info {
+  margin-top: 10px;
+  min-height: 3em;
+}
+
+.bag-name {
+  margin: 0;
+  font-weight: 700;
+}
+
+.bag-tip {
+  margin: 4px 0;
+  color: var(--ink-dim);
+  font-size: 0.95rem;
+}
+
+.bag-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#loot-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.loot-row {
+  display: grid;
+  grid-template-columns: 48px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 4px;
+  border: 2px solid var(--edge);
+  background: #1d222e;
+  color: var(--ink);
+  font-family: var(--font);
+  text-align: left;
+}
+
+button.loot-row {
+  cursor: pointer;
+}
+
+button.loot-row:hover,
+button.loot-row:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.loot-row.full {
+  opacity: 0.55;
+}
+
+.loot-name {
+  font-weight: 700;
+}
+
+.loot-hint {
+  font-size: 0.85rem;
+  color: var(--ink-dim);
+}
+
+#loadout.panel-screen {
+  align-items: center;
+  background: rgba(10, 12, 18, 0.85);
+}
+
+.loadout-box {
+  width: min(980px, 100%);
+  padding: 14px 18px 18px;
+  background: var(--panel);
+  border: 3px solid var(--edge);
+  box-shadow: 4px 4px 0 var(--edge);
+  text-align: left;
+}
+
+.loadout-box .logo {
+  text-align: center;
+}
+
+.loadout-box h2 {
+  margin: 10px 0 6px;
+  color: var(--accent);
+  font-size: 1.3rem;
+}
+
+.loadout-cols {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 18px;
+}
+
+@media (max-width: 720px) {
+  .loadout-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+.loadout-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.stash-row {
+  grid-template-columns: 48px 1fr auto auto;
+}
+
+.loot-row .slot {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.loot-row .loot-name {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.loot-row .loot-hint {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.stash-row .opt {
+  grid-row: 1 / span 2;
+}
+
+.loadout-msg {
+  min-height: 1.4em;
+  margin: 8px 0;
+  color: var(--accent);
+}
+
+.loadout-btns {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}

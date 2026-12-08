@@ -1,6 +1,6 @@
 import { VEHICLES } from '../sim/constants';
 import { type Bus, sound } from './audio';
-import { CHALLENGE_ORDER, CHALLENGES, RAID, RESOURCE_LABEL } from '../sim/constants';
+import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import type { BaseDef } from '../sim/map';
 import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
@@ -45,6 +45,8 @@ const SHIRT_LABEL: Record<string, string> = {
 const PANTS_LABEL: Record<string, string> = { navy: 'Azul marino', jeans: 'Vaqueros', black: 'Negros', khaki: 'Caqui', brown: 'Marrones', grey: 'Grises' };
 const HAIR_LABEL: Record<string, string> = { brown: 'Castaño', black: 'Negro', blond: 'Rubio', red: 'Pelirrojo', grey: 'Canoso', blue: 'Azul' };
 import type { World } from '../sim/world';
+import type { ItemId, ItemStack } from '../sim/items';
+import { BagUi, itemText } from './inventory';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -67,6 +69,8 @@ export class Hud {
   private hurtTimer = 0;
   private wornWarned = false;
   onBuildKind: (kind: BuildKind) => void = () => {};
+  /** Mochila de las salidas (barra rápida, mochila abierta y ventana de rebuscar). */
+  readonly bag = new BagUi();
   /** Dibuja la figura de un aspecto en un lienzo (lo pone la escena, que tiene las texturas). */
   drawLook: (look: Look, canvas: HTMLCanvasElement, scale: number) => void = () => {};
 
@@ -301,7 +305,7 @@ export class Hud {
         li(`${RAID.duration / 60} minutos hasta la horda`, 'pro'),
         li('Dos salidas en los bordes y un coche que sale con 2 de gasolina', 'pro'),
         li('El ruido atrae a los zombies; si te ven, te persiguen', 'con'),
-        li('Si mueres, pierdes todo lo que llevas', 'con'),
+        li('Si mueres, solo vuelve lo del bolsillo seguro', 'con'),
       );
       const rec = document.createElement('p');
       rec.className = 'record';
@@ -539,6 +543,7 @@ export class Hud {
     $('menu').hidden = true;
     $('pause').hidden = true;
     $('hud').hidden = false;
+    this.bag.hideAll();
     $('help-hint').innerHTML = this.helpHtml;
     this.last.delete('help-hint');
     this.last.delete('phase-label');
@@ -576,13 +581,15 @@ export class Hud {
 
   /** Fin de una salida: si has vuelto, lo que traes; si no, lo que has perdido. */
   showRaidEnd(escaped: boolean, exit: string, kills: number, haul: Haul | null, unlocked: string[], onBack: () => void): void {
+    this.bag.hideAll();
     $('end-title').textContent = escaped ? '¡Has vuelto!' : 'Te han devorado';
+    const saved = haul && haul.items.length > 0;
     $('end-text').textContent = escaped
       ? `Saliste por: ${exit.toLowerCase()}. Zombies eliminados: ${kills}. Al almacén:`
-      : `Has perdido todo lo que llevabas. Zombies eliminados: ${kills}.`;
+      : `Has perdido lo que llevabas${saved ? ', salvo lo del bolsillo seguro' : ''}. Zombies eliminados: ${kills}.`;
     const ul = $('end-unlocks');
     const items: HTMLElement[] = [];
-    if (haul) {
+    if (haul && (escaped || saved)) {
       const list = stashList(haul);
       items.push(...[...list.children].map((c) => c as HTMLElement));
     }
@@ -616,6 +623,7 @@ export class Hud {
     this.set('parts', String(p.inventory.parts));
     this.set('fuel', String(p.inventory.fuel));
     this.set('kills', `☠ ${world.kills}`);
+    this.bag.update(world, p);
     const held = world.heldMelee(p);
     const car = p.vehicle !== null ? world.vehicles.find((v) => v.id === p.vehicle) : undefined;
     this.set('weapon', car ? `${VEHICLES[car.kind].label} ${Math.ceil((car.hp / car.maxHp) * 100)} % · E para bajar` : weaponLabel(p, held));
@@ -736,14 +744,8 @@ export class Hud {
 /** Lista de lo que hay en el almacén (o de lo traído de una salida). */
 function stashList(s: Stash | Haul): HTMLElement {
   const lines: string[] = [];
-  for (const [k, n] of Object.entries(s.res) as [keyof typeof RESOURCE_LABEL, number][]) if (n > 0) lines.push(`${RESOURCE_LABEL[k]}: ${n}`);
-  for (const [g, n] of Object.entries(s.ammo) as [keyof typeof GUNS, number][]) if (n > 0) lines.push(`${RESOURCE_LABEL[AMMO[g].pickup]}: ${n}`);
-  const count = <T extends string>(items: T[] | Partial<Record<T, number>>): [T, number][] =>
-    Array.isArray(items)
-      ? [...items.reduce((m, x) => m.set(x, (m.get(x) ?? 0) + 1), new Map<T, number>())]
-      : (Object.entries(items) as [T, number][]);
-  for (const [g, n] of count(s.guns)) if (n > 0) lines.push(`${GUNS[g].label}${n > 1 ? ` ×${n}` : ''}`);
-  for (const [m, n] of count(s.melees)) if (n > 0) lines.push(`${MELEE[m].label}${n > 1 ? ` ×${n}` : ''}`);
+  const stacks: ItemStack[] = 'gear' in s ? [...(Object.entries(s.items) as [ItemId, number][]).map(([id, n]) => ({ id, n })), ...s.gear] : s.items;
+  for (const it of stacks) if (it.n > 0) lines.push(itemText(it));
   for (const b of s.blueprints) lines.push(`Plano: ${BUILDABLES[b].label.toLowerCase()}`);
   const ul = document.createElement('ul');
   if (lines.length === 0) ul.append(li('Vacío', 'none'));

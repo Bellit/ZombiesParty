@@ -205,6 +205,21 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 27. **Lo que traes no se usa todavía:** se queda así hasta la fase B, que traerá elegir qué llevar.
 28. **Cuánto se oye cada cosa:** se queda así y se ajusta al jugar.
 
+## Extracción, fase B1 (8-12-2026)
+
+### Hecho
+- Mochilas (riñonera, escolar y de montaña), pilas por casilla, uso rápido con las teclas 1–5 y bolsillo seguro. Detalles en GDD-EXTRACCION.md.
+- Comida, fruta, vendas, adrenalina y granadas; chaqueta, chaleco y casco que quitan daño y se gastan.
+- Tela y químicos como materiales nuevos; trastos que se desmontan en la base.
+- Ventana de rebuscar: eliges qué coger de coches, autobuses, motos, surtidores y cofres.
+- Pantalla «Equipo» antes de salir: lo que te llevas sale del almacén; si mueres, solo vuelve el bolsillo.
+
+### Dudas
+29. **Las 30 balas gratis vuelven al almacén** si no las gastas. Así cada salida suma algo aunque no encuentres nada. ¿Se quedan así, o se descuentan al volver?
+30. **Arma nueva con la pistola de serie en la mano:** se cambia sola y la pistola se queda en el suelo. ¿Así, o que vaya siempre a la mochila y la cambies tú con Tab?
+31. **Iconos de los objetos:** por ahora son emojis (🥫 🩹 💣 🧥…) sobre una casilla del color de su tipo. ¿Valen, o se dibujan en pixel art como el resto?
+32. **Lo que se rompe a golpes suelta las cosas al suelo** (y se recogen solas si caben); solo lo que se rebusca con E abre la ventana. ¿Así, o todo con ventana?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

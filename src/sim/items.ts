@@ -1,0 +1,226 @@
+/**
+ * Objetos de las salidas: qué hay, cuánto se apila cada uno y qué dan al desmontarlos.
+ * La mochila (Bag) guarda pilas de objetos en casillas; los de uso rápido van en sus
+ * propias casillas, y el bolsillo seguro no se pierde al morir.
+ */
+import type { AmmoKind, GunId, MeleeId, Resource } from './types';
+
+export type ConsumableId = 'food' | 'fruit' | 'bandage' | 'adrenaline' | 'grenade';
+export type JunkId = 'toaster' | 'radio' | 'sheets' | 'pipe' | 'battery' | 'cleaner' | 'oldClothes' | 'tools';
+export type BagId = 'fanny' | 'school' | 'hiking';
+export type ArmorId = 'jacket' | 'helmet' | 'vest';
+export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | `gun_${GunId}` | `melee_${MeleeId}`;
+
+export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee';
+
+export interface ItemDef {
+  label: string;
+  kind: ItemKind;
+  /** Cuántos caben en una casilla. */
+  stack: number;
+  /** Lo que da al desmontarlo en la base. */
+  parts?: Partial<Record<Resource, number>>;
+}
+
+/** Una pila de objetos en una casilla (o en el suelo, o dentro de un mueble). */
+export interface ItemStack {
+  id: ItemId;
+  n: number;
+  /** Desgaste que le queda (armas cuerpo a cuerpo y ropa). */
+  dur?: number;
+}
+
+export interface Bag {
+  kind: BagId;
+  slots: (ItemStack | null)[];
+  /** Casillas de uso rápido: solo consumibles (teclas 1–5). */
+  quick: (ItemStack | null)[];
+  /** Bolsillo seguro: lo que haya aquí no se pierde al morir. */
+  pocket: (ItemStack | null)[];
+}
+
+export const BAGS: Record<BagId, { slots: number; quick: number }> = {
+  fanny: { slots: 6, quick: 2 },
+  school: { slots: 10, quick: 3 },
+  hiking: { slots: 15, quick: 5 },
+};
+
+export const POCKET_SLOTS = 1;
+
+export const ARMOR: Record<ArmorId, { slot: 'head' | 'body'; reduce: number; dur: number }> = {
+  jacket: { slot: 'body', reduce: 0.15, dur: 120 },
+  vest: { slot: 'body', reduce: 0.35, dur: 260 },
+  helmet: { slot: 'head', reduce: 0.2, dur: 150 },
+};
+
+/** Efecto de cada consumible. */
+export const CONSUMABLE = {
+  food: { heal: 25, over: 5, use: 0.6 },
+  fruit: { heal: 10, over: 3, use: 0.4 },
+  bandage: { heal: 35, over: 0, use: 2.5 },
+  adrenaline: { heal: 10, over: 1, use: 0.4, speed: 1.35, time: 12 },
+  grenade: { range: 8, flight: 0.6, fuse: 1.2, radius: 2.6, damage: 120, playerDamage: 30 },
+};
+
+export const ITEMS: Record<ItemId, ItemDef> = {
+  wood: { label: 'Madera', kind: 'material', stack: 10 },
+  metal: { label: 'Metal', kind: 'material', stack: 10 },
+  parts: { label: 'Electrónica', kind: 'material', stack: 5 },
+  fuel: { label: 'Gasolina', kind: 'material', stack: 5 },
+  cloth: { label: 'Tela', kind: 'material', stack: 10 },
+  chemicals: { label: 'Químicos', kind: 'material', stack: 5 },
+  ammo: { label: 'Balas', kind: 'ammo', stack: 60 },
+  shells: { label: 'Cartuchos', kind: 'ammo', stack: 20 },
+  rifleAmmo: { label: 'Balas de rifle', kind: 'ammo', stack: 20 },
+  food: { label: 'Lata de comida', kind: 'consumable', stack: 3 },
+  fruit: { label: 'Fruta', kind: 'consumable', stack: 5 },
+  bandage: { label: 'Venda', kind: 'consumable', stack: 4 },
+  adrenaline: { label: 'Adrenalina', kind: 'consumable', stack: 2 },
+  grenade: { label: 'Granada', kind: 'consumable', stack: 3 },
+  toaster: { label: 'Tostadora', kind: 'junk', stack: 1, parts: { metal: 2, parts: 1 } },
+  radio: { label: 'Radio', kind: 'junk', stack: 1, parts: { parts: 3, metal: 1 } },
+  sheets: { label: 'Sábanas', kind: 'junk', stack: 2, parts: { cloth: 3 } },
+  pipe: { label: 'Tubería', kind: 'junk', stack: 2, parts: { metal: 3 } },
+  battery: { label: 'Batería de coche', kind: 'junk', stack: 1, parts: { chemicals: 2, metal: 2, parts: 1 } },
+  cleaner: { label: 'Productos de limpieza', kind: 'junk', stack: 2, parts: { chemicals: 2 } },
+  oldClothes: { label: 'Ropa vieja', kind: 'junk', stack: 3, parts: { cloth: 2 } },
+  tools: { label: 'Herramientas viejas', kind: 'junk', stack: 1, parts: { metal: 2, parts: 1, wood: 1 } },
+  fanny: { label: 'Riñonera', kind: 'bag', stack: 1 },
+  school: { label: 'Mochila escolar', kind: 'bag', stack: 1 },
+  hiking: { label: 'Mochila de montaña', kind: 'bag', stack: 1 },
+  jacket: { label: 'Chaqueta', kind: 'armor', stack: 1 },
+  helmet: { label: 'Casco', kind: 'armor', stack: 1 },
+  vest: { label: 'Chaleco', kind: 'armor', stack: 1 },
+  gun_pistol: { label: 'Pistola', kind: 'gun', stack: 1 },
+  gun_shotgun: { label: 'Escopeta', kind: 'gun', stack: 1 },
+  gun_rifle: { label: 'Rifle', kind: 'gun', stack: 1 },
+  melee_bat: { label: 'Bate', kind: 'melee', stack: 1 },
+  melee_axe: { label: 'Hacha', kind: 'melee', stack: 1 },
+  melee_machete: { label: 'Machete', kind: 'melee', stack: 1 },
+};
+
+/** Color de cada tipo de objeto en la pantalla (casillas y objetos en el suelo). */
+export const ITEM_COLOR: Record<ItemKind, number> = {
+  material: 0xc89a5c,
+  ammo: 0xe6c84a,
+  consumable: 0x7fd99a,
+  junk: 0xa9b2bd,
+  bag: 0x8a6a4a,
+  armor: 0x5a7fb0,
+  gun: 0x3a3f47,
+  melee: 0x9a6a3a,
+};
+
+export const isConsumable = (id: ItemId): id is ConsumableId => ITEMS[id].kind === 'consumable';
+export const gunItem = (g: GunId): ItemId => `gun_${g}`;
+export const meleeItem = (m: MeleeId): ItemId => `melee_${m}`;
+
+export function newBag(kind: BagId): Bag {
+  return {
+    kind,
+    slots: Array(BAGS[kind].slots).fill(null),
+    quick: Array(BAGS[kind].quick).fill(null),
+    pocket: Array(POCKET_SLOTS).fill(null),
+  };
+}
+
+/** Cuántos hay de un objeto en la mochila (casillas, uso rápido y bolsillo). */
+export function bagCount(bag: Bag, id: ItemId): number {
+  let n = 0;
+  for (const s of [...bag.slots, ...bag.quick, ...bag.pocket]) if (s && s.id === id) n += s.n;
+  return n;
+}
+
+/**
+ * Mete objetos en la mochila: primero completa pilas, luego casillas vacías (los
+ * consumibles prefieren las de uso rápido). Devuelve los que no caben.
+ */
+export function bagAdd(bag: Bag, stack: ItemStack): number {
+  const def = ITEMS[stack.id];
+  let left = stack.n;
+  const rows = isConsumable(stack.id) ? [bag.quick, bag.slots] : [bag.slots];
+  // Completar pilas (las cosas con desgaste no se apilan).
+  if (stack.dur === undefined) {
+    for (const row of [...rows, bag.pocket]) {
+      for (const s of row) {
+        if (left <= 0) break;
+        if (s && s.id === stack.id && s.n < def.stack) {
+          const k = Math.min(left, def.stack - s.n);
+          s.n += k;
+          left -= k;
+        }
+      }
+    }
+  }
+  for (const row of rows) {
+    for (let i = 0; i < row.length && left > 0; i++) {
+      if (row[i]) continue;
+      const k = Math.min(left, def.stack);
+      row[i] = { id: stack.id, n: k, dur: stack.dur };
+      left -= k;
+    }
+  }
+  return left;
+}
+
+/** Saca n de un objeto (de las últimas casillas primero; el bolsillo, lo último). Devuelve cuántos sacó. */
+export function bagRemove(bag: Bag, id: ItemId, n: number): number {
+  let left = n;
+  for (const row of [bag.slots, bag.quick, bag.pocket]) {
+    for (let i = row.length - 1; i >= 0 && left > 0; i--) {
+      const s = row[i];
+      if (!s || s.id !== id) continue;
+      const k = Math.min(left, s.n);
+      s.n -= k;
+      left -= k;
+      if (s.n <= 0) row[i] = null;
+    }
+  }
+  return n - left;
+}
+
+/** Casillas ocupadas y totales (sin contar el uso rápido ni el bolsillo). */
+export function bagFill(bag: Bag): { used: number; total: number } {
+  return { used: bag.slots.filter(Boolean).length, total: bag.slots.length };
+}
+
+export type BagRow = 'slots' | 'quick' | 'pocket';
+
+/** ¿Puede ir este objeto en esa fila? Uso rápido: solo consumibles. */
+export function rowAccepts(row: BagRow, id: ItemId): boolean {
+  return row !== 'quick' || isConsumable(id);
+}
+
+/** Cuántos de n caben en la mochila (sin meterlos). */
+export function bagRoom(bag: Bag, stack: ItemStack): number {
+  const copy: Bag = { kind: bag.kind, slots: bag.slots.map(clone), quick: bag.quick.map(clone), pocket: bag.pocket.map(clone) };
+  return stack.n - bagAdd(copy, { ...stack });
+}
+
+const clone = (s: ItemStack | null): ItemStack | null => (s ? { ...s } : null);
+
+/** Todo lo que hay en la mochila, pila a pila. */
+export function bagStacks(bag: Bag): ItemStack[] {
+  return [...bag.slots, ...bag.quick, ...bag.pocket].filter((s): s is ItemStack => s !== null);
+}
+
+/** Junta pilas del mismo objeto (para el almacén y el resumen del botín). */
+export function mergeStacks(list: ItemStack[]): ItemStack[] {
+  const out: ItemStack[] = [];
+  for (const s of list) {
+    const same = s.dur === undefined ? out.find((o) => o.id === s.id && o.dur === undefined) : undefined;
+    if (same) same.n += s.n;
+    else out.push({ ...s });
+  }
+  return out;
+}
+
+/** Desgaste de serie de un objeto (armas cuerpo a cuerpo y ropa); undefined si no se gasta. */
+export function fullDur(id: ItemId, meleeDur: (m: MeleeId) => number): number | undefined {
+  if (id in ARMOR) return ARMOR[id as ArmorId].dur;
+  if (id.startsWith('melee_')) {
+    const d = meleeDur(id.slice(6) as MeleeId);
+    return d > 0 ? d : undefined;
+  }
+  return undefined;
+}

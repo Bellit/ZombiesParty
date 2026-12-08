@@ -1,4 +1,5 @@
-import { CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
+import { AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
+import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, WeaponId } from '../sim/types';
 import {
   CHARACTER_ORDER,
@@ -57,40 +58,75 @@ export interface Progress {
   lastBase?: string;
 }
 
-/** Lo que hay guardado en la base. */
+/**
+ * Lo que hay guardado en la base: objetos contados (los que no se gastan) y, aparte,
+ * los que llevan desgaste (armas cuerpo a cuerpo y ropa), uno a uno.
+ */
 export interface Stash {
-  res: Record<Resource, number>;
-  ammo: Record<GunId, number>;
-  guns: Partial<Record<GunId, number>>;
-  melees: Partial<Record<MeleeId, number>>;
+  items: Partial<Record<ItemId, number>>;
+  gear: ItemStack[];
   blueprints: BuildKind[];
 }
 
 export function emptyStash(): Stash {
-  return {
-    res: { wood: 0, metal: 0, parts: 0, fuel: 0 },
-    ammo: { pistol: 0, shotgun: 0, rifle: 0 },
-    guns: {},
-    melees: {},
-    blueprints: [],
-  };
+  return { items: {}, gear: [], blueprints: [] };
 }
 
 /** Lo traído de una salida, para sumarlo al almacén y enseñarlo al volver. */
 export interface Haul {
-  res: Partial<Record<Resource, number>>;
-  ammo: Partial<Record<GunId, number>>;
-  guns: GunId[];
-  melees: MeleeId[];
+  items: ItemStack[];
   blueprints: BuildKind[];
 }
 
+export function stashAdd(s: Stash, it: ItemStack): void {
+  if (it.n <= 0) return;
+  if (it.dur !== undefined) {
+    for (let k = 0; k < it.n; k++) s.gear.push({ id: it.id, n: 1, dur: it.dur });
+    return;
+  }
+  s.items[it.id] = (s.items[it.id] ?? 0) + it.n;
+}
+
+/** Saca del almacén n de un objeto contado; devuelve cuántos sacó. */
+export function stashTake(s: Stash, id: ItemId, n: number): number {
+  const k = Math.min(n, s.items[id] ?? 0);
+  if (k <= 0) return 0;
+  s.items[id] = (s.items[id] ?? 0) - k;
+  if (!s.items[id]) delete s.items[id];
+  return k;
+}
+
 export function addHaul(s: Stash, h: Haul): void {
-  for (const [k, n] of Object.entries(h.res) as [Resource, number][]) s.res[k] += n;
-  for (const [k, n] of Object.entries(h.ammo) as [GunId, number][]) s.ammo[k] += n;
-  for (const g of h.guns) s.guns[g] = (s.guns[g] ?? 0) + 1;
-  for (const m of h.melees) s.melees[m] = (s.melees[m] ?? 0) + 1;
+  for (const it of h.items) stashAdd(s, it);
   for (const b of h.blueprints) if (!s.blueprints.includes(b)) s.blueprints.push(b);
+}
+
+/** Desmonta un trasto del almacén: lo quita y suma sus materiales. Devuelve lo obtenido. */
+export function dismantle(s: Stash, id: ItemId): Partial<Record<Resource, number>> | null {
+  const parts = ITEMS[id].parts;
+  if (!parts || stashTake(s, id, 1) === 0) return null;
+  for (const [r, n] of Object.entries(parts) as [Resource, number][]) s.items[r] = (s.items[r] ?? 0) + n;
+  return parts;
+}
+
+/** Almacén de un guardado antiguo (recursos, munición y armas sueltas) pasado a objetos. */
+function migrateStash(old: Record<string, unknown> | undefined): Stash {
+  const s = emptyStash();
+  if (!old) return s;
+  if ('items' in old) {
+    const o = old as unknown as Partial<Stash>;
+    return { items: { ...o.items }, gear: [...(o.gear ?? [])], blueprints: [...(o.blueprints ?? [])] };
+  }
+  const res = (old.res ?? {}) as Partial<Record<Resource, number>>;
+  for (const [r, n] of Object.entries(res) as [Resource, number][]) stashAdd(s, { id: r, n });
+  const ammo = (old.ammo ?? {}) as Partial<Record<GunId, number>>;
+  for (const [g, n] of Object.entries(ammo) as [GunId, number][]) stashAdd(s, { id: AMMO[g].pickup, n });
+  for (const [g, n] of Object.entries((old.guns ?? {}) as Partial<Record<GunId, number>>) as [GunId, number][]) stashAdd(s, { id: gunItem(g), n });
+  for (const [m, n] of Object.entries((old.melees ?? {}) as Partial<Record<MeleeId, number>>) as [MeleeId, number][]) {
+    stashAdd(s, { id: meleeItem(m), n, dur: MELEE[m].durability || undefined });
+  }
+  s.blueprints = [...((old.blueprints ?? []) as BuildKind[])];
+  return s;
 }
 
 const KEY = 'zombiesparty.progress.v1';
@@ -132,8 +168,7 @@ export function loadProgress(): Progress {
     }
     p.options = { ...DEFAULT_OPTIONS, ...p.options };
     p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
-    const st = emptyStash();
-    p.stash = { ...st, ...p.stash, res: { ...st.res, ...p.stash?.res }, ammo: { ...st.ammo, ...p.stash?.ammo } };
+    p.stash = migrateStash(saved.stash as unknown as Record<string, unknown> | undefined);
     return p;
   } catch {
     return empty();

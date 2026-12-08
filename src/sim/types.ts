@@ -1,4 +1,5 @@
 import type { CharacterId, Look, Mods } from './characters';
+import type { Bag, BagRow, ItemId, ItemStack } from './items';
 
 /** Quién mata a un zombie: un jugador, una torreta o trampa, u otra cosa (explosiones). */
 export type KillSource = 'player' | 'device' | 'other';
@@ -29,11 +30,12 @@ export const Tile = {
 } as const;
 export type TileId = (typeof Tile)[keyof typeof Tile];
 
-/** parts = piezas electrónicas (para torretas); fuel = gasolina (trampas de fuego). */
-export type Resource = 'wood' | 'metal' | 'parts' | 'fuel';
+/** parts = piezas electrónicas (para torretas); fuel = gasolina (trampas de fuego); cloth = tela; chemicals = químicos. */
+export type Resource = 'wood' | 'metal' | 'parts' | 'fuel' | 'cloth' | 'chemicals';
+export const RESOURCES: Resource[] = ['wood', 'metal', 'parts', 'fuel', 'cloth', 'chemicals'];
 /** Munición: ammo = balas de pistola, shells = cartuchos, rifleAmmo = balas de rifle. */
 export type AmmoKind = 'ammo' | 'shells' | 'rifleAmmo';
-export type PickupKind = Resource | AmmoKind | 'blueprint' | 'weapon';
+export type PickupKind = Resource | AmmoKind | 'blueprint' | 'weapon' | 'item';
 export type GunId = 'pistol' | 'shotgun' | 'rifle';
 export type MeleeId = 'bat' | 'axe' | 'machete';
 export type WeaponId = GunId | MeleeId;
@@ -68,6 +70,8 @@ export interface CellObject {
   searched?: boolean;
   aim?: number;
   cd?: number;
+  /** En una salida: lo que queda dentro después de rebuscarlo (se elige qué coger). */
+  contents?: ItemStack[];
   /** Torretas y trampas cargadas por la mecánica: cuánto más caben (1,5 = +50 %). */
   boost?: number;
 }
@@ -116,6 +120,20 @@ export interface PlayerState {
   /** Salida: segundos que lleva dentro de un punto de salida, y si ya ha salido. */
   extract: number;
   extracted: boolean;
+  /** Mochila (solo en las salidas; null en el asedio). */
+  bag: Bag | null;
+  /** Ropa puesta: cabeza y cuerpo (con su desgaste en dur). */
+  armor: { head: ItemStack | null; body: ItemStack | null };
+  /** Curación poco a poco: vida por segundo y segundos que le quedan. */
+  regen: { rate: number; t: number };
+  /** Segundos de adrenalina que quedan (más rápido). */
+  boostT: number;
+  /** Usando un objeto (vendándose, comiendo...): de qué casilla y cuánto lleva. */
+  using: { row: BagRow; i: number; id: ItemId; t: number; total: number } | null;
+  /** Tras rebuscar hay que soltar E antes de empezar otra vez. */
+  searchLatch: boolean;
+  /** Para no repetir el aviso de mochila llena. */
+  fullCd: number;
 }
 
 export type VehicleKind = 'car' | 'moto';
@@ -198,6 +216,8 @@ export interface PickupState {
   kind: PickupKind;
   /** Defensa que desbloquea, si es un plano. */
   build?: BuildKind;
+  /** Objeto, si es un objeto de las salidas (amount = cuántos). */
+  item?: ItemId;
   /** Arma, si es un arma. */
   weapon?: WeaponId;
   /** Desgaste que le queda a un arma cuerpo a cuerpo soltada. */
@@ -240,6 +260,32 @@ export interface PlayerInput {
   action: BuildAction | null;
   /** Subir o bajar del vehículo (pulsar E sin mantener; acción de un solo tick). */
   vehicle?: boolean;
+  /** Usar la casilla de uso rápido n (teclas 1–5; acción de un solo tick). */
+  use?: number;
+  /** Mover, usar o soltar objetos de la mochila, o coger de un mueble (acción de un solo tick). */
+  inv?: InvOp;
+}
+
+/** Cosas que se hacen con la mochila abierta o en la ventana de rebuscar. */
+export type InvOp =
+  | { op: 'use'; row: BagRow; i: number }
+  | { op: 'drop'; row: BagRow; i: number }
+  | { op: 'move'; row: BagRow; i: number; to: BagRow; j: number }
+  /** Coger del mueble rebuscado la pila k (-1 = todo lo que quepa). */
+  | { op: 'take'; cell: number; k: number };
+
+/** Granada en el aire: va de (x0, y0) a (x1, y1) y explota al acabar la mecha. */
+export interface GrenadeState {
+  id: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  level: number;
+  t: number;
+  flight: number;
+  fuse: number;
+  owner: string;
 }
 
 export type Phase = 'menu' | 'prep' | 'wave' | 'raid' | 'horde' | 'won' | 'lost';
@@ -274,7 +320,10 @@ export type GameEvent =
   | { type: 'bossSpawned' }
   | { type: 'objectHit'; cx: number; cy: number; l: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; l: number; kind: ObjectKind }
-  | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number; l: number }
+  | { type: 'pickup'; playerId: string; kind: PickupKind; amount: number; x: number; y: number; l: number; item?: ItemId }
+  | { type: 'itemUsed'; playerId: string; item: ItemId }
+  | { type: 'armorBroken'; playerId: string; item: ItemId }
+  | { type: 'grenadeThrown'; playerId: string }
   | { type: 'blueprintFound'; playerId: string; kind: BuildKind }
   | { type: 'weaponFound'; playerId: string; weapon: WeaponId }
   | { type: 'weaponBroken'; playerId: string; weapon: MeleeId }

@@ -5,14 +5,16 @@ import {
   Tile,
   type BuildKind,
   type CellObject,
-  type GunId,
-  type MeleeId,
   type GameEvent,
   type LootKind,
   type ObjectKind,
   type PlayerInput,
+  type PickupState,
+  type InvOp,
 } from '../sim/types';
-import { World } from '../sim/world';
+import { type RaidKit, World } from '../sim/world';
+import { CONSUMABLE, ITEM_COLOR, ITEMS, mergeStacks } from '../sim/items';
+import { showLoadout } from './inventory';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
 import type { Hud } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
@@ -131,10 +133,12 @@ export class GameScene extends Phaser.Scene {
   private pendingSwitch = 0;
   private paused = false;
   /** Con qué entraste a la salida (para saber qué es botín al volver). */
-  private startKit: { ammo: Record<GunId, number>; guns: GunId[]; melees: MeleeId[] } | null = null;
   private exitUsed = '';
   private lastTick = -1;
   private pendingMelee: 'switch' | 'drop' | null = null;
+  /** Cosas de la mochila por mandar (una por paso) y casilla rápida por usar. */
+  private pendingInv: InvOp[] = [];
+  private pendingUse = -1;
   private minimap: Minimap | null = null;
   private roofs!: Roofs;
   private ended = false;
@@ -192,9 +196,18 @@ export class GameScene extends Phaser.Scene {
         this.progress,
         (id) => this.focusBase(id, true),
         (id, options) => this.startGame(id, options),
-        (options) => this.startRaid(options),
+        (options) => this.openLoadout(options),
       );
     }
+  }
+
+  /** Antes de salir al pueblo: elegir qué te llevas del almacén. */
+  private openLoadout(options: GameOptions): void {
+    showLoadout(
+      this.progress,
+      (kit) => this.startRaid(options, kit),
+      () => this.scene.restart({}),
+    );
   }
 
   private resetState(): void {
@@ -204,6 +217,8 @@ export class GameScene extends Phaser.Scene {
     this.vehicleViews = new Map();
     this.eDownAt = -1;
     this.pendingVehicle = false;
+    this.pendingInv = [];
+    this.pendingUse = -1;
     this.objectViews = new Map();
     this.depletedViews = new Map();
     this.wallImages = [];
@@ -545,6 +560,17 @@ export class GameScene extends Phaser.Scene {
       if (this.world.phase !== 'menu') this.hud.toast(muted ? 'Sonido quitado (M para volver a ponerlo)' : 'Sonido activado');
     });
     kb.on('keydown-F', () => (this.pendingMelee = 'switch'));
+    // Mochila (solo en las salidas): Tab la abre; R coge todo de lo rebuscado.
+    kb.addCapture('TAB');
+    kb.on('keydown-TAB', () => {
+      if (this.playing && this.world.raiding) this.hud.bag.toggle();
+    });
+    kb.on('keydown-R', () => {
+      if (this.playing) this.hud.bag.takeAll();
+    });
+    this.hud.bag.onOp = (op) => {
+      if (this.playing) this.pendingInv.push(op);
+    };
     kb.on('keydown-G', () => (this.pendingMelee = 'drop'));
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
       if (dy !== 0) this.pendingSwitch = dy > 0 ? 1 : -1;
@@ -561,7 +587,14 @@ export class GameScene extends Phaser.Scene {
     document.addEventListener('visibilitychange', onHide);
     this.events.once('shutdown', () => document.removeEventListener('visibilitychange', onHide));
     const numbers = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
-    BUILD_ORDER.forEach((kind, n) => kb.on(`keydown-${numbers[n]}`, () => this.selectBuild(kind)));
+    BUILD_ORDER.forEach((kind, n) =>
+      kb.on(`keydown-${numbers[n]}`, () => {
+        // En una salida, los números usan las casillas de uso rápido.
+        if (this.world.raiding) {
+          if (this.playing) this.pendingUse = n;
+        } else this.selectBuild(kind);
+      }),
+    );
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.buildMode || !this.playing) return;
@@ -594,7 +627,7 @@ export class GameScene extends Phaser.Scene {
       resume: () => this.setPaused(false),
       restart: () => {
         this.finishRun(false);
-        this.scene.restart(baseId ? { baseId, options: this.world.options } : { raid: true, options: this.world.options });
+        this.scene.restart(baseId ? { baseId, options: this.world.options } : {});
       },
       menu: () => {
         this.finishRun(false);
@@ -641,6 +674,12 @@ export class GameScene extends Phaser.Scene {
     return v;
   }
 
+  private takeUse(): number | undefined {
+    const u = this.pendingUse;
+    this.pendingUse = -1;
+    return u >= 0 ? u : undefined;
+  }
+
   private takeSwitch(): number {
     const s = this.pendingSwitch;
     this.pendingSwitch = 0;
@@ -670,8 +709,10 @@ export class GameScene extends Phaser.Scene {
       moveY: my,
       aimX: aim.x,
       aimY: aim.y,
-      shoot: !this.buildMode && pointer.leftButtonDown(),
-      melee: k.SPACE.isDown || (!this.buildMode && pointer.rightButtonDown()),
+      shoot: !this.buildMode && !this.hud.bag.busy && pointer.leftButtonDown(),
+      melee: k.SPACE.isDown || (!this.buildMode && !this.hud.bag.busy && pointer.rightButtonDown()),
+      use: this.takeUse(),
+      inv: this.pendingInv.shift(),
       search: k.E.isDown,
       switchGun: this.takeSwitch(),
       switchMelee: meleeAction === 'switch',
@@ -694,11 +735,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Salida al pueblo (modo extracción). */
-  private startRaid(options: GameOptions): void {
+  private startRaid(options: GameOptions, kit?: RaidKit): void {
     this.world.startRaid(options);
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
-    this.startKit = { ammo: { ...p.ammo }, guns: [...p.guns], melees: p.melees.map((m) => m.weapon) };
+    if (kit) this.world.equipRaid(p, kit);
     this.progress.raids.played++;
     saveProgress(this.progress);
     for (const layer of this.zoneLayers.values()) layer.setVisible(false);
@@ -786,6 +827,11 @@ export class GameScene extends Phaser.Scene {
 
   private sfx(name: SfxName, x: number, y: number, l: number, vol = 1): void {
     sound.play(name, { x, y, l }, vol);
+  }
+
+  private sfxAtPlayer(id: string, name: SfxName): void {
+    const p = this.world.players.get(id);
+    if (p) this.sfx(name, p.x, p.y, p.level);
   }
 
   private handleEvents(): void {
@@ -888,11 +934,15 @@ export class GameScene extends Phaser.Scene {
         if (e.playerId !== this.localId) break;
         sound.play(e.kind === 'ammo' || e.kind === 'shells' || e.kind === 'rifleAmmo' ? 'pickupAmmo' : 'pickup', undefined, 0.8);
         const s = this.scr(e.x, e.y, e.l);
-        this.floatText(s.x, s.y - 20, `+${e.amount} ${RESOURCE_LABEL[e.kind]}`, PICKUP_COLOR[e.kind]);
+        const name = e.item ? ITEMS[e.item].label.toLowerCase() : RESOURCE_LABEL[e.kind];
+        const color = e.item && ITEMS[e.item].kind !== 'material' && ITEMS[e.item].kind !== 'ammo' ? '#d8e0ea' : PICKUP_COLOR[e.item && e.item in PICKUP_COLOR ? (e.item as keyof typeof PICKUP_COLOR) : e.kind];
+        this.floatText(s.x, s.y - 20, `+${e.amount} ${name}`, color);
         break;
       }
       case 'searched': {
         if (e.playerId === this.localId) sound.play('searched');
+        // En una salida se abre la ventana con lo que hay dentro.
+        if (e.playerId === this.localId && this.world.raiding) this.hud.bag.openLoot(this.world.idx(e.cx, e.cy, e.l));
         const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
         this.emitters.dust.explode(10, s.x, s.y - 10);
         break;
@@ -916,6 +966,25 @@ export class GameScene extends Phaser.Scene {
       case 'weaponBroken':
         if (e.playerId === this.localId) sound.play('weaponBroken');
         if (e.playerId === this.localId) this.hud.banner(`¡Se ha roto: ${MELEE[e.weapon].label.toLowerCase()}!`, 'Repara tus armas en el banco de trabajo');
+        break;
+      case 'itemUsed':
+        if (e.playerId === this.localId) {
+          sound.play(ITEMS[e.item].kind === 'consumable' ? 'pickup' : 'build', undefined, 0.7);
+          const p = this.world.players.get(e.playerId);
+          if (p) {
+            const s = this.scr(p.x, p.y, p.level);
+            this.floatText(s.x, s.y - 34, ITEMS[e.item].label, '#7fd99a');
+          }
+        }
+        break;
+      case 'armorBroken':
+        if (e.playerId === this.localId) {
+          sound.play('weaponBroken');
+          this.hud.toast(`Se ha roto: ${ITEMS[e.item].label.toLowerCase()}`);
+        }
+        break;
+      case 'grenadeThrown':
+        this.sfxAtPlayer(e.playerId, 'swing');
         break;
       case 'weaponsRepaired':
         if (e.playerId === this.localId) this.hud.toast('Armas reparadas');
@@ -1077,29 +1146,13 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-  /** Lo que el jugador trae que no llevaba al entrar. */
-  private haulOf(): Haul | null {
+  /** Lo que se guarda al acabar: todo lo que llevas si has vuelto; si no, el bolsillo seguro. */
+  private haulOf(escaped: boolean): Haul | null {
     const p = this.world.players.get(this.localId);
-    const kit = this.startKit;
-    if (!p || !kit) return null;
-    const ammo: Haul['ammo'] = {};
-    for (const g of Object.keys(p.ammo) as GunId[]) {
-      const n = p.ammo[g] - (kit.ammo[g] ?? 0);
-      if (n > 0) ammo[g] = n;
-    }
-    const res: Haul['res'] = {};
-    for (const [k, n] of Object.entries(p.inventory) as [keyof typeof p.inventory, number][]) if (n > 0) res[k] = n;
-    const melees = p.melees.map((m) => m.weapon);
-    for (const m of kit.melees) {
-      const i = melees.indexOf(m);
-      if (i >= 0) melees.splice(i, 1);
-    }
+    if (!p) return null;
     return {
-      res,
-      ammo,
-      guns: p.guns.filter((g) => !kit.guns.includes(g)),
-      melees,
-      blueprints: [...this.world.unlocked].filter((b) => !STARTING_BUILDS.includes(b)),
+      items: mergeStacks(escaped ? this.world.carried(p) : this.world.pocketOf(p)),
+      blueprints: escaped ? [...this.world.unlocked].filter((b) => !STARTING_BUILDS.includes(b)) : [],
     };
   }
 
@@ -1115,11 +1168,9 @@ export class GameScene extends Phaser.Scene {
       // Salida: abandonarla o morir pierde lo que llevas; volver lo guarda.
       this.runSaved = true;
       if (this.ranked) this.progress.kills += this.world.kills;
-      const haul = won ? this.haulOf() : null;
-      if (haul) {
-        addHaul(this.progress.stash, haul);
-        this.progress.raids.extracted++;
-      }
+      const haul = this.haulOf(won);
+      if (haul) addHaul(this.progress.stash, haul);
+      if (won) this.progress.raids.extracted++;
       saveProgress(this.progress);
       return haul;
     }
@@ -1452,13 +1503,24 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** Textura de un recogible: los objetos de las salidas usan la de su material o arma, o un fardo teñido. */
+  private pickupKey(k: PickupState): string {
+    if (k.kind === 'weapon') return `pk_weapon_${k.weapon}`;
+    if (k.kind !== 'item') return `pk_${k.kind}`;
+    const id = k.item!;
+    if (id.startsWith('gun_')) return `pk_weapon_${id.slice(4)}`;
+    if (id.startsWith('melee_')) return `pk_weapon_${id.slice(6)}`;
+    return this.textures.exists(`pk_${id}`) ? `pk_${id}` : 'pk_item';
+  }
+
   private syncPickups(time: number): void {
     const seen = new Set<number>();
     for (const k of this.world.pickups) {
       seen.add(k.id);
       let img = this.pickupViews.get(k.id);
       if (!img) {
-        img = this.add.image(0, 0, k.kind === 'weapon' ? `pk_weapon_${k.weapon}` : `pk_${k.kind}`).setOrigin(0.5, 1);
+        img = this.add.image(0, 0, this.pickupKey(k)).setOrigin(0.5, 1);
+        if (k.kind === 'item' && this.pickupKey(k) === 'pk_item') img.setTint(ITEM_COLOR[ITEMS[k.item!].kind]);
         this.pickupViews.set(k.id, img);
       }
       img.setVisible(this.shown(k.level));
@@ -1510,6 +1572,25 @@ export class GameScene extends Phaser.Scene {
       g.fillCircle(s.x, s.y - h, 4);
       g.fillStyle(0xd8ff8a, 1);
       g.fillCircle(s.x - 1, s.y - h - 1, 1.5);
+    }
+    // Granadas: vuelan en parábola y, en el suelo, parpadean hasta explotar.
+    for (const gr of this.world.grenades) {
+      if (!this.shown(gr.level)) continue;
+      const t = Math.min(1, gr.t / gr.flight);
+      const s = this.scr(gr.x0 + (gr.x1 - gr.x0) * t, gr.y0 + (gr.y1 - gr.y0) * t, gr.level);
+      const h = 14 + Math.sin(t * Math.PI) * 60 - (t >= 1 ? 10 : 0);
+      g.fillStyle(0x000000, 0.25);
+      g.fillEllipse(s.x, s.y, 10, 5);
+      if (t >= 1) {
+        // Radio de la explosión, para apartarse a tiempo.
+        const blink = Math.floor(gr.t * 8) % 2 === 0;
+        g.lineStyle(2, 0xff5a3a, blink ? 0.8 : 0.35);
+        g.strokeEllipse(s.x, s.y, CONSUMABLE.grenade.radius * TILE_W, CONSUMABLE.grenade.radius * TILE_H);
+      }
+      g.fillStyle(OUTLINE_COLOR, 1);
+      g.fillCircle(s.x, s.y - h, 5);
+      g.fillStyle(0x4a5a3a, 1);
+      g.fillCircle(s.x, s.y - h, 4);
     }
     // Ondas: elipse isométrica que crece y se apaga.
     this.rings = this.rings.filter((r) => (r.ttl -= dt) > 0);
