@@ -188,9 +188,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Posición:** baja con la distancia (se oye hasta 26 casillas), se reparte entre izquierda y derecha y, desde otra planta, suena apagado.
 - **Volumen:** efectos, música y ambiente en el menú (desplegable «Sonido») y en la pausa; M silencia. Se guarda en el navegador.
 
-### Dudas
-25. **Volumen por defecto:** efectos 80 %, música 50 % y ambiente 60 %. ¿Te suena bien la mezcla o algo destaca demasiado?
-26. **Grillos de noche:** solo suenan con menos de 6 zombies vivos, para no tapar la oleada. ¿Bien así?
+### Decisiones (repasadas el 8-12-2026)
+25. **Volumen por defecto:** se queda en efectos 80 %, música 50 % y ambiente 60 %.
+26. **Grillos de noche:** se quedan así, solo con menos de 6 zombies vivos.
 
 ## Ideas para más adelante
 
