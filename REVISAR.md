@@ -271,11 +271,11 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho
 - Decisiones 35, 39, 40, 42–46 aplicadas: experiencia que se pierde al morir, botón de repartir habilidades, cinco mochilas con niveles (y bolsillo seguro según la mochila), almacén con límite, edificios caros que se pagan poco a poco, armería, planos de armas, encargos y mapa de la base para caminar. Detalles en GDD-EXTRACCION.md.
 
-### Dudas nuevas
-47. **Aspecto de los edificios:** se ven igual en los tres niveles (solo cambia el cartel). ¿Que crezcan o ganen detalles al subir de nivel?
-48. **Asaltos en este mapa:** cuando llegue la fase F, ¿los asaltos se juegan en este mapa de la base (con muros y torretas alrededor de la valla)?
-49. **Primer taller:** lo dejé en 150 madera y 50 metal (más barato que el resto) para poder desmontar pronto. ¿Bien así?
-50. **Almacén lleno:** lo que no cabe al volver se pierde (y se avisa). ¿O mejor que se quede en una pila «en la puerta» hasta que hagas sitio?
+### Decisiones (repasadas el 8-12-2026)
+47. **Aspecto de los edificios:** mismo tamaño, pero cada nivel añade detalles (ventanas, chimenea, luces, cajas o maquinaria fuera). Pendiente.
+48. **Asaltos:** se jugarán en este mapa de la base, con muros, torretas y trampas alrededor de la valla. Para la fase F.
+49. **Primer taller:** se queda en 150 madera y 50 metal.
+50. **Almacén lleno:** lo que no cabe espera en una pila junto a la puerta de la base; no se puede salir otra vez hasta hacer sitio o descartarlo. Pendiente.
 
 ## Ideas para más adelante
 
