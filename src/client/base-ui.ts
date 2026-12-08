@@ -2,11 +2,11 @@
  * Pantalla de la base principal: cada edificio en su parcela, con su nivel, lo
  * que da y lo que cuesta subirlo (se paga con lo del almacén).
  */
-import { BUILDING_MAX, BUILDING_ORDER, BUILDINGS, BUILDINGS_LATER, type BuildingId, levelIn } from '../sim/base';
+import { BUILDING_MAX, BUILDING_ORDER, BUILDINGS, BUILDINGS_LATER, type BuildingId, levelIn, RECIPES } from '../sim/base';
 import { MELEE } from '../sim/constants';
-import { ITEMS } from '../sim/items';
+import { fullDur, ITEMS } from '../sim/items';
 import type { MeleeId, Resource } from '../sim/types';
-import { type Progress, saveProgress } from './progress';
+import { type Progress, saveProgress, stashAdd } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -50,7 +50,42 @@ export function showBase(progress: Progress, onBack: () => void): void {
       c.append(el('h2', undefined, l.label), el('p', 'plot-about', `Próximamente: ${l.when}`));
       list.append(c);
     }
+    renderCraft();
     $('base-msg').textContent = msg;
+  };
+
+  /** Recetas del taller: las que pide más nivel salen apagadas con lo que falta. */
+  const renderCraft = () => {
+    const box = $('base-craft');
+    box.replaceChildren();
+    const shop = levelIn(progress.base, 'workshop');
+    if (shop < 1) {
+      box.append(el('p', 'plot-about', 'Construye el taller para fabricar vendas, munición, granadas y ropa.'));
+      return;
+    }
+    for (const r of RECIPES) {
+      const row = el('div', 'craft-row');
+      const name = `${ITEMS[r.makes.id].label}${r.makes.n > 1 ? ` ×${r.makes.n}` : ''}`;
+      row.append(el('span', 'craft-name', name));
+      const cost = el('span', 'plot-cost');
+      for (const [res, n] of Object.entries(r.cost) as [Resource, number][]) {
+        cost.append(el('span', have(progress, res) >= n ? 'cost ok' : 'cost short', `${n} ${ITEMS[res].label.toLowerCase()} (${have(progress, res)})`));
+      }
+      row.append(cost);
+      const btn = el('button', 'opt', shop >= r.workshop ? 'Fabricar' : `Taller ${r.workshop}`);
+      btn.type = 'button';
+      btn.disabled = shop < r.workshop || !canPay(progress, r.cost);
+      btn.addEventListener('click', () => {
+        if (btn.disabled) return;
+        pay(progress, r.cost);
+        stashAdd(progress.stash, { id: r.makes.id, n: r.makes.n, dur: fullDur(r.makes.id, (m) => MELEE[m].durability) });
+        saveProgress(progress);
+        msg = `Fabricado: ${name.toLowerCase()}.`;
+        render();
+      });
+      row.append(btn);
+      box.append(row);
+    }
   };
 
   const card = (id: BuildingId): HTMLElement => {

@@ -97,6 +97,14 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Huerto:** cada vez que vuelves, 2 frutas (15 madera); 3 frutas y 1 lata (25 madera, 5 metal, 3 químicos); 4 frutas y 2 latas (40 madera, 10 metal, 8 químicos).
 - Lo que producen sale en la pantalla final de la salida y va al almacén. Si mueres, no producen.
 
+## Fase D (primera parte): cómo quedó (8-12-2026)
+
+- **Fabricar en el taller** (en la pantalla «Base», debajo de las parcelas), con materiales del almacén:
+  - Taller 1: venda (3 tela); 20 balas (2 metal, 1 químicos).
+  - Taller 2: 8 cartuchos (3 metal, 1 químicos); granada (3 metal, 3 químicos); chaqueta (12 tela, 2 metal).
+  - Taller 3: 8 balas de rifle (4 metal, 2 químicos); adrenalina (4 químicos, 2 electrónica); casco (15 metal, 4 tela).
+- Lo que pide más nivel de taller sale apagado con «Taller N»; lo que falta, en rojo.
+
 ## Equipo
 
 - **2 armas** (de fuego o cuerpo a cuerpo).
@@ -139,7 +147,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **B2. Más sitios donde rebuscar (hecha, 8-12-2026).** Armarios, estanterías, televisiones, sofás, máquinas, árboles frutales y casas derrumbadas, cada uno con su tiempo y su ruido; cajas de madera que se abren a golpes y de metal que hay que forzar.
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
-- **D. Fabricar.** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
+- **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
 - **E. Más zonas.** Hospital, comisaría, granja y polígono, cada una con su peligro y su botín.
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.

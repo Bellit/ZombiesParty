@@ -256,6 +256,16 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 42. **Almacén:** ¿qué debería dar? Ideas: más casillas en el bolsillo seguro, o un límite de espacio en el almacén que el edificio sube.
 43. **Costes de los edificios:** ¿se dejan y se ajustan al jugar?
 
+## Fase D, primera parte: fabricar en el taller (8-12-2026)
+
+### Hecho
+- 8 recetas en el taller (vendas, munición, granadas, chaqueta, casco, adrenalina) según su nivel. Detalles en GDD-EXTRACCION.md.
+
+### Dudas (lo decidí yo para avanzar; se puede cambiar)
+44. **Dónde se fabrica cada cosa:** todo va al taller por ahora. ¿Pasamos las vendas y la adrenalina a la zona médica, y la munición y las armas a una armería?
+45. **Fabricar armas:** todavía no se puede (solo munición). ¿Las armas se fabrican, o solo se encuentran?
+46. **Fabricar tarda:** ahora es al momento. ¿Mejor que tarde una o varias salidas?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -77,3 +77,24 @@ export function production(b: BaseLevels): { from: BuildingId; id: ItemId; n: nu
   }
   return out;
 }
+
+// ---------------------------------------------------------------- fabricar (fase D)
+
+export interface Recipe {
+  makes: { id: ItemId; n: number };
+  cost: Partial<Record<Resource, number>>;
+  /** Nivel del taller que hace falta. */
+  workshop: number;
+}
+
+/** Lo que se fabrica en el taller con materiales del almacén. */
+export const RECIPES: Recipe[] = [
+  { makes: { id: 'bandage', n: 1 }, cost: { cloth: 3 }, workshop: 1 },
+  { makes: { id: 'ammo', n: 20 }, cost: { metal: 2, chemicals: 1 }, workshop: 1 },
+  { makes: { id: 'shells', n: 8 }, cost: { metal: 3, chemicals: 1 }, workshop: 2 },
+  { makes: { id: 'grenade', n: 1 }, cost: { metal: 3, chemicals: 3 }, workshop: 2 },
+  { makes: { id: 'jacket', n: 1 }, cost: { cloth: 12, metal: 2 }, workshop: 2 },
+  { makes: { id: 'rifleAmmo', n: 8 }, cost: { metal: 4, chemicals: 2 }, workshop: 3 },
+  { makes: { id: 'adrenaline', n: 1 }, cost: { chemicals: 4, parts: 2 }, workshop: 3 },
+  { makes: { id: 'helmet', n: 1 }, cost: { metal: 15, cloth: 4 }, workshop: 3 },
+];

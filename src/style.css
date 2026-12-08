@@ -1375,3 +1375,33 @@ button.loot-row:focus-visible {
   padding: 4px 12px;
   font-size: 0.95rem;
 }
+
+.craft-title {
+  margin: 14px 0 6px;
+  color: var(--accent);
+  font-size: 1.3rem;
+}
+
+.base-craft {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 6px 14px;
+}
+
+.craft-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 8px;
+  padding: 6px 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.craft-row .plot-cost {
+  grid-column: 1;
+}
+
+.craft-row .opt {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}
