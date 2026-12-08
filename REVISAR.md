@@ -117,9 +117,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - **Construir en cualquier planta:** el cursor apunta al suelo de la planta en la que estás. En la escalera y en el hueco de la escalera no se puede.
 - **Vista por plantas:** desde fuera se ve el edificio entero con su azotea. Al entrar desaparece la azotea y las plantas de encima de la tuya; desde arriba ves la planta de abajo por el hueco de la escalera, y la calle.
 
-### Dudas
-19. **Lo de otras plantas:** los zombies de las plantas de encima no se ven hasta que subes. ¿Algún aviso (por ejemplo, un icono en el borde) de que hay zombies arriba?
-20. **Escaleras tapadas:** ahora no se puede construir en la escalera, pero sí justo arriba o abajo. ¿Basta, o quieres poder poner una barricada en el propio tramo?
+### Decisiones (repasadas el 8-12-2026)
+19. **Zombies de otras plantas:** sin aviso; no se ven hasta que subes.
+20. **Escaleras:** no se construye en el tramo; se tapan con una barricada arriba o al pie de la escalera.
 
 ## Ideas para más adelante
 
