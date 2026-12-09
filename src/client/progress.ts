@@ -86,6 +86,125 @@ export interface Stash {
   blueprints: BuildKind[];
   /** Planos de armas aprendidos (se fabrican en la armería). */
   plans: PlanId[];
+  /**
+   * Cómo está colocado en casillas (lo ordena el jugador: mover, juntar, separar).
+   * Lo que manda son items y gear; la rejilla se ajusta a ellos con syncGrid.
+   */
+  grid?: (ItemStack | null)[];
+}
+
+/**
+ * Ajusta la rejilla a lo que hay guardado: quita lo que ya no está (de las últimas
+ * casillas), añade lo nuevo (primero a las pilas a medias, luego a huecos) y deja
+ * al menos cap casillas. Devuelve la rejilla.
+ */
+export function syncGrid(s: Stash, cap = 0): (ItemStack | null)[] {
+  const grid = (s.grid ??= []);
+  const left = new Map<ItemId, number>();
+  for (const [id, n] of Object.entries(s.items) as [ItemId, number][]) if (n > 0) left.set(id, n);
+  const gear = s.gear.map((g) => ({ g, used: false }));
+  // Lo que ya está colocado y sigue existiendo se queda donde está.
+  for (let i = 0; i < grid.length; i++) {
+    const c = grid[i];
+    if (!c) continue;
+    if (!ITEMS[c.id]) {
+      grid[i] = null;
+      continue;
+    }
+    if (c.dur !== undefined) {
+      const hit = gear.find((x) => !x.used && x.g.id === c.id && x.g.dur === c.dur) ?? gear.find((x) => !x.used && x.g.id === c.id);
+      if (hit) {
+        hit.used = true;
+        grid[i] = { id: c.id, n: 1, dur: hit.g.dur };
+      } else grid[i] = null;
+      continue;
+    }
+    const have = left.get(c.id) ?? 0;
+    const k = Math.min(c.n, have, ITEMS[c.id].stack);
+    if (k <= 0) grid[i] = null;
+    else {
+      grid[i] = { id: c.id, n: k };
+      left.set(c.id, have - k);
+    }
+  }
+  const empty = () => {
+    let i = grid.indexOf(null);
+    if (i < 0) {
+      grid.push(null);
+      i = grid.length - 1;
+    }
+    return i;
+  };
+  // Lo nuevo: completar pilas a medias y luego huecos.
+  for (const [id, n0] of left) {
+    let n = n0;
+    const st = ITEMS[id].stack;
+    for (const c of grid) {
+      if (n <= 0) break;
+      if (c && c.id === id && c.dur === undefined && c.n < st) {
+        const k = Math.min(n, st - c.n);
+        c.n += k;
+        n -= k;
+      }
+    }
+    while (n > 0) {
+      const k = Math.min(n, st);
+      grid[empty()] = { id, n: k };
+      n -= k;
+    }
+  }
+  for (const x of gear) if (!x.used) grid[empty()] = { id: x.g.id, n: 1, dur: x.g.dur };
+  // Al menos cap casillas; las vacías de más al final se quitan.
+  while (grid.length < cap) grid.push(null);
+  while (grid.length > cap && grid[grid.length - 1] === null) grid.pop();
+  return grid;
+}
+
+/** Mueve la casilla a a la b: si está vacía, la pone ahí; si es lo mismo, lo junta; si no, se cambian. */
+export function gridMove(s: Stash, a: number, b: number, cap: number): void {
+  const grid = syncGrid(s, cap);
+  const x = grid[a];
+  const y = grid[b];
+  if (!x || a === b || b < 0 || b >= grid.length) return;
+  if (y && y.id === x.id && x.dur === undefined && y.dur === undefined) {
+    const k = Math.min(x.n, ITEMS[x.id].stack - y.n);
+    y.n += k;
+    x.n -= k;
+    if (x.n <= 0) grid[a] = null;
+    return;
+  }
+  grid[b] = x;
+  grid[a] = y;
+}
+
+/** Separa k de la casilla a en la casilla vacía b (o en el primer hueco). Devuelve si pudo. */
+export function gridSplit(s: Stash, a: number, k: number, cap: number, b = -1): boolean {
+  const grid = syncGrid(s, cap);
+  const x = grid[a];
+  if (!x || x.dur !== undefined || k <= 0 || k >= x.n) return false;
+  const to = b >= 0 && b < grid.length && !grid[b] ? b : grid.indexOf(null);
+  if (to < 0 || to >= cap) return false;
+  grid[to] = { id: x.id, n: k };
+  x.n -= k;
+  return true;
+}
+
+/** Quita k de la casilla a (del almacén de verdad y de la rejilla). Devuelve lo que era. */
+export function gridRemove(s: Stash, a: number, k: number, cap: number): ItemStack | null {
+  const grid = syncGrid(s, cap);
+  const x = grid[a];
+  if (!x || k <= 0) return null;
+  if (x.dur !== undefined) {
+    const i = s.gear.findIndex((g) => g.id === x.id && g.dur === x.dur);
+    if (i >= 0) s.gear.splice(i, 1);
+    grid[a] = null;
+    return { ...x };
+  }
+  const n = Math.min(k, x.n);
+  x.n -= n;
+  if (x.n <= 0) grid[a] = null;
+  stashTake(s, x.id, n);
+  return { id: x.id, n };
 }
 
 export function emptyStash(): Stash {
@@ -94,19 +213,19 @@ export function emptyStash(): Stash {
 
 /** Casillas que ocupa lo guardado: cada pila llena o empezada, y cada objeto con desgaste. */
 export function stashUsed(s: Stash): number {
-  let n = s.gear.length;
-  for (const [id, k] of Object.entries(s.items) as [ItemId, number][]) n += Math.ceil(k / ITEMS[id].stack);
-  return n;
+  return syncGrid(s).filter((c) => c !== null).length;
 }
 
 /** Cuántos de ese objeto caben aún en un almacén de cap casillas. */
 export function stashRoom(s: Stash, it: ItemStack, cap: number): number {
   if (ITEMS[it.id].kind === 'plan') return it.n;
-  const free = cap - stashUsed(s);
+  const grid = syncGrid(s, cap);
+  const free = cap - grid.filter((c) => c !== null).length;
   if (it.dur !== undefined) return Math.max(0, Math.min(it.n, free));
-  const have = s.items[it.id] ?? 0;
   const st = ITEMS[it.id].stack;
-  const loose = have % st ? st - (have % st) : 0;
+  // Lo que falta en las pilas a medias de ese objeto, más los huecos.
+  let loose = 0;
+  for (const c of grid) if (c && c.id === it.id && c.dur === undefined) loose += st - c.n;
   return Math.max(0, Math.min(it.n, loose + Math.max(0, free) * st));
 }
 
@@ -151,6 +270,23 @@ export function addHaul(s: Stash, h: Haul, cap = Infinity): ItemStack[] {
   }
   for (const b of h.blueprints) if (!s.blueprints.includes(b)) s.blueprints.push(b);
   return lost;
+}
+
+/** Desmonta k trastos de la casilla a. Devuelve los materiales obtenidos (o null). */
+export function dismantleCell(s: Stash, a: number, k: number, bonus: number, cap: number): Partial<Record<Resource, number>> | null {
+  const x = syncGrid(s, cap)[a];
+  const base = x ? ITEMS[x.id].parts : undefined;
+  if (!x || !base) return null;
+  const got = gridRemove(s, a, k, cap);
+  if (!got) return null;
+  const first = Object.keys(base)[0] as Resource;
+  const out: Partial<Record<Resource, number>> = {};
+  for (const [r, n] of Object.entries(base) as [Resource, number][]) {
+    const total = (n + (r === first ? bonus : 0)) * got.n;
+    out[r] = total;
+    s.items[r] = (s.items[r] ?? 0) + total;
+  }
+  return out;
 }
 
 /** Desmonta un trasto del almacén: lo quita y suma sus materiales. Devuelve lo obtenido. */

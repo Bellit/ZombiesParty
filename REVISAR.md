@@ -323,6 +323,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026, a petición del jugador)
 - Nombre nuevo: **Scavenger Z**. Letra nueva: Jersey 15 en los títulos y Chakra Petch en textos, menús y números (VT323 se leía mal).
 - El desgaste en el almacén sale en porcentaje («Hacha 72 %»), como en la mochila.
+- El almacén de la base va por casillas: arrastrar para mover o juntar, separar una parte de una pila y tirar o desmontar solo esa parte; botón «Ordenar por tipos». La mesa de trabajo deja elegir cuántos desmontar. El título «Scavenger Z» vuelve a verse como antes.
+- Más adelante: vender o cambiar lo que sobra por otros materiales (pensar una historia para eso).
 - Zombi chillón: al verte coge aire y aúlla; llama a 4 corredores que vienen a la carrera. Si lo matas antes, no aúlla.
 
 ### Hecho (9-12-2026, a petición del jugador)

@@ -116,7 +116,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 }
 
 /** Una casilla: icono, número y barra de desgaste. */
-function slot(s: ItemStack | null, key?: string): HTMLButtonElement {
+export function slot(s: ItemStack | null, key?: string): HTMLButtonElement {
   const b = el('button', 'slot');
   b.type = 'button';
   if (key) b.append(el('kbd', 'slot-key', key));
