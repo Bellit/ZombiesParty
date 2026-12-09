@@ -166,12 +166,16 @@ export function buildMilitaryMap(): MapDef {
       place(x, y0 + 5, x % 2 ? 'wardrobe' : 'furniture');
     }
     place(29, y0 + 3, 'chest');
+    // Taquillas cerradas y la caja de munición de cada compañía.
+    place(14, y0 + 3, 'metalCrate');
+    place(26, y0 + 3, 'ammoBox');
   }
   // ---- Comandancia.
   for (const [x, y] of [[42, 15], [45, 15], [47, 22]]) place(x, y, 'machine'); // radios
   place(46, 17, 'furniture');
   for (const [x, y] of [[52, 16], [55, 16], [52, 21], [55, 21]]) place(x, y, 'furniture');
   place(57, 24, 'chest');
+  place(44, 22, 'metalCrate');
   place(51, 24, 'tv');
   for (const [x, y] of [[43, 16], [48, 16], [54, 15]]) place(x, y, 'furniture', 1);
   place(56, 17, 'chest', 1);
@@ -193,13 +197,17 @@ export function buildMilitaryMap(): MapDef {
   for (const [x, y] of [[24, 44], [24, 52]]) place(x, y, 'van');
   place(28, 55, 'wreck');
   for (const [x, y] of [[29, 42], [29, 43], [14, 56]]) place(x, y, 'barrel');
-  for (const [x, y] of [[21, 56], [25, 56], [14, 41]]) place(x, y, 'metalCrate');
+  for (const [x, y] of [[21, 56], [25, 56], [14, 41], [28, 51]]) place(x, y, 'metalCrate');
+  for (const [x, y] of [[20, 41], [26, 41], [14, 50]]) place(x, y, 'ammoBox');
+  place(29, 56, 'chest');
   scatterIn(hangar, 'scrap', 3);
   scatterIn(hangar, 'crate', 2);
   // ---- Arsenal: cajas de munición en fila y cajas metálicas.
   for (const x of [42, 44, 46, 48, 50]) place(x, 43, 'ammoBox');
   for (const x of [42, 45, 48]) place(x, 46, 'metalCrate');
+  for (const x of [41, 43, 47, 49]) place(x, 45, 'ammoBox');
   place(50, 46, 'chest');
+  place(50, 41, 'ammoBox');
   // ---- Búnker (a oscuras): pasillo con cajas; al este, la sala de mando.
   for (const [x, y] of [[46, 51], [48, 51], [46, 57], [49, 57]]) place(x, y, 'metalCrate');
   place(50, 54, 'barrel');

@@ -284,7 +284,7 @@ export class World {
       if (!this.blocks(x, y, 0, 'zombie') && !this.objects.has(this.idx(x, y, 0))) spots.push({ x: x + 0.5, y: y + 0.5 });
     }
     const ok = spots.filter((s) => Math.hypot(s.x - entry.x, s.y - entry.y) > 18);
-    for (let i = 0; i < RAID.startWanderers && ok.length > 0; i++) {
+    for (let i = 0; i < (this.zone.crowd?.start ?? RAID.startWanderers) && ok.length > 0; i++) {
       const s = ok.splice(Math.floor(this.rng.next() * ok.length), 1)[0];
       this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), false);
     }
@@ -1183,7 +1183,7 @@ export class World {
       if (minute > this.minute) {
         this.minute = minute;
         this.wave = Math.min(6, 1 + minute);
-        for (let i = 0; i < RAID.perMinute && this.zombies.length < RAID.maxZombies; i++) {
+        for (let i = 0; i < (this.zone.crowd?.perMinute ?? RAID.perMinute) && this.zombies.length < RAID.maxZombies; i++) {
           const s = this.hiddenSpot();
           if (s) this.spawnZombie(s.x, s.y, false, this.pickKind());
         }

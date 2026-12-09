@@ -159,6 +159,16 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Equilibrio (9-12-2026)
+
+Medido sin navegador (todo rebuscado en una salida, media de 4 mapas; zombis en 4 minutos quieto en la entrada).
+
+- **Zombis por zona** (al empezar / nuevos por minuto): pueblo y granja 16/3; polígono y comisaría 18/3; hospital 20/3; centro comercial 24/4; base militar 24/4 con el doble de corredores. La base militar pasa a ser la más dura (hasta 47 zombis a la vez).
+- **Base militar:** más cajas de munición, cajas metálicas y cofres (arsenal, hangar, cuarteles, comandancia) y más munición extra: de unas 2000 a unas 3000 balas equivalentes por salida completa.
+- **Planos en el polígono:** la palanca y el martillo salían en camiones y chatarra (unos 24 planos por salida completa); ahora casi no salen ahí. Quedan unos 9, sobre todo de las cajas metálicas.
+- **Katana:** golpe cada 0,34 s (antes 0,28): 162 de daño por segundo en vez de 196.
+- **Comida:** el centro comercial baja de 283 a 161 y la granja sube de 62 a 97 (algo más de comida y fruta extra).
+
 ## Mapa de zonas, versión 2 (9-12-2026)
 
 - **Papel más real:** pliegues de doblarlo, bordes gastados, grano, mancha de café, cuadrícula de coordenadas (A–H, 1–5), bosques sombreados a lápiz, curvas de nivel y trazos algo temblones.

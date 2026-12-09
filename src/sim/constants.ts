@@ -112,7 +112,7 @@ export const MELEE: Record<MeleeId, MeleeDef> = {
   /** Lento; deja aturdidos a los que golpea. */
   hammer: { label: 'Martillo', damage: 50, cooldown: 0.75, range: 1.15, arc: Math.PI * 0.5, knockback: 0.7, objects: 1.4, durability: 90, repairCost: { metal: 1, wood: 1 } },
   /** Rápida y fuerte, pero se gasta antes. */
-  katana: { label: 'Katana', damage: 55, cooldown: 0.28, range: 1.35, arc: Math.PI * 0.8, knockback: 0.3, objects: 0.8, durability: 45, repairCost: { metal: 2, parts: 1 } },
+  katana: { label: 'Katana', damage: 55, cooldown: 0.34, range: 1.35, arc: Math.PI * 0.8, knockback: 0.3, objects: 0.8, durability: 45, repairCost: { metal: 2, parts: 1 } },
 };
 
 /** Probabilidad de que un cofre tenga un arma que aún no tienes. */
@@ -885,8 +885,8 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'food', min: 1, max: 1, chance: 0.1 },
   ],
   truck: [
-    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.06 },
-    { item: 'plan_hammer', min: 1, max: 1, chance: 0.04 },
+    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.012 },
+    { item: 'plan_hammer', min: 1, max: 1, chance: 0.008 },
     { item: 'food', min: 1, max: 2, chance: 0.3 },
     { item: 'cloth', min: 2, max: 4, chance: 0.3 },
     { item: 'tools', min: 1, max: 1, chance: 0.08 },
@@ -922,8 +922,9 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'gun_revolver', min: 1, max: 1, chance: 0.03 },
   ],
   wreck: [
-    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.05 },
-    { item: 'melee_crowbar', min: 1, max: 1, chance: 0.03 },
+    // En el polígono hay cientos de chatarras: muy de vez en cuando.
+    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.002 },
+    { item: 'melee_crowbar', min: 1, max: 1, chance: 0.002 },
     { item: 'pipe', min: 1, max: 1, chance: 0.3 },
     { item: 'battery', min: 1, max: 1, chance: 0.2 },
     { item: 'tools', min: 1, max: 1, chance: 0.08 },

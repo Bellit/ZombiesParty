@@ -42,6 +42,8 @@ export interface ZoneDef {
   pos: { x: number; y: number };
   /** Lo peligrosa que es, de 1 a 5 (calaveras en la ficha). */
   threat: number;
+  /** Zombis al empezar y nuevos cada minuto (si no, los de siempre: 16 y 3). */
+  crowd?: { start: number; perMinute: number };
 }
 
 export const ZONES: Record<ZoneId, ZoneDef> = {
@@ -70,9 +72,9 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     story: FARM_STORY,
     kinds: { runner: 3 },
     extra: [
-      { item: 'food', chance: 0.2, min: 1, max: 1 },
+      { item: 'food', chance: 0.3, min: 1, max: 2 },
       { item: 'cloth', chance: 0.25, min: 1, max: 3 },
-      { item: 'fruit', chance: 0.15, min: 1, max: 2 },
+      { item: 'fruit', chance: 0.3, min: 1, max: 2 },
     ],
     pos: { x: 16, y: 32 },
     threat: 1,
@@ -94,6 +96,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ],
     pos: { x: 44, y: 22 },
     threat: 2,
+    crowd: { start: 18, perMinute: 3 },
   },
   comisaria: {
     label: 'La comisaría central',
@@ -113,6 +116,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ],
     pos: { x: 66, y: 36 },
     threat: 3,
+    crowd: { start: 18, perMinute: 3 },
   },
   hospital: {
     label: 'El hospital',
@@ -131,6 +135,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     ],
     pos: { x: 54, y: 74 },
     threat: 3,
+    crowd: { start: 20, perMinute: 3 },
   },
   centro: {
     label: 'El centro comercial',
@@ -143,13 +148,14 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     story: MALL_STORY,
     kinds: { walker: 1.5, runner: 2.5, exploder: 1.5 },
     extra: [
-      { item: 'food', chance: 0.2, min: 1, max: 2 },
+      { item: 'food', chance: 0.06, min: 1, max: 1 },
       { item: 'cloth', chance: 0.25, min: 1, max: 3 },
-      { item: 'fruit', chance: 0.1, min: 1, max: 2 },
+      { item: 'fruit', chance: 0.03, min: 1, max: 1 },
       { item: 'parts', chance: 0.1, min: 1, max: 2 },
     ],
     pos: { x: 80, y: 76 },
     threat: 4,
+    crowd: { start: 24, perMinute: 4 },
   },
   militar: {
     label: 'La base militar',
@@ -160,17 +166,18 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     build: buildMilitaryMap,
     missions: MILITARY_MISSIONS,
     story: MILITARY_STORY,
-    kinds: { brute: 2, runner: 1.5 },
+    kinds: { brute: 2, runner: 3 },
     armored: { walker: 1.5, runner: 1.4, brute: 1.6 },
     extra: [
-      { item: 'ammo', chance: 0.3, min: 4, max: 10 },
-      { item: 'rifleAmmo', chance: 0.12, min: 2, max: 4 },
+      { item: 'ammo', chance: 0.4, min: 6, max: 12 },
+      { item: 'rifleAmmo', chance: 0.18, min: 2, max: 5 },
       { item: 'shells', chance: 0.12, min: 1, max: 3 },
       { item: 'grenade', chance: 0.03, min: 1, max: 1 },
       { item: 'bolts', chance: 0.05, min: 1, max: 3 },
     ],
     pos: { x: 86, y: 22 },
     threat: 5,
+    crowd: { start: 24, perMinute: 4 },
   },
 };
 

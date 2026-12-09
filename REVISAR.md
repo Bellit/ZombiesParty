@@ -395,6 +395,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Papel más real, cerradas tapadas con papel y sello, X en las terminadas y rayitas de salidas, ficha de cartulina al lado del mapa, y movimiento (chinchetas, zoom, hilo al abrir).
 
 ### Dudas nuevas
+92. **Siguiente:** pulir lo que hay. 94. **Por dónde:** equilibrio. Aplicado: menos planos en el polígono, más botín en la base militar, más zombis en las zonas duras, katana más lenta y menos comida en el centro comercial (detalle en el GDD).
+95. **Duda:** el polígono sigue dando muchos planos de escopeta, rifle y subfusil (35 cajas metálicas por mapa). ¿Bajarlo también, o que el polígono sea «la zona de los planos»?
 93. **Más cosas en el corcho:** sí: polaroid de la zona elegida, pósits (historia y asalto), recorte de periódico y rescatados. Hecho.
 92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
 
