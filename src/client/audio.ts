@@ -678,6 +678,19 @@ const SFX = {
     a.tone(o, 'sine', 55, 36, t + 0.18, 0.14, 0.5);
     return 0.35;
   },
+  /** Sacar el cargador (clic metálico seco). */
+  reload: (a, t, o) => {
+    a.noise(o, t, 0.04, 0.4, 'bandpass', 2600, 1800, 3);
+    a.tone(o, 'square', 900, 500, t, 0.03, 0.12);
+    return 0.06;
+  },
+  /** Meter el cargador y montar el arma. */
+  reloadDone: (a, t, o) => {
+    a.noise(o, t, 0.05, 0.45, 'bandpass', 1800, 1200, 3);
+    a.tone(o, 'square', 600, 300, t, 0.04, 0.15);
+    a.noise(o, t + 0.09, 0.05, 0.5, 'bandpass', 3200, 2400, 3);
+    return 0.16;
+  },
   /** Chincheta clavándose en el corcho. */
   pin: (a, t, o) => {
     a.noise(o, t, 0.05, 0.5, 'bandpass', 1400, 900, 2);

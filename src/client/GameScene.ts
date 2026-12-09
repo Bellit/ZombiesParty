@@ -44,7 +44,7 @@ import { OWN_VEHICLES } from '../sim/garage';
 import { FEAST_HP } from '../sim/base';
 import type { MeleeId, Resource } from '../sim/types';
 import { stashTake } from './progress';
-import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin } from './held';
+import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin, TWO_HANDS } from './held';
 import { bagInfo, bagMaxWeight, bagRows, bagWeight } from '../sim/items';
 import { SHIRT_COLORS } from '../sim/characters';
 
@@ -740,8 +740,11 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-TAB', () => {
       if (this.playing && this.world.raiding) this.hud.bag.toggle();
     });
+    // R: con lo rebuscado abierto, coger todo; si no, recargar.
     kb.on('keydown-R', () => {
-      if (this.playing) this.hud.bag.takeAll();
+      if (!this.playing) return;
+      if (this.hud.bag.lootCell !== null) this.hud.bag.takeAll();
+      else this.pendingReload = true;
     });
     this.hud.bag.onFail = (msg) => this.hud.toast(msg);
     this.hud.bag.onOp = (op) => {
@@ -861,9 +864,10 @@ export class GameScene extends Phaser.Scene {
 
   private pendingHand = false;
   private pendingGrenade = false;
+  private pendingReload = false;
 
   /** Lee y borra una acción de un solo tick. */
-  private takeFlag(k: 'pendingHand' | 'pendingGrenade'): boolean {
+  private takeFlag(k: 'pendingHand' | 'pendingGrenade' | 'pendingReload'): boolean {
     const v = this[k];
     this[k] = false;
     return v;
@@ -907,6 +911,7 @@ export class GameScene extends Phaser.Scene {
       switchGun: this.takeSwitch(),
       toggleHand: this.takeFlag('pendingHand'),
       grenade: this.takeFlag('pendingGrenade'),
+      reload: this.takeFlag('pendingReload'),
       switchMelee: meleeAction === 'switch',
       dropMelee: meleeAction === 'drop',
       vehicle: this.takeVehicle(),
@@ -1176,6 +1181,14 @@ export class GameScene extends Phaser.Scene {
         if (e.hit) this.emitters.spark.explode(3, b.x, b.y - GUN_HEIGHT);
         break;
       }
+      case 'shove':
+        this.sfx('swing', e.x, e.y, e.l);
+        this.swingAt.set(e.playerId, -this.time.now);
+        if (e.hit) this.cameras.main.shake(60, 0.002);
+        break;
+      case 'reload':
+        if (e.playerId === this.localId) sound.play(e.done ? 'reloadDone' : 'reload');
+        break;
       case 'melee':
         this.sfx('swing', e.x, e.y, e.l);
         this.swings.push({ x: e.x, y: e.y, l: e.l, angle: e.angle, ttl: 0.14, weapon: e.weapon });
@@ -1941,19 +1954,31 @@ export class GameScene extends Phaser.Scene {
         if (melee && m) {
           key = heldMeleeKey(this, m.weapon, shirt);
           // Levantada en reposo; al golpear barre de arriba abajo.
-          const k = (this.time.now - (this.swingAt.get(p.id) ?? -1e9)) / 180;
+          const at = this.swingAt.get(p.id) ?? -1e9;
+        const k = at > 0 ? (this.time.now - at) / 180 : 99;
           const lift = k < 1 ? -1.4 + 2.3 * Math.sin((k * Math.PI) / 2) : -0.8;
           angle += left ? -lift : lift;
         } else {
           key = heldGunKey(this, p.gun, shirt);
+          // Recargando: el arma baja un poco.
+          if (p.reloading) angle += left ? -0.7 : 0.7;
         }
+        // Empujón: el arma sale hacia delante y vuelve.
+        const sh = this.swingAt.get(p.id) ?? 0;
+        const sk = sh < 0 ? (this.time.now + sh) / 160 : 99;
+        const thrust = sk < 1 ? Math.sin(sk * Math.PI) * 6 : 0;
         const show = (!this.buildMode || p.id !== this.localId) && !(melee && !m);
+        // Con algo en la mano, ese brazo va con el arma: el cuerpo se pinta sin él (sin los dos si es a dos manos).
+        if (show) {
+          const two = !melee && TWO_HANDS.includes(p.gun);
+          v.body.setTexture((two ? v.keys!.walkNone : v.keys!.walkOne)[frame]);
+        }
         if (v.gun.texture.key !== key) v.gun.setTexture(key);
         const [ox, oy] = heldOrigin(key);
         v.gun
           .setVisible(show)
           .setOrigin(ox, oy)
-          .setPosition(s.x + (left ? -2 : 2), s.y - GUN_HEIGHT - 2 + bob)
+          .setPosition(s.x + (left ? -2 : 2) + Math.cos(angle) * thrust, s.y - GUN_HEIGHT - 2 + bob + Math.sin(angle) * thrust)
           .setRotation(angle)
           .setFlipY(left)
           .setDepth(depth + (sdy < 0 ? -0.5 : 0.5));
@@ -2394,6 +2419,11 @@ export class GameScene extends Phaser.Scene {
       const s = this.scr(p.x, p.y, p.level);
       bar(s.x, s.y - 52, 34, p.search.t / p.search.total, 0x8fbaff);
       return;
+    }
+    // Recargando: barra amarilla.
+    if (p.reloading) {
+      const s = this.scr(p.x, p.y, p.level);
+      bar(s.x, s.y - 52, 28, 1 - p.reloading.t / p.reloading.total, 0xe6c84a);
     }
     // Comiendo, vendándote o desmontando algo: la barra en naranja.
     if (p.using && p.using.total > 0.2) {

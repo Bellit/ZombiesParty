@@ -16,7 +16,7 @@ const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
 const OUT = hex(OUTLINE);
 
 /** Armas de fuego que se cogen con las dos manos. */
-const TWO_HANDS: GunId[] = ['shotgun', 'rifle', 'smg', 'crossbow'];
+export const TWO_HANDS: GunId[] = ['shotgun', 'rifle', 'smg', 'crossbow'];
 
 /** Dónde cae el centro de giro (el hombro) en cada textura: origen x, y (0–1). */
 const ORIGIN = new Map<string, [number, number]>();

@@ -4,6 +4,7 @@
  */
 
 import { QUIET, rank, type SkillId, type Skills } from './skills';
+import type { GunUps } from './constants';
 export type CharacterId = 'survivor' | 'police' | 'carpenter' | 'mechanic' | 'athlete' | 'medic';
 export const CHARACTER_ORDER: CharacterId[] = ['survivor', 'police', 'carpenter', 'mechanic', 'athlete', 'medic'];
 
@@ -34,6 +35,8 @@ export interface Mods {
   medic: number;
   /** Nivel de Manitas: desmontar durante la salida. */
   tinker: number;
+  /** Nivel de Empujón (0–3). */
+  shove: number;
 }
 
 export const BASE_MODS: Mods = {
@@ -50,6 +53,7 @@ export const BASE_MODS: Mods = {
   quiet: 1,
   medic: 1,
   tinker: 0,
+  shove: 0,
 };
 
 // ---------------------------------------------------------------- aspecto
@@ -187,6 +191,8 @@ export interface Loadout {
   look: Look;
   /** Habilidades ganadas con la experiencia (solo cuentan en las salidas). */
   skills?: Skills;
+  /** Mejoras de las armas de fuego hechas en la armería. */
+  gunUps?: GunUps;
 }
 
 export const DEFAULT_LOADOUT: Loadout = {
@@ -210,6 +216,7 @@ export function modsFor(l: Loadout, raid = false): Mods {
     m.hp += 10 * sk('tough');
     m.medic = 1 + 0.2 * sk('medic');
     m.tinker = sk('tinker');
+    m.shove = sk('shove');
   }
   return m;
 }

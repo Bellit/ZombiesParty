@@ -153,6 +153,14 @@ export interface PlayerState {
   meleeSlot: number;
   /** Lo que lleva en la mano: el arma de fuego o la de cuerpo a cuerpo (clic izquierdo usa esta). */
   hand: 'gun' | 'melee';
+  /** Balas en el cargador de cada arma (sin poner: lleno). Nunca más que la munición que lleva. */
+  mag: Partial<Record<GunId, number>>;
+  /** Recargando: arma, tiempo que queda y total. */
+  reloading: { gun: GunId; t: number; total: number } | null;
+  /** Mejoras de armas de la armería. */
+  gunUps: import('./constants').GunUps;
+  /** Espera del empujón. */
+  shoveCd: number;
   fireCd: number;
   meleeCd: number;
   alive: boolean;
@@ -363,6 +371,8 @@ export interface PlayerInput {
   toggleHand?: boolean;
   /** Lanzar una granada hacia donde apunta (clic derecho; un solo tick). */
   grenade?: boolean;
+  /** Recargar el arma de fuego (R; un solo tick). */
+  reload?: boolean;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
   /** Subir o bajar del vehículo (pulsar E sin mantener; acción de un solo tick). */
@@ -428,6 +438,8 @@ export interface RaidState {
 export type GameEvent =
   | { type: 'shot'; playerId: string; x0: number; y0: number; x1: number; y1: number; l: number; hit: boolean }
   | { type: 'melee'; playerId: string; x: number; y: number; l: number; angle: number; weapon: MeleeId }
+  | { type: 'shove'; playerId: string; x: number; y: number; l: number; angle: number; hit: boolean }
+  | { type: 'reload'; playerId: string; gun: GunId; done: boolean }
   | { type: 'zombieHit'; x: number; y: number; l: number }
   | { type: 'zombieDied'; x: number; y: number; l: number; kind: ZombieKind; by: KillSource }
   | { type: 'explosion'; x: number; y: number; l: number; r: number }

@@ -30,6 +30,8 @@ import {
   BOLT_RECOVER,
   ammoGun,
   GUNS,
+  gunStats,
+  SHOVE,
   MELEE,
   canAfford,
   costLabel,
@@ -658,6 +660,10 @@ export class World {
       melees: [{ weapon: 'bat', dur: 0 }],
       meleeSlot: 0,
       hand: 'gun',
+      mag: {},
+      reloading: null,
+      gunUps: loadout.gunUps ?? {},
+      shoveCd: 0,
       fireCd: 0,
       meleeCd: 0,
       alive: true,
@@ -1542,6 +1548,7 @@ export class World {
   private updatePlayer(p: PlayerState, input: PlayerInput, dt: number): void {
     if (!p.alive) return;
     p.fireCd = Math.max(0, p.fireCd - dt);
+    p.shoveCd = Math.max(0, p.shoveCd - dt);
     p.meleeCd = Math.max(0, p.meleeCd - dt);
     p.hurtTimer = Math.max(0, p.hurtTimer - dt);
     p.fullCd = Math.max(0, p.fullCd - dt);
@@ -1606,13 +1613,23 @@ export class World {
     // Clic izquierdo: dispara o golpea según lo que haya en la mano; espacio, golpe rápido siempre.
     const melee = p.hand === 'melee' || p.guns.length === 0;
     const fire = input.shoot && !melee;
-    const swing = input.melee || (input.shoot && melee);
+    const swing = (input.melee && melee) || (input.shoot && melee);
+    // Espacio con el arma de fuego en la mano: empujón con el arma.
+    const shove = input.melee && !melee && !input.action;
     if (input.dropMelee) this.dropMelee(p);
+    // Recarga: se corta si cambias de arma o de mano.
+    if (p.reloading && (p.reloading.gun !== p.gun || melee)) p.reloading = null;
+    if (input.reload && !melee) this.startReload(p);
+    this.updateReload(p, dt);
     if (input.action) {
       this.applyAction(p, input.action);
-    } else if (fire && p.fireCd === 0) {
-      if (p.ammo[ammoGun(p.gun)] > 0) {
+    } else if (fire && p.fireCd === 0 && !p.reloading) {
+      if (this.loaded(p, p.gun) > 0) {
         this.shoot(p);
+        // Cargador vacío y quedan balas: recarga sola.
+        if (this.loaded(p, p.gun) === 0) this.startReload(p);
+      } else if (p.ammo[ammoGun(p.gun)] > 0) {
+        this.startReload(p);
       } else {
         p.fireCd = 0.6;
         const other = p.guns.some((g) => g !== p.gun && p.ammo[ammoGun(g)] > 0);
@@ -1624,8 +1641,9 @@ export class World {
       }
     }
     if (swing && p.meleeCd === 0 && !input.action) this.melee(p);
+    if (shove && p.shoveCd === 0) this.shove(p);
     // Disparar o golpear corta lo que estuvieras usando (vendarte, comer...).
-    if (p.using && (fire || swing)) p.using = null;
+    if (p.using && (fire || swing || shove)) p.using = null;
     this.updateSearch(p, input.search, dt);
   }
 
@@ -2285,11 +2303,70 @@ export class World {
       this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Desafío: solo cuerpo a cuerpo (espacio o clic derecho)' });
       return;
     }
-    const gun = GUNS[p.gun];
+    const gun = { ...GUNS[p.gun], damage: gunStats(p.gun, p.gunUps).damage };
     p.fireCd = gun.cooldown;
+    p.mag[p.gun] = this.loaded(p, p.gun) - 1;
     p.ammo[ammoGun(p.gun)]--;
     const base = this.aimDir(p);
     for (let n = 0; n < gun.pellets; n++) this.fireBullet(p, gun, Math.atan2(base.dy, base.dx));
+  }
+
+  /** Balas en el cargador (nunca más que la munición que lleva; sin poner, lleno). */
+  loaded(p: PlayerState, g: GunId): number {
+    return Math.max(0, Math.min(p.mag[g] ?? gunStats(g, p.gunUps).mag, p.ammo[ammoGun(g)]));
+  }
+
+  /** Empieza a recargar si el cargador no está lleno y quedan balas. */
+  private startReload(p: PlayerState): void {
+    if (p.reloading || p.guns.length === 0) return;
+    const st = gunStats(p.gun, p.gunUps);
+    const have = this.loaded(p, p.gun);
+    if (have >= st.mag || p.ammo[ammoGun(p.gun)] <= have) return;
+    p.reloading = { gun: p.gun, t: st.reload, total: st.reload };
+    this.events.push({ type: 'reload', playerId: p.id, gun: p.gun, done: false });
+  }
+
+  private updateReload(p: PlayerState, dt: number): void {
+    const r = p.reloading;
+    if (!r) return;
+    r.t -= dt;
+    if (r.t > 0) return;
+    p.reloading = null;
+    p.mag[r.gun] = Math.min(gunStats(r.gun, p.gunUps).mag, p.ammo[ammoGun(r.gun)]);
+    this.events.push({ type: 'reload', playerId: p.id, gun: r.gun, done: true });
+  }
+
+  /** Empujón con el arma de fuego: poco daño, aparta a los de delante y los aturde un poco. */
+  private shove(p: PlayerState): void {
+    p.shoveCd = SHOVE.cooldown;
+    const { dx, dy } = this.aimDir(p);
+    const lv = Math.max(0, Math.min(3, p.mods.shove));
+    const kb = SHOVE.knockback[lv];
+    const minDot = Math.cos(SHOVE.arc / 2);
+    let hit = false;
+    for (const z of this.zombies) {
+      if (z.level !== p.level || z.hp <= 0) continue;
+      const zx = z.x - p.x;
+      const zy = z.y - p.y;
+      const d = Math.hypot(zx, zy);
+      if (d > SHOVE.range + hitRadius(z)) continue;
+      if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
+      // Hacia fuera desde el jugador (no solo hacia donde apunta), en pasos cortos para no atravesar paredes.
+      const ux = d > 0.2 ? zx / d : dx;
+      const uy = d > 0.2 ? zy / d : dy;
+      this.damageZombie(z, SHOVE.damage, 0, 0);
+      const big = z.kind === 'boss' || z.kind === 'brute' || z.elite;
+      const push = kb * ZOMBIE_KINDS[z.kind].knockback * (big ? 0.35 : 1);
+      const steps = Math.ceil(push / 0.25);
+      for (let k = 0; k < steps && z.hp > 0; k++) {
+        z.x += (ux * push) / steps;
+        z.y += (uy * push) / steps;
+        this.resolveCollision(z, z.r);
+      }
+      if (z.hp > 0) z.stun = Math.max(z.stun ?? 0, SHOVE.stun[lv] * (big ? 0.3 : 1));
+      hit = true;
+    }
+    this.events.push({ type: 'shove', playerId: p.id, x: p.x, y: p.y, l: p.level, angle: Math.atan2(dy, dx), hit });
   }
 
   /** Un proyectil instantáneo: se para en muros y objetos; atraviesa hasta gun.pierce zombies. */

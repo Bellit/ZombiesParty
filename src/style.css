@@ -2180,3 +2180,28 @@ button.loot-row:focus-visible {
 .amount-btn {
   min-width: 2.2em;
 }
+
+/* Armería: mejoras de las armas de fuego. */
+.gun-ups {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 2px solid var(--edge);
+}
+
+.gun-ups h3 {
+  margin: 0 0 6px;
+  font-size: 0.95rem;
+}
+
+.gun-up-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+.gun-up-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}

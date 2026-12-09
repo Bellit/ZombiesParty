@@ -15,20 +15,36 @@ export function lookId(l: Look): string {
 
 export interface PlayerKeys {
   walk: [string, string];
+  /** Sin el brazo de delante (lleva algo en una mano: ese brazo se dibuja con el arma). */
+  walkOne: [string, string];
+  /** Sin brazos (arma a dos manos). */
+  walkNone: [string, string];
   dead: string;
 }
 
+/** Qué brazos se dibujan pegados al cuerpo. */
+type Arms = 'both' | 'back' | 'none';
+
 export function playerTextures(scene: Phaser.Scene, look: Look): PlayerKeys {
   const id = lookId(look);
-  const keys: PlayerKeys = { walk: [`pl_${id}_0`, `pl_${id}_1`], dead: `pl_${id}_dead` };
+  const keys: PlayerKeys = {
+    walk: [`pl_${id}_0`, `pl_${id}_1`],
+    walkOne: [`pl_${id}_0b`, `pl_${id}_1b`],
+    walkNone: [`pl_${id}_0n`, `pl_${id}_1n`],
+    dead: `pl_${id}_dead`,
+  };
   if (!scene.textures.exists(keys.dead)) {
-    for (let f = 0; f < 2; f++) make(scene, keys.walk[f], 24, 42, (g) => drawPlayer(g, f, look));
+    for (let f = 0; f < 2; f++) {
+      make(scene, keys.walk[f], 24, 42, (g) => drawPlayer(g, f, look, 'both'));
+      make(scene, keys.walkOne[f], 24, 42, (g) => drawPlayer(g, f, look, 'back'));
+      make(scene, keys.walkNone[f], 24, 42, (g) => drawPlayer(g, f, look, 'none'));
+    }
     make(scene, keys.dead, 42, 24, (g) => drawDead(g, look));
   }
   return keys;
 }
 
-function drawPlayer(g: G, frame: number, look: Look): void {
+function drawPlayer(g: G, frame: number, look: Look, arms: Arms): void {
   const shirt = SHIRT_COLORS[look.shirt] ?? SHIRT_COLORS.teal;
   const dark = shade(shirt, 0.74);
   const light = shade(shirt, 1.2);
@@ -66,11 +82,15 @@ function drawPlayer(g: G, frame: number, look: Look): void {
     px(g, 8, 19, 1, 1, 0xfff6c0);
     px(g, 15, 23, 1, 1, 0xfff6c0);
   }
-  // Brazos.
-  px(g, 3, 18, 2, 9, dark);
-  px(g, 19, 18, 2, 9, dark);
-  px(g, 3, 27, 2, 2, SKIN);
-  px(g, 19, 27, 2, 2, SKIN);
+  // Brazos: el de atrás (izquierda) y el de delante (derecha, mira a la derecha).
+  if (arms !== 'none') {
+    px(g, 3, 18, 2, 9, dark);
+    px(g, 3, 27, 2, 2, SKIN);
+  }
+  if (arms === 'both') {
+    px(g, 19, 18, 2, 9, dark);
+    px(g, 19, 27, 2, 2, SKIN);
+  }
   // Cabeza.
   px(g, 7, 4, 10, 13, SKIN);
   px(g, 7, 4, 10, 4, hair);

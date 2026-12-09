@@ -3,7 +3,7 @@ import type { OwnVehicleId } from '../sim/garage';
 import type { ZoneId } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
-import { ASSAULT, AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
+import { ASSAULT, AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, type GunUps, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem, type PlanId } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, SavedDefense, WeaponId } from '../sim/types';
 import {
@@ -82,6 +82,8 @@ export interface Progress {
   zoneRuns: Partial<Record<ZoneId, number>>;
   /** Zonas que ya se han visto abiertas en el mapa (las nuevas se animan al abrirlo). */
   mapSeen: ZoneId[];
+  /** Mejoras de las armas de fuego hechas en la armería. */
+  gunUps: GunUps;
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -379,6 +381,7 @@ function empty(): Progress {
     zones: [],
     zoneRuns: {},
     mapSeen: ['pueblo'],
+    gunUps: {},
     survivors: [],
     assault: { left: ASSAULT.every, done: 0 },
     defenses: [],
@@ -519,7 +522,7 @@ export function loadoutOf(p: Progress): Loadout {
   const character = isUnlocked(p, 'character', p.character) ? p.character : 'survivor';
   const upgrades = { ...p.upgrades };
   for (const u of UPGRADE_ORDER) upgrades[u] = Math.max(0, Math.min(UPGRADE_MAX, upgrades[u]));
-  return { character, upgrades, look: lookFor(p, character), skills: { ...p.skills } };
+  return { character, upgrades, look: lookFor(p, character), skills: { ...p.skills }, gunUps: JSON.parse(JSON.stringify(p.gunUps ?? {})) };
 }
 
 export { CHARACTER_ORDER };

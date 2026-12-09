@@ -5,8 +5,8 @@
  */
 import type { ZombieKind } from './types';
 
-export type SkillId = 'hands' | 'quiet' | 'mule' | 'tough' | 'medic' | 'tinker';
-export const SKILL_ORDER: SkillId[] = ['hands', 'quiet', 'mule', 'tough', 'medic', 'tinker'];
+export type SkillId = 'hands' | 'quiet' | 'mule' | 'tough' | 'medic' | 'tinker' | 'shove';
+export const SKILL_ORDER: SkillId[] = ['hands', 'quiet', 'mule', 'tough', 'medic', 'tinker', 'shove'];
 export const SKILL_MAX = 3;
 
 export const SKILLS: Record<SkillId, { label: string; ranks: [string, string, string] }> = {
@@ -20,6 +20,14 @@ export const SKILLS: Record<SkillId, { label: string; ranks: [string, string, st
   medic: {
     label: 'Primeros auxilios',
     ranks: ['Comida y vendas curan un 20 % más y te vendas antes', 'Comida y vendas curan un 40 % más y te vendas antes', 'Comida y vendas curan un 60 % más y te vendas antes'],
+  },
+  shove: {
+    label: 'Empujón',
+    ranks: [
+      'El empujón (espacio con el arma de fuego) aparta a los zombis más lejos',
+      'Los apartas el doble de lejos y se quedan algo aturdidos',
+      'Los mandas lejísimos y se quedan aturdidos más rato',
+    ],
   },
   tinker: {
     label: 'Manitas',

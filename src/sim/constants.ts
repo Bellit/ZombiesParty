@@ -68,19 +68,53 @@ export interface GunDef {
   range: number;
   /** Zombies que atraviesa cada bala. */
   pierce: number;
+  /** Balas del cargador y segundos que tarda en recargar. */
+  mag: number;
+  reload: number;
 }
 
 export const GUNS: Record<GunId, GunDef> = {
-  pistol: { label: 'Pistola', damage: 22, cooldown: 0.16, pellets: 1, spread: 0.05, range: 11, pierce: 1 },
-  shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1 },
-  rifle: { label: 'Rifle', damage: 75, cooldown: 0.85, pellets: 1, spread: 0.01, range: 17, pierce: 4 },
+  pistol: { label: 'Pistola', damage: 22, cooldown: 0.16, pellets: 1, spread: 0.05, range: 11, pierce: 1, mag: 12, reload: 1.2 },
+  shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1, mag: 6, reload: 2.2 },
+  rifle: { label: 'Rifle', damage: 75, cooldown: 0.85, pellets: 1, spread: 0.01, range: 17, pierce: 4, mag: 5, reload: 2 },
   /** Mucho daño y lento; gasta balas de pistola. */
-  revolver: { label: 'Revólver', damage: 60, cooldown: 0.6, pellets: 1, spread: 0.03, range: 13, pierce: 2 },
+  revolver: { label: 'Revólver', damage: 60, cooldown: 0.6, pellets: 1, spread: 0.03, range: 13, pierce: 2, mag: 6, reload: 1.8 },
   /** Ráfaga: muy rápido y poco preciso; gasta balas de pistola a puñados. */
-  smg: { label: 'Subfusil', damage: 15, cooldown: 0.075, pellets: 1, spread: 0.13, range: 10, pierce: 1 },
-  /** Silenciosa: casi no hace ruido; los virotes se pueden recoger. */
-  crossbow: { label: 'Ballesta', damage: 90, cooldown: 1.1, pellets: 1, spread: 0.02, range: 14, pierce: 2 },
+  smg: { label: 'Subfusil', damage: 15, cooldown: 0.075, pellets: 1, spread: 0.13, range: 10, pierce: 1, mag: 30, reload: 1.6 },
+  /** Silenciosa: casi no hace ruido; los virotes se pueden recoger. Un virote y a recargar. */
+  crossbow: { label: 'Ballesta', damage: 90, cooldown: 0.2, pellets: 1, spread: 0.02, range: 14, pierce: 2, mag: 1, reload: 1 },
 };
+
+/** Mejoras de las armas de fuego en la armería: tres cosas, hasta 3 niveles cada una. */
+export type GunUpId = 'mag' | 'reload' | 'damage';
+export const GUN_UP_ORDER: GunUpId[] = ['mag', 'reload', 'damage'];
+export const GUN_UP_MAX = 3;
+export type GunUps = Partial<Record<GunId, Partial<Record<GunUpId, number>>>>;
+export const GUN_UP: Record<GunUpId, { label: string; per: number; text: (n: number) => string }> = {
+  mag: { label: 'Cargador', per: 0.25, text: (n) => `+${25 * n} % de balas en el cargador` },
+  reload: { label: 'Recarga', per: 0.15, text: (n) => `Recarga un ${15 * n} % más rápido` },
+  damage: { label: 'Daño', per: 0.1, text: (n) => `+${10 * n} % de daño` },
+};
+/** Lo que cuesta subir una mejora al nivel n (la armería tiene que estar al menos a ese nivel). */
+export function gunUpCost(up: GunUpId, n: number): Partial<Record<Resource, number>> {
+  if (up === 'mag') return { metal: 8 * n, parts: 2 * n };
+  if (up === 'reload') return { metal: 6 * n, parts: 3 * n };
+  return { metal: 10 * n, parts: 3 * n, chemicals: 2 * n };
+}
+export const gunUpLevel = (ups: GunUps | undefined, g: GunId, up: GunUpId): number => Math.max(0, Math.min(GUN_UP_MAX, ups?.[g]?.[up] ?? 0));
+/** Cargador, recarga y daño de un arma con sus mejoras. */
+export function gunStats(g: GunId, ups?: GunUps): { mag: number; reload: number; damage: number } {
+  const d = GUNS[g];
+  const lv = (u: GunUpId) => gunUpLevel(ups, g, u);
+  return {
+    mag: d.mag + Math.max(lv('mag'), Math.round(d.mag * GUN_UP.mag.per * lv('mag'))),
+    reload: d.reload * (1 - GUN_UP.reload.per * lv('reload')),
+    damage: d.damage * (1 + GUN_UP.damage.per * lv('damage')),
+  };
+}
+
+/** Empujón con el arma de fuego (espacio): poco daño y aparta; la habilidad Empujón lo alarga. */
+export const SHOVE = { damage: 4, range: 1.15, arc: Math.PI * 0.7, cooldown: 0.55, knockback: [0.9, 1.4, 1.9, 2.5], stun: [0.15, 0.25, 0.35, 0.6] };
 /** Aturdir del martillo (s); al jefe, menos. Palanca: cuánto tarda en abrir cerraduras (x). */
 export const HAMMER_STUN = { normal: 0.9, boss: 0.3 };
 export const CROWBAR = { search: 0.5, kinds: ['chest', 'metalCrate', 'medCabinet', 'ammoBox', 'car', 'truck', 'van', 'patrol', 'ambulance', 'bus'] as LootKind[] };

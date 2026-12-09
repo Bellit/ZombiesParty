@@ -399,8 +399,10 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 95. **Polígono:** es «la zona de los planos»; su ficha lo dice («Metal, electrónica y planos de armas»).
 96. **Siguiente al pulir:** lo que notes al jugar. Primero: personajes y controles (arma en las manos, mochila que abulta, rueda fuego ↔ cuerpo a cuerpo, Q/F para elegir arma, clic derecho granada).
 99. **Arreglos tras jugar:** ayuda de abajo en etiquetas, construir en el asalto (cuadrícula y teclas 1–7) y desguace con menos montones y la batería en los camiones. Hecho.
-97. **Duda:** con el arma de fuego en la mano, ¿el espacio sigue dando un golpe rápido (como ahora) o lo quitamos y solo se golpea con el cuerpo a cuerpo en la mano?
-98. **Duda:** al quedarte sin munición, ¿pasar solo al cuerpo a cuerpo o seguir avisando como ahora?
+97. **Espacio con el arma de fuego:** empujón con el arma; la habilidad Empujón lo alarga.
+98. **Sin munición:** no se cambia solo; avisa.
+100. **Recarga y mejoras:** R recarga (y coge todo con lo rebuscado abierto); mejoras por arma en la armería (cargador, recarga, daño; 3 niveles).
+101. **Duda:** ¿la escopeta recarga cartucho a cartucho (puedes disparar a medias) o de golpe como ahora?
 93. **Más cosas en el corcho:** sí: polaroid de la zona elegida, pósits (historia y asalto), recorte de periódico y rescatados. Hecho.
 92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
 

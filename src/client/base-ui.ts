@@ -17,7 +17,7 @@ import {
   remaining,
   STORAGE_SLOTS,
 } from '../sim/base';
-import { MELEE } from '../sim/constants';
+import { GUN_ORDER, GUN_UP, GUN_UP_MAX, GUN_UP_ORDER, gunStats, gunUpCost, gunUpLevel, GUNS, MELEE } from '../sim/constants';
 import { BAG_IDS, type BagId, bagInfo, bagNext, fullDur, ITEMS } from '../sim/items';
 import type { MeleeId, Resource } from '../sim/types';
 import type { ItemId } from '../sim/items';
@@ -188,6 +188,45 @@ export function showBase(progress: Progress, onBack: () => void, focus?: Buildin
       } else {
         c.append(el('p', 'plot-about', (progress.story.hospital ?? 0) >= 3 ? 'Busca supervivientes en las zonas: sus pistas salen al rebuscar.' : 'Los rescates empiezan al terminar la historia del hospital.'));
       }
+    }
+    // Armería: mejoras de las armas de fuego (cargador, recarga y daño; el nivel lo pone la armería).
+    if (id === 'armory' && lv > 0) {
+      const known = GUN_ORDER.filter((g) => g === 'pistol' || progress.weapons.includes(g) || (progress.stash.items[`gun_${g}` as ItemId] ?? 0) > 0);
+      const box = el('div', 'gun-ups');
+      box.append(el('h3', undefined, 'Mejoras de armas'));
+      for (const g of known) {
+        const row = el('div', 'gun-up-row');
+        const st = gunStats(g, progress.gunUps);
+        row.append(el('span', 'craft-name', `${GUNS[g].label} · cargador ${st.mag} · recarga ${st.reload.toFixed(1)} s · daño ${Math.round(st.damage)}`));
+        const ups = el('div', 'gun-up-opts');
+        for (const u of GUN_UP_ORDER) {
+          const n = gunUpLevel(progress.gunUps, g, u);
+          if (n >= GUN_UP_MAX) {
+            ups.append(el('span', 'cost ok', `${GUN_UP[u].label} ${n}/${GUN_UP_MAX}: al máximo`));
+            continue;
+          }
+          const cost = gunUpCost(u, n + 1);
+          const btn = el('button', 'opt', `${GUN_UP[u].label} ${n}→${n + 1} (${Object.entries(cost).map(([r, k]) => `${k} ${resName(r as ItemId)}`).join(', ')})`);
+          btn.type = 'button';
+          btn.title = GUN_UP[u].text(n + 1);
+          const short = lv < n + 1;
+          if (short) btn.textContent = `${GUN_UP[u].label} ${n}→${n + 1}: armería ${n + 1}`;
+          btn.disabled = short || !canPay(progress, cost);
+          btn.addEventListener('click', () => {
+            if (btn.disabled) return;
+            pay(progress, cost);
+            const gu = (progress.gunUps[g] ??= {});
+            gu[u] = n + 1;
+            saveProgress(progress);
+            msg = `${GUNS[g].label}: ${GUN_UP[u].text(n + 1).toLowerCase()}.`;
+            render();
+          });
+          ups.append(btn);
+        }
+        row.append(ups);
+        box.append(row);
+      }
+      c.append(box);
     }
     // Taller de nivel 3: reparar armas cuerpo a cuerpo del almacén.
     if (id === 'workshop' && lv >= 3) {
