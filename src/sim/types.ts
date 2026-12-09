@@ -90,6 +90,10 @@ export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret'
 export type ObjectKind = LootKind | BuildKind;
 
 /** Una defensa construida en la base que se guarda entre asaltos (con su desgaste). */
+/** Consumibles que se pueden usar sueltos (sin mochila), en el asalto a la base. */
+export type Supply = 'bandage' | 'food' | 'fruit' | 'adrenaline';
+export const SUPPLY_ORDER: Supply[] = ['bandage', 'food', 'fruit', 'adrenaline'];
+
 export interface SavedDefense {
   x: number;
   y: number;
@@ -182,9 +186,11 @@ export interface PlayerState {
   /** Segundos de adrenalina que quedan (más rápido). */
   boostT: number;
   /** Usando un objeto (vendándose, comiendo...): de qué casilla y cuánto lleva. */
-  using: { row: BagRow; i: number; id: ItemId; t: number; total: number } | null;
+  using: { row: BagRow; i: number; id: ItemId; t: number; total: number; supply?: boolean } | null;
   /** Granadas sueltas (en la base, sacadas del almacén para un asalto). */
   grenades?: number;
+  /** Comida, vendas y adrenalina sueltas (en la base, del almacén para un asalto). */
+  supplies?: Partial<Record<Supply, number>>;
   /** Tras rebuscar hay que soltar E antes de empezar otra vez. */
   searchLatch: boolean;
   /** Para no repetir el aviso de mochila llena. */
@@ -375,6 +381,8 @@ export interface PlayerInput {
   grenade?: boolean;
   /** Recargar el arma de fuego (R; un solo tick). */
   reload?: boolean;
+  /** Usar comida, venda o adrenalina sueltas (asalto a la base; un solo tick). */
+  supply?: Supply;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
   /** Subir o bajar del vehículo (pulsar E sin mantener; acción de un solo tick). */

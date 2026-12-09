@@ -7,7 +7,7 @@ import { bagCount } from '../sim/items';
 import { RAID_EVENTS } from '../sim/missions';
 import { storyLine, storyZone } from './zones-ui';
 import { ZONES } from '../sim/zones';
-import type { BuildKind, MeleeItem, PlayerState, WeaponId } from '../sim/types';
+import { type BuildKind, type MeleeItem, type PlayerState, type Supply, SUPPLY_ORDER, type WeaponId } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
 import { showBase, storageCap } from './base-ui';
@@ -618,7 +618,6 @@ export class Hud {
   startAssault(): void {
     $('hud').classList.remove('home');
     $('hud').classList.add('assault');
-    $('help-hint').innerHTML = hintChips([['B', 'construir defensas con lo del almacén']], 'Los que roban se paran en la puerta del almacén: no los dejes');
     this.last.delete('help-hint');
   }
 
@@ -885,6 +884,18 @@ export class Hud {
     if (this[key] <= 0) return;
     this[key] -= dt;
     if (this[key] <= 0) $(id).classList.remove('show');
+  }
+
+/** Ayuda del asalto: construir y lo que queda del almacén para curarte (teclas 1–4). */
+  assaultHint(p: PlayerState | undefined): void {
+    const names: Record<Supply, string> = { bandage: 'venda', food: 'comida', fruit: 'fruta', adrenaline: 'adrenalina' };
+    const chips: [string, string][] = [['B', 'construir defensas']];
+    SUPPLY_ORDER.forEach((s, i) => {
+      const n = p?.supplies?.[s] ?? 0;
+      if (n > 0) chips.push([String(i + 1), `${names[s]} ×${n}`]);
+    });
+    if ((p?.grenades ?? 0) > 0) chips.push(['Clic der.', `granada ×${p!.grenades}`]);
+    this.setHtml('help-hint', hintChips(chips, 'Los que roban van a la puerta del almacén'));
   }
 
   private setHtml(id: string, html: string): void {

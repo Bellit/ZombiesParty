@@ -117,6 +117,7 @@ import {
   type InvOp,
   type EquipSlot,
   RESOURCES,
+  type Supply,
 } from './types';
 
 /** Lo que se lleva a una salida: mochila con lo que hay dentro, armas en la mano y ropa. */
@@ -1587,6 +1588,7 @@ export class World {
     p.aimY = input.aimY;
     if (input.inv) this.invOp(p, input.inv);
     if (input.use !== undefined) this.useItem(p, 'quick', input.use);
+    if (input.supply) this.useSupply(p, input.supply);
     this.updateUsing(p, dt);
 
     // Rueda: de la mano el arma de fuego a la de cuerpo a cuerpo y al revés.
@@ -1772,11 +1774,18 @@ export class World {
     u.t += dt;
     if (u.t < u.total) return;
     p.using = null;
-    const list = this.slotRow(p, u.row);
-    const s = list?.[u.i];
-    if (!list || !s || s.id !== u.id) return;
-    s.n--;
-    if (s.n <= 0) list[u.i] = null;
+    if (u.supply) {
+      // Suelto (asalto a la base): del montón sacado del almacén.
+      const k = u.id as Supply;
+      if ((p.supplies?.[k] ?? 0) <= 0) return;
+      p.supplies![k]!--;
+    } else {
+      const list = this.slotRow(p, u.row);
+      const s = list?.[u.i];
+      if (!list || !s || s.id !== u.id) return;
+      s.n--;
+      if (s.n <= 0) list[u.i] = null;
+    }
     if (junk) {
       this.finishDismantle(p, u.id);
       return;
@@ -1790,6 +1799,17 @@ export class World {
     }
     if ('time' in c) p.boostT = c.time;
     this.events.push({ type: 'itemUsed', playerId: p.id, item: u.id });
+  }
+
+  /** Comer, vendarse o adrenalina sin mochila (asalto a la base). */
+  private useSupply(p: PlayerState, id: Supply): void {
+    if (p.using || p.vehicle !== null || (p.supplies?.[id] ?? 0) <= 0) return;
+    if (id !== 'adrenaline' && p.hp >= p.maxHp && p.regen.t <= 0) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Tienes la vida llena' });
+      return;
+    }
+    const c = CONSUMABLE[id];
+    p.using = { row: 'quick', i: -1, id, t: 0, total: id === 'bandage' ? c.use / p.mods.medic : c.use, supply: true };
   }
 
   /** Desmontar un trasto en la salida: según Manitas, sacas una parte de los materiales. */

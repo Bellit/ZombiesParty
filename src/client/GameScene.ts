@@ -42,7 +42,7 @@ import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../si
 import { ASSAULT, MELEE as MELEE_DEFS } from '../sim/constants';
 import { OWN_VEHICLES } from '../sim/garage';
 import { FEAST_HP } from '../sim/base';
-import type { MeleeId, Resource, SavedDefense } from '../sim/types';
+import { type MeleeId, type Resource, type SavedDefense, type Supply, SUPPLY_ORDER } from '../sim/types';
 import { AMMO, AMMO_GUNS, ammoGun, GUN_ORDER } from '../sim/constants';
 import { stashTake } from './progress';
 import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin, TWO_HANDS } from './held';
@@ -773,6 +773,9 @@ export class GameScene extends Phaser.Scene {
         // En una salida, los números usan las casillas de uso rápido.
         if (this.world.raiding) {
           if (this.playing) this.pendingUse = n;
+        } else if (this.fighting && !this.buildMode && n < SUPPLY_ORDER.length) {
+          // Asalto, sin construir: 1 venda, 2 comida, 3 fruta, 4 adrenalina (del almacén).
+          if (this.playing) this.pendingSupply = SUPPLY_ORDER[n];
         } else if (this.world.phase !== 'home' || this.fighting) this.selectBuild(kind);
       }),
     );
@@ -866,6 +869,7 @@ export class GameScene extends Phaser.Scene {
   private pendingHand = false;
   private pendingGrenade = false;
   private pendingReload = false;
+  private pendingSupply: Supply | undefined;
 
   /** Lee y borra una acción de un solo tick. */
   private takeFlag(k: 'pendingHand' | 'pendingGrenade' | 'pendingReload'): boolean {
@@ -913,6 +917,11 @@ export class GameScene extends Phaser.Scene {
       toggleHand: this.takeFlag('pendingHand'),
       grenade: this.takeFlag('pendingGrenade'),
       reload: this.takeFlag('pendingReload'),
+      supply: (() => {
+        const s = this.pendingSupply;
+        this.pendingSupply = undefined;
+        return s;
+      })(),
       switchMelee: meleeAction === 'switch',
       dropMelee: meleeAction === 'drop',
       vehicle: this.takeVehicle(),
@@ -999,6 +1008,11 @@ export class GameScene extends Phaser.Scene {
     me.gun = [...me.guns].reverse().find((g) => me.ammo[ammoGun(g)] > 0) ?? 'pistol';
     me.grenades = st.items.grenade ?? 0;
     this.assaultGear.grenade = me.grenades;
+    me.supplies = {};
+    for (const s of SUPPLY_ORDER) {
+      me.supplies[s] = st.items[s] ?? 0;
+      this.assaultGear[s] = me.supplies[s];
+    }
   }
 
   /** Con pocas defensas, unas cuantas gratis (pinchos y barricadas) alrededor de la puerta del almacén. */
@@ -1048,7 +1062,7 @@ export class GameScene extends Phaser.Scene {
     // Munición y granadas gastadas, también del almacén.
     const used: string[] = [];
     for (const [id, had] of Object.entries(this.assaultGear) as [ItemId, number][]) {
-      const left = id === 'grenade' ? (me?.grenades ?? had) : (() => { const g = AMMO_GUNS.find((x) => AMMO[x].pickup === id); return g && me ? me.ammo[g] : had; })();
+      const left = id === 'grenade' ? (me?.grenades ?? had) : (SUPPLY_ORDER as string[]).includes(id) ? (me?.supplies?.[id as Supply] ?? had) : (() => { const g = AMMO_GUNS.find((x) => AMMO[x].pickup === id); return g && me ? me.ammo[g] : had; })();
       const k = had - left;
       if (k > 0) used.push(`${ITEMS[id].label.toLowerCase()} ×${stashTake(st, id, k)}`);
     }
@@ -1184,6 +1198,7 @@ export class GameScene extends Phaser.Scene {
     this.syncViews(time / 1000, dt);
     if (this.world.phase !== 'menu') {
       this.hud.update(this.world, this.localId, this.buildMode, this.buildKind, dt);
+      if (this.fighting) this.hud.assaultHint(this.world.players.get(this.localId));
       this.minimap?.update(this.localId, dt);
     }
   }

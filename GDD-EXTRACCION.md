@@ -162,6 +162,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 ## Asaltos más llevaderos (9-12-2026)
 
 - **Con lo del almacén:** en el asalto luchas con las armas de fuego del almacén (la mejor con munición, en la mano), toda su munición y las granadas (clic derecho). Lo gastado sale del almacén al acabar. Los materiales para defensas ya salían del almacén.
+- **Curarse en el asalto:** sin construir, 1 venda, 2 comida, 3 fruta y 4 adrenalina, del almacén (en el modo construcción, los números siguen eligiendo defensa). Abajo se ve lo que queda; lo usado sale del almacén.
 - **Cada 5 salidas** en vez de cada 4.
 - **Defensas gratis:** si en la base hay menos de 6 defensas, al empezar el asalto se completan hasta 6 con pinchos y alguna barricada alrededor de la puerta del almacén.
 
