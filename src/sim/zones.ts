@@ -7,8 +7,9 @@ import { buildFarmMap } from './farm-map';
 import type { ItemId } from './items';
 import { buildTownMap, type MapDef } from './map';
 import { buildIndustrialMap } from './industrial-map';
+import { buildHospitalMap } from './hospital-map';
 import { buildPoliceMap } from './police-map';
-import { FARM_MISSIONS, FARM_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, POLICE_MISSIONS, POLICE_STORY, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import { FARM_MISSIONS, FARM_STORY, HOSPITAL_MISSIONS, HOSPITAL_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, POLICE_MISSIONS, POLICE_STORY, TOWN_MISSIONS, TOWN_STORY } from './missions';
 import type { ZombieKind } from './types';
 
 export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital';
@@ -104,15 +105,19 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
   },
   hospital: {
     label: 'El hospital',
-    about: 'Tres plantas de pasillos, quirófanos y farmacia. Con jefe al final.',
-    danger: 'Escupidores y un jefe',
+    about: 'Tres plantas (urgencias y farmacia, habitaciones, quirófanos), un sótano a oscuras y el aparcamiento de ambulancias. En los quirófanos, el doctor.',
+    danger: 'Escupidores, chillones y un jefe',
     loot: 'Medicinas y químicos',
     duration: 600,
-    build: null,
-    missions: [],
-    story: [],
-    kinds: { spitter: 3 },
-    extra: [],
+    build: buildHospitalMap,
+    missions: HOSPITAL_MISSIONS,
+    story: HOSPITAL_STORY,
+    kinds: { spitter: 3, screamer: 1.5 },
+    extra: [
+      { item: 'bandage', chance: 0.15, min: 1, max: 1 },
+      { item: 'chemicals', chance: 0.25, min: 1, max: 2 },
+      { item: 'adrenaline', chance: 0.03, min: 1, max: 1 },
+    ],
     pos: { x: 55, y: 85 },
   },
 };

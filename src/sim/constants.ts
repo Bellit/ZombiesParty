@@ -137,6 +137,8 @@ export const ZOMBIE_KINDS: Record<ZombieKind, ZombieKindDef> = {
   brute: { label: 'Bruto', hp: 4.5, speed: 0.65, radius: 0.44, damage: 22, wallDamage: 45, attackCooldown: 1.3, knockback: 0.2, fromWave: 6, weight: 0.1 },
   // El jefe no sale en el sorteo: aparece una vez en la última oleada.
   screamer: { label: 'Chillón', hp: 0.6, speed: 0.9, radius: 0.28, damage: 5, wallDamage: 5, attackCooldown: 1, knockback: 1.2, fromWave: 3, weight: 0.1 },
+  // El jefe del hospital: solo sale en su misión. Grande y lento, cada poco llama a corredores.
+  doctor: { label: 'El doctor', hp: 5, speed: 0.7, radius: 0.46, damage: 28, wallDamage: 60, attackCooldown: 1.4, knockback: 0.1, fromWave: 99, weight: 0 },
   boss: { label: 'Bruto gigante', hp: 1, speed: 0.6, radius: 0.48, damage: 35, wallDamage: 120, attackCooldown: 1.5, knockback: 0, fromWave: 99, weight: 0 },
 };
 
@@ -152,6 +154,9 @@ export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombi
  * antes, no aúlla. Después espera un rato antes de poder volver a hacerlo.
  */
 export const SCREAMER = { windup: 1.6, calls: 4, noise: 16, cooldown: 25, firstDelay: 0.6 };
+
+/** El doctor (jefe del hospital): grita más a menudo y llama a más corredores, pero tarda menos en coger aire. */
+export const DOCTOR = { windup: 1.1, calls: 5, noise: 20, cooldown: 13, firstDelay: 2.5, sight: 14 };
 
 /** Escupidor: se queda a distancia y lanza ácido por encima de los muros. */
 export const SPITTER = { range: 7, keepAway: 4.5, cooldown: 2.8, flight: 0.9, radius: 0.8, damage: 12, objectDamage: 10 };
@@ -632,6 +637,30 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'shells', min: 1, max: 2, chance: 0.5 },
     ],
   },
+  hospitalBed: {
+    hp: 60,
+    search: 2,
+    noise: 2,
+    label: 'camilla',
+    drops: [{ kind: 'cloth', min: 1, max: 2, chance: 0.6 }],
+  },
+  medCabinet: {
+    hp: 50,
+    search: 2,
+    noise: 3,
+    label: 'vitrina de medicinas',
+    drops: [{ kind: 'chemicals', min: 1, max: 2, chance: 0.6 }],
+  },
+  ambulance: {
+    hp: 200,
+    search: 3.5,
+    noise: 3,
+    label: 'ambulancia',
+    drops: [
+      { kind: 'chemicals', min: 1, max: 2, chance: 0.6 },
+      { kind: 'fuel', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
   bench: {
     hp: 500,
     label: 'mesa de trabajo',
@@ -791,6 +820,21 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'bandage', min: 1, max: 1, chance: 0.25 },
     { item: 'helmet', min: 1, max: 1, chance: 0.06 },
     { item: 'grenade', min: 1, max: 1, chance: 0.08 },
+  ],
+  hospitalBed: [
+    { item: 'sheets', min: 1, max: 1, chance: 0.35 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.25 },
+    { item: 'oldClothes', min: 1, max: 1, chance: 0.2 },
+  ],
+  medCabinet: [
+    { item: 'bandage', min: 1, max: 2, chance: 0.6 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.15 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.2 },
+  ],
+  ambulance: [
+    { item: 'bandage', min: 1, max: 2, chance: 0.5 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.2 },
+    { item: 'battery', min: 1, max: 1, chance: 0.15 },
   ],
   van: [
     { item: 'vest', min: 1, max: 1, chance: 0.08 },

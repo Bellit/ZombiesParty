@@ -34,6 +34,9 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   bench: 20,
   patrol: 24,
   van: 30,
+  hospitalBed: 18,
+  medCabinet: 30,
+  ambulance: 32,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -199,6 +202,70 @@ function drawVan(g: G, alongU: boolean): void {
     for (let a = -0.1; a < 0.8; a += 0.25) P.east(0.82, a, a + 0.18, 17, 23, GLASS.right);
     P.south(1.2, 0.25, 0.75, 16, 24, GLASS.left);
   }
+}
+
+/** Ambulancia: furgón blanco, franja roja, cruz verde en el techo y luces. */
+function drawAmbulance(g: G, alongU: boolean): void {
+  const H = PROP_H.ambulance!;
+  const P = propPainter(g, H);
+  const R = axis(alongU);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.25, 0.15, 1.25, 0.85);
+  P.shadow(su0, sv0, su1, sv1);
+  box(0.0, 0.16, 0.2, 0.24, 8, TYRE);
+  box(0.8, 0.16, 1.0, 0.24, 8, TYRE);
+  box(-0.25, 0.18, 0.9, 0.82, 24, tones(0xf0eee8), 4); // caja de atrás
+  box(0.9, 0.2, 1.25, 0.8, 16, tones(0xf0eee8), 4); // cabina
+  box(0.0, 0.76, 0.2, 0.84, 8, TYRE);
+  box(0.8, 0.76, 1.0, 0.84, 8, TYRE);
+  box(0.05, 0.4, 0.25, 0.6, 2, tones(0x4ab86a), 28); // cruz en el techo
+  box(0.3, 0.45, 0.6, 0.55, 2, tones(0x4ab86a), 28);
+  box(0.82, 0.3, 0.9, 0.42, 3, tones(0xd9483b), 28); // luces
+  box(0.82, 0.58, 0.9, 0.7, 3, tones(0x3a7ad9), 28);
+  if (alongU) {
+    P.south(0.82, -0.25, 1.25, 11, 14, 0xd9483b);
+    P.south(0.82, 0.2, 0.45, 15, 25, 0x4ab86a);
+    P.south(0.82, 0.28, 0.37, 17, 23, 0xf0eee8);
+    P.south(0.8, 0.95, 1.2, 12, 19, GLASS.left);
+    P.east(1.25, 0.28, 0.72, 11, 19, GLASS.right);
+  } else {
+    P.east(0.82, -0.25, 1.25, 11, 14, 0xb83a2f);
+    P.east(0.82, 0.2, 0.45, 15, 25, 0x3a9a5a);
+    P.east(0.82, 0.28, 0.37, 17, 23, 0xd8d6d0);
+    P.east(0.8, 0.95, 1.2, 12, 19, GLASS.right);
+    P.south(1.25, 0.28, 0.72, 11, 19, GLASS.left);
+  }
+}
+
+/** Camilla de hospital: patas de metal, colchón blanco con sábana azul y almohada. */
+function drawHospitalBed(g: G): void {
+  const P = propPainter(g, PROP_H.hospitalBed!);
+  const steel = tones(0xb8c0c8);
+  P.shadow(0.1, 0.25, 0.92, 0.78, 0.2);
+  for (const [u, v] of [[0.14, 0.3], [0.84, 0.3], [0.14, 0.7], [0.84, 0.7]]) P.prism(u - 0.02, v - 0.02, u + 0.02, v + 0.02, 8, steel);
+  P.prism(0.1, 0.27, 0.9, 0.73, 2, steel, 8);
+  P.prism(0.12, 0.29, 0.88, 0.71, 3, tones(0xf2f2ee), 10);
+  P.prism(0.35, 0.29, 0.88, 0.71, 1, tones(0x7aa8d8), 13); // sábana
+  P.prism(0.14, 0.35, 0.3, 0.65, 2, tones(0xffffff), 13); // almohada
+  P.prism(0.08, 0.29, 0.12, 0.71, 7, steel, 8); // cabecero
+}
+
+/** Vitrina de medicinas: armario blanco con puertas de cristal, frascos y una cruz verde. */
+function drawMedCabinet(g: G): void {
+  const P = propPainter(g, PROP_H.medCabinet!);
+  P.shadow(0.2, 0.3, 0.85, 0.72, 0.2);
+  P.prism(0.24, 0.34, 0.8, 0.68, 28, tones(0xe8ecef));
+  P.south(0.68, 0.28, 0.76, 6, 26, 0x9ac0d8); // cristal
+  P.line([0.52, 0.68, 6], [0.52, 0.68, 26], 0xc8ccd4);
+  const jars = [0xd9483b, 0xe6c84a, 0x3a7ad9, 0x4ab86a, 0xf2efe4];
+  for (const z of [8, 15, 21]) {
+    for (let i = 0; i < 4; i++) P.south(0.68, 0.3 + i * 0.11, 0.36 + i * 0.11, z, z + 4, jars[(i + z) % jars.length]);
+  }
+  P.east(0.8, 0.44, 0.58, 18, 20, 0x4ab86a); // cruz
+  P.east(0.8, 0.49, 0.53, 15, 23, 0x4ab86a);
 }
 
 function drawMoto(g: G, color: number, alongU: boolean): void {
@@ -532,6 +599,7 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
       return look(kind, `prop_truck_${(h >>> 7) % TRUCK_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'patrol':
     case 'van':
+    case 'ambulance':
       return look(kind, `prop_${kind}_${dir ? 'u' : 'v'}`);
     case 'moto':
       return look(kind, `prop_moto_${(h >>> 7) % MOTO_COLORS.length}_${dir ? 'u' : 'v'}`);
@@ -551,6 +619,8 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'tv':
     case 'shelf':
     case 'metalCrate':
+    case 'hospitalBed':
+    case 'medCabinet':
       return look(kind, `prop_${kind}`);
     case 'machine':
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
@@ -580,6 +650,7 @@ export function generateProps(scene: Phaser.Scene): void {
     TRUCK_COLORS.forEach((c, i) => sized('truck', `prop_truck_${i}_${d}`, (g) => drawTruck(g, c, dir)));
     sized('patrol', `prop_patrol_${d}`, (g) => drawPatrol(g, dir));
     sized('van', `prop_van_${d}`, (g) => drawVan(g, dir));
+    sized('ambulance', `prop_ambulance_${d}`, (g) => drawAmbulance(g, dir));
   }
   sized('crate', 'prop_crate', drawCrate);
   sized('ammoBox', 'prop_ammoBox', drawAmmoBox);
@@ -591,6 +662,8 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('tv', 'prop_tv', drawTv);
   sized('shelf', 'prop_shelf', drawShelf);
   sized('metalCrate', 'prop_metalCrate', drawMetalCrate);
+  sized('hospitalBed', 'prop_hospitalBed', drawHospitalBed);
+  sized('medCabinet', 'prop_medCabinet', drawMedCabinet);
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
   sized('barrel', 'prop_barrel', drawBarrel);

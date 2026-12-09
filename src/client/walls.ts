@@ -84,6 +84,16 @@ const STYLES: Record<WallStyleId, Style> = {
       band(0, 3, 0x6c727b, 0x5a5f68)(P, face);
     },
   },
+  [WallStyle.Hospital]: {
+    top: 0x9aa3ae,
+    south: 0xeef0f2,
+    east: 0xcdd2d8,
+    inside: 0xe4ecea,
+    detail: (P, face) => {
+      band(28, 32, 0x3a9a6a, 0x2f7f57)(P, face);
+      band(0, 3, 0x8a929c, 0x737a84)(P, face);
+    },
+  },
   [WallStyle.Stone]: {
     top: 0x8a8578,
     south: 0xa8a294,

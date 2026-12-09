@@ -478,7 +478,10 @@ export class GameScene extends Phaser.Scene {
     const night = this.world.options.challenges.includes('night');
     const ph = this.world.phase;
     const dusk = ph === 'raid' && this.world.timer <= RAID.duskAt ? 0.75 * (1 - this.world.timer / RAID.duskAt) : 0;
-    this.lighting.fade(ph === 'wave' || ph === 'horde' ? 0.94 : night && ph === 'prep' ? 0.85 : dusk, dt);
+    // En un sótano (zona a oscuras) se ve como de noche: solo con la linterna.
+    const me = this.world.players.get(this.localId);
+    const cave = !!me && me.level === 0 && (this.world.map.dark ?? []).some((r) => me.x > r.x0 && me.x < r.x1 + 1 && me.y > r.y0 && me.y < r.y1 + 1);
+    this.lighting.fade(Math.max(cave ? 0.93 : 0, ph === 'wave' || ph === 'horde' ? 0.94 : night && ph === 'prep' ? 0.85 : dusk), cave ? dt * 3 : dt);
     const dark = this.lighting.darkness;
     for (const gl of this.lampGlows) gl.setAlpha(dark);
     if (dark <= 0.01) {
@@ -1034,7 +1037,8 @@ export class GameScene extends Phaser.Scene {
         this.rings.push({ x: e.x, y: e.y, l: e.l, r: 4, ttl: 0.6, max: 0.6, color: 0xffe08a });
         this.shake(e.x, e.y, 0.015);
         const p = this.world.players.get(this.localId);
-        if (p && Math.hypot(p.x - e.x, p.y - e.y) < 24) this.hud.notice('¡Un chillón ha aullado!', 'Vienen corredores a la carrera hacia donde estaba.', 4);
+        if (e.doctor) this.hud.notice('¡El doctor llama a sus pacientes!', 'Llegan corredores por las escaleras. Muévete o acaba con él rápido.', 4);
+        else if (p && Math.hypot(p.x - e.x, p.y - e.y) < 24) this.hud.notice('¡Un chillón ha aullado!', 'Vienen corredores a la carrera hacia donde estaba.', 4);
         break;
       }
       case 'stomp': {
@@ -1411,7 +1415,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -1695,7 +1699,8 @@ export class GameScene extends Phaser.Scene {
       const sdx = z.vx - z.vy;
       if (Math.abs(sdx) > 0.05) v.body.setFlipX(sdx < 0);
       if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
-      else if (z.elite) v.body.setTint(0xff8a8a);
+      else if (screaming && z.kind === 'doctor') v.body.setTint(Math.floor(time * 8) % 2 ? 0xffe08a : 0xffffff);
+      else if (z.elite && z.kind !== 'doctor') v.body.setTint(0xff8a8a);
       else if (z.armored) v.body.setTint(0x9fb4e8);
       else if (screaming) v.body.setTint(Math.floor(time * 8) % 2 ? 0xffe08a : 0xffffff);
       else v.body.clearTint();

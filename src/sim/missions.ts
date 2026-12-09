@@ -573,7 +573,133 @@ export const POLICE_STORY: MissionDef[] = [
   {
     id: 'pstory3', title: 'Historia: el comisario', kind: 'hunt', place: 'calabozos', guard: 'brute', guardName: 'El comisario',
     clue: 'El comisario se encerró en los calabozos. Si alguien sabe qué pasa en el hospital, es él.',
-    after: 'En el bolsillo del comisario, un pase del hospital: «Planta 3 — acceso restringido».',
+    after: 'En el bolsillo del comisario, un pase del hospital: «Quirófanos — acceso restringido».',
     reward: { xp: 160, items: [{ id: 'vest', n: 1 }, { id: 'grenade', n: 2 }] },
+  },
+];
+
+/** Misiones del hospital (se activan 5 al azar en cada salida). */
+export const HOSPITAL_MISSIONS: MissionDef[] = [
+  {
+    id: 'antibiotics', title: 'Los antibióticos', kind: 'fetch', place: 'farmacia', item: 'q_antibiotics',
+    clue: 'Una receta sin recoger: «Amoxicilina, caja grande. En la farmacia del hospital, detrás del mostrador».',
+    reward: { xp: 35, items: [{ id: 'bandage', n: 4 }, { id: 'chemicals', n: 8 }] },
+  },
+  {
+    id: 'defib', title: 'El desfibrilador', kind: 'fetch', place: 'urgencias', item: 'q_defib',
+    clue: 'Un cartel con un rayo: «Desfibrilador portátil: urgencias». Con las piezas se puede hacer algo útil.',
+    reward: { xp: 35, items: [{ id: 'parts', n: 10 }, { id: 'battery', n: 1 }] },
+  },
+  {
+    id: 'chart', title: 'El historial', kind: 'fetch', place: 'habitaciones', level: 1, item: 'q_chart',
+    clue: 'Una pulsera de paciente: «Habitación de la primera planta. Ver historial». ¿Qué tenía?',
+    reward: { xp: 30, items: [{ id: 'cloth', n: 12 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'teddy', title: 'El osito', kind: 'fetch', place: 'habitaciones', level: 1, item: 'q_teddy',
+    clue: 'Un dibujo infantil pegado a una puerta: «Para Pablo, que se pone bueno. Tu osito te espera en la cama».',
+    reward: { xp: 25, items: [{ id: 'food', n: 3 }, { id: 'fruit', n: 3 }] },
+  },
+  {
+    id: 'notes', title: 'Las notas del cirujano', kind: 'fetch', place: 'quirofanos', level: 2, item: 'q_notes',
+    clue: 'Una hoja manchada: «Sigo apuntándolo todo. Las notas están en los quirófanos. Que alguien las lea».',
+    reward: { xp: 40, items: [{ id: 'chemicals', n: 10 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'ambradio', title: 'La emisora de la ambulancia', kind: 'fetch', place: 'aparcamiento', item: 'q_ambradio',
+    clue: 'Un parte cortado: «Ambulancia 4 a central… repito…». La emisora sigue en el aparcamiento.',
+    reward: { xp: 30, items: [{ id: 'parts', n: 8 }, { id: 'fuel', n: 4 }] },
+  },
+  {
+    id: 'bloodbags', title: 'Las bolsas de sangre', kind: 'fetch', place: 'sotano', item: 'q_bloodbags',
+    clue: 'Una etiqueta de nevera: «Banco de sangre — sótano». Lleva linterna: allí abajo no hay luz.',
+    reward: { xp: 40, items: [{ id: 'bandage', n: 5 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'keycard', title: 'La tarjeta de acceso', kind: 'fetch', place: 'vestibulo', item: 'q_keycard',
+    clue: 'Un lector de tarjetas en rojo: «Acceso restringido». Alguien de recepción tendría una.',
+    reward: { xp: 25, items: [{ id: 'parts', n: 6 }, { id: 'ammo', n: 25 }] },
+  },
+  {
+    id: 'pharmacyreach', title: 'La farmacia', kind: 'reach', place: 'farmacia',
+    clue: 'Una flecha verde con una cruz: «Farmacia».',
+    reward: { xp: 20, items: [{ id: 'bandage', n: 3 }] },
+  },
+  {
+    id: 'basement', title: 'El sótano', kind: 'reach', place: 'sotano',
+    clue: 'Un plano de evacuación: «Sótano: depósito y generador. Acceso por la rampa de las ambulancias».',
+    reward: { xp: 25, items: [{ id: 'fuel', n: 6 }] },
+  },
+  {
+    id: 'wards', title: 'Las habitaciones', kind: 'reach', place: 'habitaciones', level: 1,
+    clue: 'Un aviso en el ascensor: «Primera planta: hospitalización. Horario de visitas suspendido».',
+    reward: { xp: 20, items: [{ id: 'cloth', n: 8 }] },
+  },
+  {
+    id: 'theatres', title: 'Los quirófanos', kind: 'reach', place: 'quirofanos', level: 2,
+    clue: 'Un cartel junto a la escalera: «Segunda planta: bloque quirúrgico. Solo personal».',
+    reward: { xp: 30, items: [{ id: 'chemicals', n: 6 }] },
+  },
+  {
+    id: 'headnurse', title: 'La enfermera jefa', kind: 'hunt', place: 'habitaciones', level: 1, guard: 'runner', guardName: 'La enfermera jefa',
+    clue: 'Un cuadrante de turnos: «Enfermera jefa: planta 1, todos los turnos». Alguien ha escrito encima: «Sigue haciendo la ronda. Corriendo».',
+    reward: { xp: 45, items: [{ id: 'adrenaline', n: 1 }, { id: 'bandage', n: 3 }] },
+  },
+  {
+    id: 'orderly', title: 'El celador', kind: 'hunt', place: 'sotano', guard: 'brute', guardName: 'El celador',
+    clue: 'Una bata enorme colgada: «El celador bajó al depósito y no ha vuelto a subir».',
+    reward: { xp: 60, items: [{ id: 'metal', n: 15 }, { id: 'helmet', n: 1 }] },
+  },
+  {
+    id: 'patientzero', title: 'El paciente cero', kind: 'hunt', place: 'urgencias', guard: 'spitter', guardName: 'El paciente cero',
+    clue: 'Un informe de urgencias: «Paciente con fiebre y vómito ácido. Aislado en un box». Sigue allí.',
+    reward: { xp: 50, items: [{ id: 'chemicals', n: 12 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'driver', title: 'El conductor', kind: 'hunt', place: 'aparcamiento', guard: 'brute', guardName: 'El conductor',
+    clue: 'Una gorra de técnico de ambulancias: «Nunca dejaba a nadie tocar su ambulancia». Sigue vigilándola.',
+    reward: { xp: 55, items: [{ id: 'fuel', n: 8 }, { id: 'vest', n: 1 }] },
+  },
+  {
+    id: 'spitters', title: 'Aislamiento', kind: 'kills', target: 'spitter', n: 4,
+    clue: 'Una cinta amarilla: «Pacientes contagiosos. No acercarse: escupen».',
+    reward: { xp: 50, items: [{ id: 'chemicals', n: 10 }, { id: 'shells', n: 10 }] },
+  },
+  {
+    id: 'clearward', title: 'Limpiar el hospital', kind: 'kills', target: 'any', n: 30,
+    clue: 'Un megáfono en recepción: «Evacuación completa del edificio. Repito: evacuación completa».',
+    reward: { xp: 55, items: [{ id: 'ammo', n: 40 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'cabinets', title: 'Las vitrinas', kind: 'searches', target: 'medCabinet', n: 4,
+    clue: 'Un inventario de farmacia: «Quedan medicinas en las vitrinas de cada planta».',
+    reward: { xp: 40, items: [{ id: 'adrenaline', n: 1 }, { id: 'chemicals', n: 6 }] },
+  },
+  {
+    id: 'ambulances', title: 'Las ambulancias', kind: 'searches', target: 'ambulance', n: 2,
+    clue: 'Una hoja de material: «Cada ambulancia lleva botiquín completo y bidón de reserva».',
+    reward: { xp: 35, items: [{ id: 'bandage', n: 4 }, { id: 'fuel', n: 4 }] },
+  },
+];
+
+/** Historia del hospital: al terminarla aparece la primera superviviente. */
+export const HOSPITAL_STORY: MissionDef[] = [
+  {
+    id: 'hstory1', title: 'Historia: urgencias', kind: 'reach', place: 'urgencias',
+    clue: 'Con el pase del comisario puedes entrar al hospital. Empieza por urgencias.',
+    after: 'En el mostrador de urgencias, un parte: «Corte de luz. El generador del sótano no arranca y sin él no se abren los quirófanos. La llave la tiene el de mantenimiento».',
+    reward: { xp: 120, items: [{ id: 'bandage', n: 4 }, { id: 'chemicals', n: 8 }] },
+  },
+  {
+    id: 'hstory2', title: 'Historia: el generador', kind: 'fetch', place: 'sotano', item: 'q_genkey',
+    clue: 'La llave del generador tiene que estar en el sótano. Allí no hay luz: lleva la linterna por delante.',
+    after: 'Con la llave arrancas el generador: las luces parpadean y se abren las puertas de arriba. Desde los quirófanos llega un grito largo, como una llamada.',
+    reward: { xp: 140, items: [{ id: 'parts', n: 12 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'hstory3', title: 'Historia: el doctor', kind: 'hunt', place: 'quirofanos', level: 2, guard: 'doctor', guardName: 'El doctor',
+    clue: 'En los quirófanos de la segunda planta está el doctor. Cuando grita, todo el hospital viene corriendo: no te quedes quieto.',
+    after: 'Tras el doctor, encerrada en el almacén de quirófano, hay una superviviente: la doctora Lucía Ferrer. «Hay más gente escondida por la ciudad. Si me haces sitio en tu base, te ayudo a encontrarlos». (Rescatar supervivientes llegará en la siguiente fase.)',
+    reward: { xp: 220, items: [{ id: 'adrenaline', n: 2 }, { id: 'vest', n: 1 }, { id: 'rifleAmmo', n: 20 }] },
   },
 ];

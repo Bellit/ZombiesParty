@@ -29,7 +29,7 @@ import {
   ZOMBIE_KINDS,
   EXPLODER,
   BARREL,
-  SCREAMER, SPITTER,
+  DOCTOR, SCREAMER, SPITTER,
   BOSS,
   VEHICLES,
   VEHICLE_BLAST,
@@ -335,18 +335,24 @@ export class World {
       }
     }
     if (def.guard && place) {
+      // En su planta (los de arriba, en la planta de la misión) y en un sitio libre.
+      const l = def.level ?? 0;
       const free: Vec[] = [];
       for (let y = place.r.y0 + 1; y < place.r.y1; y++) {
-        for (let x = place.r.x0 + 1; x < place.r.x1; x++) if (!this.blocks(x, y, 0, 'zombie') && !this.objects.has(this.idx(x, y, 0))) free.push({ x, y });
+        for (let x = place.r.x0 + 1; x < place.r.x1; x++) {
+          const t = this.tileAt(x, y, l);
+          const ground = t !== Tile.Wall && t !== Tile.Void && t !== Tile.Stairs && t !== Tile.StairUp && t !== Tile.StairDown;
+          if (ground && !this.blocks(x, y, l, 'zombie') && !this.objects.has(this.idx(x, y, l))) free.push({ x, y });
+        }
       }
       const s = free.length > 0 ? free[Math.floor(this.rng.next() * free.length)] : { x: Math.floor(ms.mark!.x), y: place.r.y1 + 2 };
-      ms.guardId = this.spawnElite(s.x + 0.5, s.y + 0.5, def.guard, def.guardName ?? 'Zombi duro');
+      ms.guardId = this.spawnElite(s.x + 0.5, s.y + 0.5, def.guard, def.guardName ?? 'Zombi duro', free.length > 0 ? l : 0);
     }
     this.events.push({ type: 'missionFound', id: def.id, title: def.title, text: def.clue, story: ms.story });
   }
 
-  private spawnElite(x: number, y: number, kind: ZombieState['kind'], name: string): number {
-    this.spawnZombie(x, y, false, kind);
+  private spawnElite(x: number, y: number, kind: ZombieState['kind'], name: string, level = 0): number {
+    this.spawnZombie(x, y, false, kind, level);
     const z = this.zombies[this.zombies.length - 1];
     z.hp = z.maxHp = Math.round(z.maxHp * ELITE_HP);
     z.elite = name;
@@ -2051,7 +2057,7 @@ export class World {
       id: this.nextId++,
       kind,
       r: def.radius,
-      specialCd: kind === 'boss' ? BOSS.stompEvery : kind === 'screamer' ? SCREAMER.firstDelay : this.rng.range(0.5, SPITTER.cooldown),
+      specialCd: kind === 'boss' ? BOSS.stompEvery : kind === 'screamer' ? SCREAMER.firstDelay : kind === 'doctor' ? DOCTOR.firstDelay : this.rng.range(0.5, SPITTER.cooldown),
       x,
       y,
       level,
@@ -2178,8 +2184,9 @@ export class World {
         continue;
       }
 
-      // El chillón: al verte se para, coge aire y aúlla (si no lo matas antes).
-      if (z.kind === 'screamer') {
+      // El chillón (y el doctor, el jefe del hospital): al verte se para, coge aire y aúlla (si no lo matas antes).
+      if (z.kind === 'screamer' || z.kind === 'doctor') {
+        const cfg = z.kind === 'doctor' ? DOCTOR : SCREAMER;
         if ((z.scream ?? 0) > 0) {
           z.vx = 0;
           z.vy = 0;
@@ -2187,9 +2194,15 @@ export class World {
           if (z.scream === 0) this.scream(z);
           continue;
         }
-        const spotted = p && (this.raid ? this.sees(z, p, d) : d < 9 && this.lineOfSight(z.level, z.x, z.y, p.x, p.y));
+        const spotted =
+          p &&
+          (z.kind === 'doctor'
+            ? d < DOCTOR.sight && p.level === z.level && (z.aggro || this.lineOfSight(z.level, z.x, z.y, p.x, p.y))
+            : this.raid
+              ? this.sees(z, p, d)
+              : d < 9 && this.lineOfSight(z.level, z.x, z.y, p.x, p.y));
         if (spotted && z.specialCd === 0) {
-          z.scream = SCREAMER.windup;
+          z.scream = cfg.windup;
           z.vx = 0;
           z.vy = 0;
           this.events.push({ type: 'screamStart', id: z.id, x: z.x, y: z.y, l: z.level });
@@ -2427,11 +2440,13 @@ export class World {
 
   /** Aullido del chillón: mucho ruido y corredores que llegan a la carrera hacia él. */
   private scream(z: ZombieState): void {
-    z.specialCd = SCREAMER.cooldown;
-    this.events.push({ type: 'scream', x: z.x, y: z.y, l: z.level, r: SCREAMER.noise, calls: SCREAMER.calls });
-    this.noise(z.x, z.y, z.level, SCREAMER.noise);
-    const room = this.raid ? Math.max(0, RAID.maxZombies + 10 - this.zombies.filter((o) => o.hp > 0).length) : SCREAMER.calls;
-    for (let i = 0; i < Math.min(SCREAMER.calls, room); i++) {
+    const doctor = z.kind === 'doctor';
+    const cfg = doctor ? DOCTOR : SCREAMER;
+    z.specialCd = cfg.cooldown;
+    this.events.push({ type: 'scream', x: z.x, y: z.y, l: z.level, r: cfg.noise, calls: cfg.calls, ...(doctor ? { doctor: true } : {}) });
+    this.noise(z.x, z.y, z.level, cfg.noise);
+    const room = this.raid ? Math.max(0, RAID.maxZombies + 10 - this.zombies.filter((o) => o.hp > 0).length) : cfg.calls;
+    for (let i = 0; i < Math.min(cfg.calls, room); i++) {
       const s = (this.raid ? this.hiddenSpot({ x: z.x, y: z.y }) : null) ?? this.rng.pick(this.raid ? this.map.zombieSpawns : this.waveSpawns());
       this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), !this.raid, 'runner');
       const r = this.zombies[this.zombies.length - 1];

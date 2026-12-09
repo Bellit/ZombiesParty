@@ -330,10 +330,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026, a petición del jugador)
 - Inventario de las salidas: ventana «En el suelo» junto a la mochila y arrastrar y soltar entre casillas, lo puesto, el suelo y la ventana de rebuscar (con intercambio). Lo que sueltas ya no vuelve solo a la mochila hasta que te alejas.
 
-### Dudas nuevas (E2, cuarta parte: el hospital)
-67. **Plantas del hospital:** ¿abajo urgencias y farmacia, en medio habitaciones, y arriba quirófanos con el jefe? ¿O prefieres otro reparto?
-68. **El jefe del hospital:** ¿el jefe grande que ya existe con otro nombre («El doctor») y escupidores alrededor, o uno nuevo que haga algo distinto (por ejemplo, que llame a zombis)?
-69. **Al terminar el hospital:** ¿la historia acaba ahí (con un final y las zonas abiertas para seguir saqueando), o lleva a otra cosa (por ejemplo, la fase de rescatar supervivientes)?
+### Decidido (E2, cuarta parte: el hospital)
+67. **Plantas del hospital:** tres plantas y sótano. Abajo urgencias, vestíbulo y farmacia; en la primera, habitaciones; en la segunda, quirófanos con el jefe. El sótano (depósito y generador) va a oscuras, a ras de suelo detrás del hospital (el juego dibuja las plantas hacia arriba).
+68. **El jefe del hospital:** uno nuevo, «El doctor», que grita y llama a corredores cada poco.
+69. **Al terminar el hospital:** aparece una superviviente (la doctora Lucía Ferrer) y lleva a la fase de rescatar supervivientes, con barracones en la base. Las zonas siguen abiertas.
+
+### Hecho (9-12-2026)
+- El hospital: mapa con tres plantas, sótano a oscuras y aparcamiento de ambulancias; camillas, vitrinas de medicinas y ambulancias; el doctor; 20 misiones y la historia en tres pasos.
+
+### Dudas nuevas (fase de supervivientes)
+70. **Rescatar supervivientes:** ¿cómo se rescata a alguien en una salida? Por ejemplo: aparece encerrado en un sitio del mapa, hay que llegar hasta él y acompañarlo (te sigue, los zombis lo atacan) hasta una salida.
+71. **Qué hacen en la base:** ¿cada superviviente da una ayuda fija (la doctora cura entre salidas, un mecánico abarata el taller…), o se les manda a hacer cosas (buscar materiales mientras sales, vigilar)?
+72. **Barracones:** ¿un edificio nuevo en una de las parcelas libres, con niveles que dan más camas (más supervivientes)?
 
 ## Ideas para más adelante
 

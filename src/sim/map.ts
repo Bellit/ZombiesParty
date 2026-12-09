@@ -33,6 +33,8 @@ export const WallStyle = {
   Flats: 9,
   /** Trozos de pared de las casas derrumbadas: bajos y rotos. */
   Ruin: 10,
+  /** Hospital: blanco con una franja verde. */
+  Hospital: 11,
 } as const;
 export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
 
@@ -82,6 +84,8 @@ export interface MapDef {
     edges: { id: string; label: string; x: number; y: number }[];
     carNear: Vec;
   };
+  /** Zonas a oscuras (sótanos): al entrar se ve como de noche, con la linterna. */
+  dark?: Rect[];
   /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
   home?: HomeDef;
 }
@@ -110,7 +114,9 @@ export type PlaceId =
   // Polígono
   | 'naveNorte' | 'naveEste' | 'naveSur' | 'oficinas' | 'camiones' | 'contenedores' | 'desguace'
   // Comisaría central
-  | 'comisariaCentral' | 'calabozos' | 'armeria' | 'despachos' | 'patio' | 'garajePolicia' | 'tiendas' | 'bloques';
+  | 'comisariaCentral' | 'calabozos' | 'armeria' | 'despachos' | 'patio' | 'garajePolicia' | 'tiendas' | 'bloques'
+  // Hospital
+  | 'hospitalCentral' | 'urgencias' | 'farmacia' | 'vestibulo' | 'habitaciones' | 'quirofanos' | 'sotano' | 'aparcamiento';
 export const PLACE_LABEL: Record<PlaceId, string> = {
   gasolinera: 'la gasolinera',
   comisaria: 'la comisaría',
@@ -144,6 +150,14 @@ export const PLACE_LABEL: Record<PlaceId, string> = {
   garajePolicia: 'el garaje de la policía',
   tiendas: 'las tiendas',
   bloques: 'los bloques de pisos',
+  hospitalCentral: 'el hospital',
+  urgencias: 'urgencias',
+  farmacia: 'la farmacia del hospital',
+  vestibulo: 'el vestíbulo del hospital',
+  habitaciones: 'las habitaciones (primera planta)',
+  quirofanos: 'los quirófanos (segunda planta)',
+  sotano: 'el sótano',
+  aparcamiento: 'el aparcamiento de ambulancias',
 };
 
 export interface PlaceDef {

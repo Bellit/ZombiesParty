@@ -21,6 +21,7 @@ const LOOK: Record<Exclude<ZombieKind, 'brute' | 'boss'>, Palette> = {
   spitter: { skin: 0x7fae9a, shirt: 0x4a6a8a, pants: 0x4a3a2a, eye: 0xb8ff5a },
   exploder: { skin: 0xb6c94a, shirt: 0x7a6a4a, pants: 0x4a4a3a, eye: 0xff8a2a },
   screamer: { skin: 0xc8d0b8, shirt: 0xd8b84a, pants: 0x3a3a4a, eye: 0xf2efe4 },
+  doctor: { skin: 0x9ab88a, shirt: 0xeceee8, pants: 0x4a7a8a, eye: 0xff4a3a },
 };
 
 /** El jefe usa el dibujo del bruto a esta escala. */
@@ -32,6 +33,7 @@ export const ZOMBIE_SCALE: Record<ZombieKind, number> = {
   brute: 1,
   boss: 1.75,
   screamer: 0.95,
+  doctor: 1.25,
 };
 
 export function zombieKey(kind: ZombieKind, frame: number): string {
@@ -45,6 +47,7 @@ export function generateZombieTextures(scene: Phaser.Scene): void {
     make(scene, zombieKey('spitter', f), 26, 42, (g) => drawSpitter(g, f));
     make(scene, zombieKey('exploder', f), 28, 42, (g) => drawExploder(g, f));
     make(scene, zombieKey('screamer', f), 26, 42, (g) => drawScreamer(g, f));
+    make(scene, zombieKey('doctor', f), 38, 52, (g) => drawDoctor(g, f));
     make(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
     make(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
   }
@@ -129,6 +132,25 @@ function drawExploder(g: G, frame: number): void {
   px(g, 13, 19, 2, 2, glow);
   px(g, 14, 25, 3, 3, glow);
   px(g, 9, 27, 2, 2, glow);
+}
+
+/** El doctor: cuerpo de bruto con bata blanca manchada, mascarilla y gorro de quirófano. */
+function drawDoctor(g: G, frame: number): void {
+  const c = LOOK.doctor;
+  drawBrute(g, frame, c.skin, c.pants);
+  // Bata blanca abierta sobre el torso y los brazos.
+  px(g, 4, 13, 9, 24, c.shirt);
+  px(g, 23, 13, 9, 24, c.shirt);
+  px(g, 1, 16, 5, 14, shade(c.shirt, 0.85));
+  px(g, 31, 16, 6, 14, shade(c.shirt, 0.85));
+  px(g, 12, 13, 1, 24, shade(c.shirt, 0.7));
+  px(g, 23, 13, 1, 24, shade(c.shirt, 0.7));
+  px(g, 6, 26, 4, 5, 0xa83a3a); // sangre
+  px(g, 26, 18, 3, 3, 0xa83a3a);
+  // Gorro y mascarilla verdes.
+  px(g, 13, 2, 10, 3, 0x4a9a7a);
+  px(g, 14, 9, 8, 4, 0x6ab89a);
+  px(g, 14, 9, 8, 1, shade(0x6ab89a, 0.8));
 }
 
 /** Bruto: espaldas anchas, brazos enormes y cabeza pequeña. */

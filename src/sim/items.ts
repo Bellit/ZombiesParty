@@ -19,7 +19,8 @@ export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', '
 export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
   | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
   | 'q_truckbattery' | 'q_codes' | 'q_forkliftkey' | 'q_invoice' | 'q_manifest' | 'q_toolbox' | 'q_wallet' | 'q_thermos'
-  | 'q_badge' | 'q_evidence' | 'q_cellkeys' | 'q_cctv' | 'q_ledger' | 'q_pills' | 'q_patrolradio' | 'q_dispatch';
+  | 'q_badge' | 'q_evidence' | 'q_cellkeys' | 'q_cctv' | 'q_ledger' | 'q_pills' | 'q_patrolradio' | 'q_dispatch'
+  | 'q_genkey' | 'q_antibiotics' | 'q_defib' | 'q_chart' | 'q_teddy' | 'q_notes' | 'q_ambradio' | 'q_bloodbags' | 'q_keycard';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -56,6 +57,15 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_pills: 'Pastillas de la vecina',
   q_patrolradio: 'Emisora del patrulla',
   q_dispatch: 'Registro de salidas',
+  q_genkey: 'Llave del generador',
+  q_antibiotics: 'Antibióticos',
+  q_defib: 'Desfibrilador',
+  q_chart: 'Historial del paciente',
+  q_teddy: 'Osito de peluche',
+  q_notes: 'Notas del cirujano',
+  q_ambradio: 'Emisora de la ambulancia',
+  q_bloodbags: 'Bolsas de sangre',
+  q_keycard: 'Tarjeta de acceso',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';

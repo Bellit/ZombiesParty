@@ -72,6 +72,10 @@ export type LootKind =
   | 'truck'
   | 'patrol'
   | 'van'
+  /** Hospital: camilla, vitrina de medicinas y ambulancia. */
+  | 'hospitalBed'
+  | 'medCabinet'
+  | 'ambulance'
   /** Mesa de trabajo del taller de la base (se usa con E para desmontar). */
   | 'bench';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
@@ -187,7 +191,7 @@ export interface VehicleState {
 }
 
 /** walker = el normal; boss = el bruto gigante de la última oleada. */
-export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss' | 'screamer';
+export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss' | 'screamer' | 'doctor';
 
 export interface ZombieState {
   id: number;
@@ -357,7 +361,7 @@ export type GameEvent =
   | { type: 'stomp'; x: number; y: number; l: number; r: number }
   /** Chillón: empieza a coger aire (aviso) y aúlla (llama a más zombis). */
   | { type: 'screamStart'; id: number; x: number; y: number; l: number }
-  | { type: 'scream'; x: number; y: number; l: number; r: number; calls: number }
+  | { type: 'scream'; x: number; y: number; l: number; r: number; calls: number; doctor?: boolean }
   | { type: 'bossSpawned' }
   | { type: 'objectHit'; cx: number; cy: number; l: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; l: number; kind: ObjectKind }
