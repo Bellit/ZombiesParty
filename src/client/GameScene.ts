@@ -248,6 +248,7 @@ export class GameScene extends Phaser.Scene {
   /** La base principal: paseas entre los edificios; E en una parcela la abre y en la puerta sales. */
   private startHome(at?: Vec): void {
     this.world.startHome();
+    this.world.placeDefenses(this.progress.defenses);
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
     // Al volver de una pantalla de la base, sigues donde estabas.
     const me = this.world.players.get(this.localId);
@@ -914,7 +915,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.hud.startAssault();
     sound.setMusic('tense');
-    this.hud.banner('¡Asalto a la base!', `Tienes ${ASSAULT.prep} s: construye defensas (B) con lo del almacén. Unos irán a por ti y otros al almacén a robar`, true);
+    this.hud.banner('¡Asalto a la base!', `Tienes ${ASSAULT.prep} s: ${pr.defenses.length > 0 ? 'repara tus defensas y construye más' : 'construye defensas'} (B) con lo del almacén. Unos irán a por ti y otros al almacén a robar`, true);
   }
 
   private endAssault(won: boolean, stolen: number): void {
@@ -961,6 +962,9 @@ export class GameScene extends Phaser.Scene {
     }
     const down = this.world.escorts.filter((e) => e.state === 'down').length;
     if (down > 0) lines.push(`${down === 1 ? 'Un superviviente quedó herido' : `${down} supervivientes quedaron heridos`}: se recuperan para el siguiente asalto.`);
+    // Lo construido se queda en la base (con lo que le quede de vida) para el siguiente asalto.
+    pr.defenses = this.world.builtDefenses();
+    if (pr.defenses.length > 0) lines.push(`Defensas en pie: ${pr.defenses.length} (se quedan; repáralas en la próxima preparación).`);
     pr.assault.left = ASSAULT.every;
     lines.push(`Siguiente asalto: dentro de ${ASSAULT.every} salidas.`);
     saveProgress(pr);

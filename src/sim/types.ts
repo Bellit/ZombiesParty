@@ -84,6 +84,16 @@ export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret'
 export type ObjectKind = LootKind | BuildKind;
 
 /** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
+/** Una defensa construida en la base que se guarda entre asaltos (con su desgaste). */
+export interface SavedDefense {
+  x: number;
+  y: number;
+  kind: BuildKind;
+  hp: number;
+  ammo?: number;
+  boost?: number;
+}
+
 export interface CellObject {
   kind: ObjectKind;
   hp: number;

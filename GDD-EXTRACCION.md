@@ -162,7 +162,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 ## Asaltos a la base, cómo quedó (9-12-2026)
 
 - **Cuándo:** cada 4 salidas de las que vuelves. Al acabar cada salida, el resumen dice cuántas faltan, y en la base sale «próximo asalto: dentro de N salidas». Al volver de la cuarta, empieza el asalto.
-- **Preparar (60 s):** con <kbd>B</kbd> se construyen las defensas de siempre (barricadas, muros, puertas, pinchos, torretas, trampas de fuego…) con los materiales del almacén y los planos que tengas. Lo gastado sale del almacén. Las defensas no se quedan: duran lo que dura el asalto.
+- **Preparar (60 s):** con <kbd>B</kbd> se construyen las defensas de siempre (barricadas, muros, puertas, pinchos, torretas, trampas de fuego…) con los materiales del almacén y los planos que tengas. Lo gastado sale del almacén (también lo de reparar). Las defensas **se quedan** en la base con la vida que les quedó: en la preparación del siguiente asalto las reparas o añades más.
 - **Oleadas:** 2 el primer asalto, 3 el segundo y el tercero, y 4 desde el cuarto. Más zombis y más especiales cada asalto. Entran por la puerta de abajo y por dos huecos de la valla, a los lados del camino de arriba. Entre oleadas hay 12 s de respiro.
 - **Ladrones:** unos cuatro de cada diez van a la puerta del almacén y, pegados a ella, roban (cada robo se lleva hasta 5 de un montón al azar: materiales, munición, comida o chatarra; nunca armas ni equipo). Si te acercas, se vuelven contra ti. Un aviso dice que te están robando.
 - **Supervivientes:** todos disparan desde el camino (pistola). Los zombis también van a por ellos; si caen, quedan heridos hasta el siguiente asalto (no mueren).

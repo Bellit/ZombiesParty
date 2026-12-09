@@ -355,10 +355,13 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026)
 - Asaltos a la base: preparación con defensas pagadas del almacén, oleadas por la puerta y la valla, ladrones en la puerta del almacén, supervivientes que disparan, premio o castigo.
 
-### Dudas nuevas
-76. **Defensas que se quedan:** ahora las defensas del asalto se quitan al acabar. ¿Se quedan construidas para el siguiente asalto (con su desgaste), o mejor empezar de cero cada vez?
-77. **Robar menos o más:** cada robo se lleva hasta 5 de un montón. ¿Te parece bien, o prefieres que roben menos (avisar más) o más (más castigo)?
-78. **Siguiente fase (G, multijugador):** ¿empezamos ya con salas por código para jugar con amigos, o antes quieres más contenido para un jugador (más zonas, más armas, más edificios de la base)?
+### Decidido
+76. **Defensas:** se quedan en la base con su desgaste (hecho: se repara en la preparación).
+77. **Robos:** así está bien (hasta 5 por robo).
+78. **Siguiente:** más contenido para un jugador antes del multijugador.
+
+### Dudas nuevas (más contenido para un jugador)
+79. **Por dónde empezamos:** ¿los edificios que faltan en la base (cocina y granja, garaje), más armas (y su fabricación), o una zona nueva?
 
 ## Ideas para más adelante
 

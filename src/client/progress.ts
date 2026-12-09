@@ -4,7 +4,7 @@ import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
 import { ASSAULT, AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem, type PlanId } from '../sim/items';
-import type { BuildKind, GunId, MeleeId, Resource, WeaponId } from '../sim/types';
+import type { BuildKind, GunId, MeleeId, Resource, SavedDefense, WeaponId } from '../sim/types';
 import {
   CHARACTER_ORDER,
   CHARACTERS,
@@ -61,6 +61,8 @@ export interface Progress {
   survivors: SurvivorId[];
   /** Asaltos a la base: salidas que faltan para el siguiente y cuántos has aguantado. */
   assault: { left: number; done: number };
+  /** Defensas construidas en la base: se quedan de un asalto al siguiente, con su desgaste. */
+  defenses: SavedDefense[];
   /** Nivel de cada edificio de la base. */
   base: BaseLevels;
   /** Lo aportado para el siguiente nivel de cada edificio. */
@@ -370,6 +372,7 @@ function empty(): Progress {
     zones: [],
     survivors: [],
     assault: { left: ASSAULT.every, done: 0 },
+    defenses: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

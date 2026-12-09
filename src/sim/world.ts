@@ -77,6 +77,7 @@ import { Rng } from './rng';
 import {
   Tile,
   type AssaultState,
+  type SavedDefense,
   type ActionCheck,
   type BuildAction,
   type BuildKind,
@@ -881,6 +882,41 @@ export class World {
       const x = 6 + ((k * 7 + 3) % 25);
       this.escorts.push({ id: this.nextId++, survivor: id, x: x + 0.5, y: 12.2 + (k % 2) * 0.8, level: 0, hp: ASSAULT.guardHp, maxHp: ASSAULT.guardHp, state: 'guard', leader: null, trail: [], moving: false, hurtTimer: 0, riding: false, cd: k * 0.2, face: 1 });
     });
+  }
+
+  /** Las defensas construidas en la base (para guardarlas al acabar un asalto). */
+  builtDefenses(): SavedDefense[] {
+    const out: SavedDefense[] = [];
+    for (const [i, o] of this.objects) {
+      if (!o.built) continue;
+      const [x, y, l] = this.cellOf(i);
+      if (l !== 0) continue;
+      const d: SavedDefense = { x, y, kind: o.kind as BuildKind, hp: Math.max(1, Math.round(o.hp)) };
+      if (o.ammo !== undefined) d.ammo = o.ammo;
+      if (o.boost !== undefined) d.boost = o.boost;
+      out.push(d);
+    }
+    return out;
+  }
+
+  /** Vuelve a poner en la base las defensas guardadas, con la vida que les quedó. */
+  placeDefenses(list: readonly SavedDefense[]): void {
+    for (const d of list) {
+      const def = BUILDABLES[d.kind];
+      if (!def || !this.inBounds(d.x, d.y)) continue;
+      const i = this.idx(d.x, d.y, 0);
+      if (this.objects.has(i) || this.tiles[i] === Tile.Wall || this.tiles[i] === Tile.Void) continue;
+      const o: CellObject = { kind: d.kind, hp: Math.min(def.hp, d.hp), maxHp: def.hp, built: true };
+      if (d.ammo !== undefined) o.ammo = d.ammo;
+      if (d.boost !== undefined) o.boost = d.boost;
+      if (d.kind === 'turret') {
+        o.aim = Math.PI / 4;
+        o.cd = 0;
+      }
+      if (d.kind === 'fireTrap') o.burn = 0;
+      this.objects.set(i, o);
+    }
+    this.flowTimer = 0;
   }
 
   private updateAssault(dt: number): void {
