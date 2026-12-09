@@ -1598,12 +1598,18 @@ button.loot-row:focus-visible {
   color: #f0d040;
 }
 
-/* Mapa de zonas: un mapa de papel clavado en un corcho, con chinchetas e hilo rojo. */
-.zone-map {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
+/* Mapa de zonas: corcho con el mapa de papel a la izquierda y la ficha de la zona a la derecha. */
+#zones-screen .base-box {
+  width: min(1180px, 100%);
+}
+
+.zone-board {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(230px, 1fr);
+  gap: 22px;
+  align-items: center;
   margin: 8px 0;
+  padding: 20px 22px 24px;
   background-color: #c0915a;
   background-image:
     radial-gradient(rgba(90, 52, 18, 0.45) 0.8px, transparent 1.4px),
@@ -1612,22 +1618,53 @@ button.loot-row:focus-visible {
     linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.12));
   background-size: 6px 6px, 9px 9px, 15px 11px, 100% 100%;
   background-position: 0 0, 3px 4px, 7px 2px, 0 0;
-  border: 10px solid #6b4526;
+  border: 12px solid #6b4526;
   border-image: linear-gradient(135deg, #8a5c33, #5a3a1e 40%, #7a5030 70%, #4d3119) 1;
-  box-shadow: inset 0 0 22px rgba(40, 20, 5, 0.55), 0 4px 0 rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 26px rgba(40, 20, 5, 0.55), 0 4px 0 rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
 
-/* El papel: mismo 16:9 que el corcho, algo torcido y con sombra. */
+@media (max-width: 760px) {
+  .zone-board {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+}
+
+.zone-map {
+  position: relative;
+  aspect-ratio: 16 / 9;
+}
+
+/* El papel: algo torcido, con sombra, bordes gastados y los pliegues de doblarlo. */
 .zone-paper {
   position: absolute;
-  inset: 5%;
+  inset: 0;
   background:
     radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.35), transparent 45%),
     radial-gradient(circle at 85% 90%, rgba(150, 110, 50, 0.22), transparent 50%),
     #eadcb8;
-  box-shadow: 3px 5px 8px rgba(30, 15, 0, 0.5), inset 0 0 18px rgba(140, 100, 40, 0.35);
+  box-shadow: 3px 6px 9px rgba(30, 15, 0, 0.5), inset 0 0 22px rgba(140, 100, 40, 0.4);
   transform: rotate(-0.7deg);
+  clip-path: polygon(0 1%, 3% 0, 22% 0.6%, 48% 0, 71% 0.8%, 97% 0, 100% 2%, 99.4% 30%, 100% 58%, 99.5% 97%, 97% 100%, 70% 99.3%, 41% 100%, 15% 99.4%, 2% 100%, 0 97%, 0.6% 66%, 0 35%);
+  transition: transform 0.45s ease;
+}
+
+.zone-paper.zoomed {
+  transform: rotate(-0.7deg) scale(1.03);
+}
+
+/* Pliegues: dos verticales y uno horizontal, con su luz y su sombra. */
+.zone-paper::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, transparent calc(33.3% - 2px), rgba(255, 255, 255, 0.35) calc(33.3% - 1px), rgba(90, 60, 20, 0.22) calc(33.3% + 1px), transparent calc(33.3% + 5px)),
+    linear-gradient(90deg, transparent calc(66.6% - 2px), rgba(255, 255, 255, 0.35) calc(66.6% - 1px), rgba(90, 60, 20, 0.22) calc(66.6% + 1px), transparent calc(66.6% + 5px)),
+    linear-gradient(180deg, transparent calc(50% - 2px), rgba(255, 255, 255, 0.3) calc(50% - 1px), rgba(90, 60, 20, 0.2) calc(50% + 1px), transparent calc(50% + 5px));
 }
 
 .zone-draw {
@@ -1640,7 +1677,7 @@ button.loot-row:focus-visible {
 .zone-draw .thread {
   stroke: #7d7465;
   stroke-width: 0.45;
-  stroke-dasharray: 1.4 1.2;
+  stroke-dasharray: 0.012 0.01;
 }
 
 .zone-draw .thread.open {
@@ -1650,26 +1687,23 @@ button.loot-row:focus-visible {
   filter: drop-shadow(0.4px 0.8px 0.3px rgba(0, 0, 0, 0.45));
 }
 
-/* Chinchetas de las esquinas del papel. */
-.zone-tack {
-  position: absolute;
-  z-index: 2;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffd2c8 0 2px, #c8392e 3px, #7d1d16);
-  box-shadow: 2px 3px 2px rgba(0, 0, 0, 0.45);
+/* Hilo de una zona recién abierta: se tiende de una chincheta a la otra. */
+.zone-draw .thread.fresh {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: zone-thread 0.6s ease-out forwards;
 }
 
-.zone-tack.tl { left: -4px; top: -4px; }
-.zone-tack.tr { right: -4px; top: -4px; background: radial-gradient(circle at 35% 35%, #d8f0ff 0 2px, #3a78c8 3px, #1d3d70); }
-.zone-tack.bl { left: -4px; bottom: -4px; background: radial-gradient(circle at 35% 35%, #fff6c8 0 2px, #e0b020 3px, #8a6a10); }
-.zone-tack.br { right: -4px; bottom: -4px; background: radial-gradient(circle at 35% 35%, #dcffd8 0 2px, #3aa04a 3px, #1d5a26); }
+@keyframes zone-thread {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 
 .zone-home,
 .zone-node {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1692,7 +1726,7 @@ button.loot-row:focus-visible {
   border-radius: 50%;
   background: radial-gradient(circle at 35% 35%, #fff 0 1.5px, #ffb0a6 2.5px, #d0362a 4px, #7d1d16);
   box-shadow: 2px 4px 2px rgba(0, 0, 0, 0.45);
-  transition: transform 0.12s;
+  transition: transform 0.15s, box-shadow 0.15s;
 }
 
 .zone-home .zone-pin {
@@ -1712,6 +1746,7 @@ button.loot-row:focus-visible {
   background: #fffaf0;
   box-shadow: 1px 2px 2px rgba(40, 20, 0, 0.4);
   transform: rotate(-2deg);
+  transition: background 0.15s;
 }
 
 .zone-node:nth-of-type(even) .zone-name {
@@ -1722,7 +1757,6 @@ button.loot-row:focus-visible {
   background: #d8f5d8;
 }
 
-/* Cerradas: más oscuras. */
 .zone-node:not(.open) .zone-pin {
   background: radial-gradient(circle at 35% 35%, #ddd 0 1.5px, #8a8a8a 3px, #3a3a3a);
 }
@@ -1733,8 +1767,11 @@ button.loot-row:focus-visible {
   box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.5);
 }
 
-.zone-node:hover .zone-pin {
-  transform: scale(1.15);
+/* Al pasar por encima, la chincheta se levanta un poco (sombra más larga). */
+.zone-node:hover .zone-pin,
+.zone-node:focus-visible .zone-pin {
+  transform: translate(-1px, -3px) scale(1.12);
+  box-shadow: 4px 8px 4px rgba(0, 0, 0, 0.35);
 }
 
 /* La elegida: rodeada a rotulador y con la etiqueta subrayada en amarillo. */
@@ -1770,10 +1807,130 @@ button.loot-row:focus-visible {
   outline-offset: 2px;
 }
 
-.zone-info {
-  min-height: 140px;
-  padding: 8px 12px;
-  background: rgba(255, 255, 255, 0.04);
+/* Chincheta nueva: cae y se clava. */
+.zone-node.fresh {
+  animation: zone-pin-drop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
+}
+
+@keyframes zone-pin-drop {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -40px) scale(1.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-paper,
+  .zone-pin {
+    transition: none;
+  }
+
+  .zone-paper.zoomed {
+    transform: rotate(-0.7deg);
+  }
+}
+
+/* La ficha: cartulina rayada, clavada con una chincheta y escrita a máquina. */
+.zone-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 26px 16px 16px;
+  color: #2a2118;
+  font-family: 'Courier New', Courier, monospace;
+  background:
+    linear-gradient(180deg, transparent 52px, #d9534f 52px, #d9534f 54px, transparent 54px),
+    repeating-linear-gradient(180deg, transparent 0 21px, rgba(90, 130, 190, 0.28) 21px 22px),
+    #f6efd9;
+  background-position: 0 0, 0 10px, 0 0;
+  box-shadow: 3px 6px 9px rgba(30, 15, 0, 0.5);
+  transform: rotate(1.2deg);
+}
+
+.zone-card-pin {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #d8f0ff 0 2px, #3a78c8 3px, #1d3d70);
+  box-shadow: 2px 3px 2px rgba(0, 0, 0, 0.45);
+}
+
+.zone-info h2 {
+  margin: 0 0 10px;
+  font-family: inherit;
+  font-size: 1.15rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.zone-info p,
+.zone-info dl {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+
+.zone-threat .skulls {
+  color: #b02a22;
+  letter-spacing: 1px;
+}
+
+.zone-threat .skulls.off {
+  color: rgba(90, 70, 50, 0.3);
+}
+
+.zone-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 10px;
+}
+
+.zone-facts dt {
+  font-weight: bold;
+}
+
+.zone-facts dd {
+  margin: 0;
+}
+
+/* Lo de la historia, como anotado a boli azul. */
+.zone-note {
+  padding: 4px 6px;
+  color: #1d3d90;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  background: rgba(255, 240, 120, 0.55);
+  transform: rotate(-1deg);
+}
+
+.zone-note.done {
+  color: #2a6a2a;
+  background: rgba(160, 220, 150, 0.45);
+}
+
+.zone-stamp {
+  justify-self: start;
+  width: fit-content;
+  padding: 1px 8px;
+  color: #b02a22;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  border: 2px solid #b02a22;
+  transform: rotate(-6deg);
+  opacity: 0.85;
+}
+
+.zone-why {
+  color: #5a4a3a;
+}
+
+.zone-go {
+  align-self: stretch;
 }
 
 /* Almacén por casillas (base): rejilla, lo elegido y el selector de cantidad. */

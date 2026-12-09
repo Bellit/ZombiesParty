@@ -159,6 +159,14 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Mapa de zonas, versión 2 (9-12-2026)
+
+- **Papel más real:** pliegues de doblarlo, bordes gastados, grano, mancha de café, cuadrícula de coordenadas (A–H, 1–5), bosques sombreados a lápiz, curvas de nivel y trazos algo temblones.
+- **Cerradas:** tapadas con un papel pegado con cinta y un sello rojo «ZONA RESTRINGIDA».
+- **Marcas:** X a rotulador negro en las zonas con la historia terminada; rayitas de cinco en cinco con las salidas hechas a cada zona.
+- **Ficha de cartulina** clavada a la derecha del mapa (debajo en pantallas estrechas), a máquina: nombre, peligro en calaveras (1–5), descripción, tiempo, botín, zombis, salidas hechas, el paso de la historia anotado a boli, y el botón de salir. Si está cerrada, sello «Cerrada» y cómo se abre.
+- **Movimiento:** la chincheta se levanta al pasar el ratón; al elegir una zona, el mapa se acerca un poco a ella; las zonas abiertas desde la última vez se clavan al abrir el mapa (el hilo rojo se tiende hasta ellas, la chincheta cae y suena un «toc»). Sin animaciones si el sistema pide reducir el movimiento.
+
 ## Supervivientes de las zonas nuevas y soldados (9-12-2026)
 
 - **Sara** (dependienta), arriba en la tienda de deportes del centro comercial: 10 casillas más en el almacén.

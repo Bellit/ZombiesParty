@@ -78,6 +78,10 @@ export interface Progress {
   story: Partial<Record<ZoneId, number>>;
   /** Zonas abiertas además del pueblo. */
   zones: ZoneId[];
+  /** Salidas hechas a cada zona (rayitas en el mapa). */
+  zoneRuns: Partial<Record<ZoneId, number>>;
+  /** Zonas que ya se han visto abiertas en el mapa (las nuevas se animan al abrirlo). */
+  mapSeen: ZoneId[];
   /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
   mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
@@ -373,6 +377,8 @@ function empty(): Progress {
     pile: [],
     story: {},
     zones: [],
+    zoneRuns: {},
+    mapSeen: ['pueblo'],
     survivors: [],
     assault: { left: ASSAULT.every, done: 0 },
     defenses: [],

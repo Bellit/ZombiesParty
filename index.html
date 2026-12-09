@@ -174,11 +174,16 @@
         <div class="menu-box base-box">
           <p class="logo small" id="zones-title">¿A dónde sales?</p>
           <p class="tagline">Cada zona tiene sus zombis, su botín y su parte de la historia. Termina la historia de una para abrir la siguiente.</p>
-          <div id="zone-map" class="zone-map"></div>
-          <div id="zone-info" class="zone-info" aria-live="polite"></div>
+          <div class="zone-board">
+            <div id="zone-map" class="zone-map"></div>
+            <div class="zone-card">
+              <span class="zone-card-pin" aria-hidden="true"></span>
+              <div id="zone-info" class="zone-info" aria-live="polite"></div>
+              <button type="button" id="zone-go" class="btn zone-go">Salir</button>
+            </div>
+          </div>
           <div class="loadout-btns">
             <button type="button" id="zones-back" class="btn secondary">Volver</button>
-            <button type="button" id="zone-go" class="btn">Salir</button>
           </div>
         </div>
       </section>

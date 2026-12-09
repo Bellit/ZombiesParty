@@ -678,6 +678,12 @@ const SFX = {
     a.tone(o, 'sine', 55, 36, t + 0.18, 0.14, 0.5);
     return 0.35;
   },
+  /** Chincheta clavándose en el corcho. */
+  pin: (a, t, o) => {
+    a.noise(o, t, 0.05, 0.5, 'bandpass', 1400, 900, 2);
+    a.tone(o, 'sine', 420, 180, t, 0.06, 0.3);
+    return 0.08;
+  },
   build: (a, t, o) => {
     for (let i = 0; i < 3; i++) KNOCK(a, t + i * 0.11, o, 260 + i * 15, 0.4);
     return 0.4;

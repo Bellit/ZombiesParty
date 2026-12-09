@@ -40,6 +40,8 @@ export interface ZoneDef {
   extra: { item: ItemId; chance: number; min: number; max: number }[];
   /** Posición en el mapa de zonas (en %). */
   pos: { x: number; y: number };
+  /** Lo peligrosa que es, de 1 a 5 (calaveras en la ficha). */
+  threat: number;
 }
 
 export const ZONES: Record<ZoneId, ZoneDef> = {
@@ -55,6 +57,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     kinds: {},
     extra: [],
     pos: { x: 30, y: 62 },
+    threat: 1,
   },
   granja: {
     label: 'La granja',
@@ -72,6 +75,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'fruit', chance: 0.15, min: 1, max: 2 },
     ],
     pos: { x: 16, y: 32 },
+    threat: 1,
   },
   poligono: {
     label: 'El polígono',
@@ -89,6 +93,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'chemicals', chance: 0.1, min: 1, max: 1 },
     ],
     pos: { x: 44, y: 22 },
+    threat: 2,
   },
   comisaria: {
     label: 'La comisaría central',
@@ -107,6 +112,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'rifleAmmo', chance: 0.08, min: 1, max: 3 },
     ],
     pos: { x: 66, y: 36 },
+    threat: 3,
   },
   hospital: {
     label: 'El hospital',
@@ -124,6 +130,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'adrenaline', chance: 0.03, min: 1, max: 1 },
     ],
     pos: { x: 54, y: 74 },
+    threat: 3,
   },
   centro: {
     label: 'El centro comercial',
@@ -142,6 +149,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'parts', chance: 0.1, min: 1, max: 2 },
     ],
     pos: { x: 80, y: 76 },
+    threat: 4,
   },
   militar: {
     label: 'La base militar',
@@ -162,6 +170,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'bolts', chance: 0.05, min: 1, max: 3 },
     ],
     pos: { x: 86, y: 22 },
+    threat: 5,
   },
 };
 

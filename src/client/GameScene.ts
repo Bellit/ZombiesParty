@@ -1001,6 +1001,7 @@ export class GameScene extends Phaser.Scene {
       feast = true;
     }
     this.progress.raids.played++;
+    this.progress.zoneRuns[zone] = (this.progress.zoneRuns[zone] ?? 0) + 1;
     saveProgress(this.progress);
     for (const layer of this.zoneLayers.values()) layer.setVisible(false);
     this.hud.startGame();

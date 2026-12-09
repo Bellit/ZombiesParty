@@ -391,7 +391,11 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 90. **Soldados:** con casco y uniforme.
 91. **Después de la historia:** ideas para fases futuras, por valorar: historias nuevas que te hagan volver a zonas anteriores (la cura, el arma definitiva…) con un número variable de misiones, y bases especializadas (centro médico que investiga la cura y pide materiales, base tecnológica que crea herramientas para otras comunidades…). Apuntadas en el GDD.
 
+### Decidido (mapa de zonas, versión 2)
+- Papel más real, cerradas tapadas con papel y sello, X en las terminadas y rayitas de salidas, ficha de cartulina al lado del mapa, y movimiento (chinchetas, zoom, hilo al abrir).
+
 ### Dudas nuevas
+93. **Más cosas en el corcho:** ¿añadimos polaroids de cada zona, pósits con la historia, un recorte de periódico y la lista de rescatados (lo que quedó sin elegir)?
 92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
 
 ### Antes

@@ -1,11 +1,14 @@
 /**
  * Mapa de zonas: sale al pulsar E en la puerta de la base (o «Salir a saquear» en
- * el menú). Las zonas, unidas por el camino de la historia; las cerradas dicen
- * cómo se abren y las que aún no están hechas, «próximamente». Al elegir una se
- * ve su peligro, su botín, su duración y el paso de la historia.
+ * el menú). Un mapa de papel dibujado a mano, clavado en un corcho: cada zona es
+ * una chincheta; las cerradas, tapadas con un papel y un sello; las terminadas,
+ * tachadas con una X; al lado, rayitas con tus salidas. Un hilo rojo une las zonas
+ * de la historia. Al lado, la ficha de la zona elegida, a máquina. Las zonas que
+ * se abren desde la última vez se clavan con animación.
  */
 import { ZONE_ORDER, type ZoneId, ZONES } from '../sim/zones';
-import type { Progress } from './progress';
+import { sound } from './audio';
+import { type Progress, saveProgress } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -34,62 +37,135 @@ export function storyZone(p: Progress): ZoneId | null {
 
 /** Tu base en el mapa (en %). */
 const HOME = { x: 10, y: 82 };
+const INK = '#5a4630';
+const PENCIL = '#6b6458';
 
-/** El dibujo del mapa (viewBox 160 × 90, como el corcho): río, bosques, carreteras y un boceto de cada zona; las cerradas, en sombra. */
-function drawMap(progress: Progress): string {
-  const P = (v: { x: number; y: number }) => [v.x * 1.6, v.y * 0.9] as const;
+const isOpen = (p: Progress, z: ZoneId) => zoneOpen(p, z) && !!ZONES[z].build;
+const storyDone = (p: Progress, z: ZoneId) => ZONES[z].story.length > 0 && (p.story[z] ?? 0) >= ZONES[z].story.length;
+const P = (v: { x: number; y: number }) => [v.x * 1.6, v.y * 0.9] as const;
+
+/** Rayitas de lápiz de cinco en cinco (como al contar días). */
+function tally(n: number): string {
+  let out = '';
+  const shown = Math.min(n, 20);
+  for (let i = 0; i < shown; i++) {
+    const group = Math.floor(i / 5);
+    const k = i % 5;
+    const gx = group * 5.2;
+    if (k < 4) out += `<path d="M ${gx + k * 1.1} 0 l 0.2 3.6"/>`;
+    else out += `<path d="M ${gx - 0.6} 2.8 L ${gx + 4} 0.6"/>`;
+  }
+  if (n > 20) out += `<text x="${4 * 5.2 + 0.5}" y="3.2" font-size="3" fill="${PENCIL}" stroke="none">+</text>`;
+  return out;
+}
+
+/** El dibujo del mapa (viewBox 160 × 90, como el papel). */
+function drawMap(progress: Progress, fresh: ZoneId[]): string {
   const hub = P(ZONES.pueblo.pos);
-  const ink = '#5a4630';
   let out = '<svg class="zone-draw" viewBox="0 0 160 90" aria-hidden="true">';
-  out += '<defs><radialGradient id="fog"><stop offset="0" stop-color="#1a140c" stop-opacity="0.72"/><stop offset="0.65" stop-color="#1a140c" stop-opacity="0.5"/><stop offset="1" stop-color="#1a140c" stop-opacity="0"/></radialGradient></defs>';
-  // Río y lago.
-  out += '<path d="M -2 50 C 22 44 34 58 58 50 S 96 36 112 48 S 140 66 162 58" fill="none" stroke="#7fa7c9" stroke-width="2.6" stroke-linecap="round"/>';
-  out += '<ellipse cx="146" cy="44" rx="9" ry="4.5" fill="#9cc0dc" stroke="#7fa7c9" stroke-width="0.6"/>';
-  // Bosques: grupos de árboles.
-  const woods = [[8, 12], [36, 8], [62, 12], [92, 56], [120, 8], [150, 86], [24, 50], [70, 86], [140, 30]];
+  out += `<defs>
+    <pattern id="hatch" width="1.6" height="1.6" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><path d="M 0 0 L 0 1.6" stroke="${PENCIL}" stroke-width="0.35" opacity="0.7"/></pattern>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="0.7"/></filter>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency="1.6" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.25  0 0 0 0 0.12  0 0 0 0.55 -0.12"/></filter>
+    <filter id="patchShadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0.6" dy="0.9" stdDeviation="0.6" flood-opacity="0.45"/></filter>
+  </defs>`;
+  // Grano del papel.
+  out += '<rect width="160" height="90" filter="url(#grain)" opacity="0.5"/>';
+  // Cuadrícula de coordenadas (A–H, 1–5).
+  out += '<g stroke="#8a7a5a" stroke-width="0.15" opacity="0.55">';
+  for (let i = 1; i < 8; i++) out += `<path d="M ${i * 20} 3 L ${i * 20} 90"/>`;
+  for (let i = 1; i < 5; i++) out += `<path d="M 3 ${i * 18} L 160 ${i * 18}"/>`;
+  out += '</g><g font-size="2.6" fill="#7a6a4a" font-family="Georgia, serif" text-anchor="middle">';
+  for (let i = 0; i < 8; i++) out += `<text x="${i * 20 + 10}" y="2.7">${'ABCDEFGH'[i]}</text>`;
+  for (let i = 0; i < 5; i++) out += `<text x="1.6" y="${i * 18 + 10}">${i + 1}</text>`;
+  out += '</g>';
+  // Montes: curvas de nivel a lápiz.
+  out += `<g fill="none" stroke="${PENCIL}" stroke-width="0.3" opacity="0.8">`;
+  for (const [mx, my] of [[100, 76], [8, 56], [122, 30]]) {
+    for (let r = 0; r < 3; r++) out += `<ellipse cx="${mx}" cy="${my}" rx="${7 - r * 2.2}" ry="${3.6 - r * 1.1}"/>`;
+  }
+  out += '</g>';
+  // Río (dos trazos, como coloreado y repasado) y lago.
+  const river = 'M -2 50 C 22 44 34 58 58 50 S 96 36 112 48 S 140 66 162 58';
+  out += `<path d="${river}" fill="none" stroke="#9cc0dc" stroke-width="3.4" stroke-linecap="round" opacity="0.8"/>`;
+  out += `<path d="${river}" fill="none" stroke="#5f8aae" stroke-width="0.35" filter="url(#rough)"/>`;
+  out += '<ellipse cx="146" cy="44" rx="9" ry="4.5" fill="#a9c8e0" stroke="#5f8aae" stroke-width="0.35" filter="url(#rough)"/>';
+  // Bosques: manchas sombreadas a lápiz con arbolitos.
+  const woods = [[8, 13], [36, 9], [62, 12], [92, 57], [120, 9], [150, 84], [24, 50], [70, 85], [143, 30]];
   for (const [wx, wy] of woods) {
-    for (let k = 0; k < 6; k++) {
-      const tx = wx + ((k * 37) % 11) - 5;
-      const ty = wy + ((k * 23) % 7) - 3;
-      out += `<circle cx="${tx}" cy="${ty}" r="1.7" fill="#8aa364" stroke="#5f7a40" stroke-width="0.35"/>`;
+    out += `<ellipse cx="${wx}" cy="${wy}" rx="6.5" ry="3.6" fill="url(#hatch)" stroke="${PENCIL}" stroke-width="0.3" filter="url(#rough)"/>`;
+    for (const [dx, dy] of [[-3.5, -0.5], [0, -1.6], [3.2, 0.2], [-0.8, 1.4]]) {
+      out += `<path d="M ${wx + dx} ${wy + dy + 1.2} l 0 -1 M ${wx + dx - 1} ${wy + dy + 0.2} l 1 -1.8 l 1 1.8 z" fill="#a8b884" stroke="#4f6a35" stroke-width="0.3"/>`;
     }
   }
-  // Carreteras: desde el pueblo a cada sitio.
+  // Carreteras desde el pueblo.
   for (const v of [HOME, ...ZONE_ORDER.filter((z) => z !== 'pueblo').map((z) => ZONES[z].pos)]) {
     const [x, y] = P(v);
     const cx = (hub[0] + x) / 2 + (y - hub[1]) * 0.18;
     const cy = (hub[1] + y) / 2 - (x - hub[0]) * 0.18;
-    out += `<path d="M ${hub[0]} ${hub[1]} Q ${cx} ${cy} ${x} ${y}" fill="none" stroke="#b8a582" stroke-width="2.2" stroke-linecap="round"/>`;
-    out += `<path d="M ${hub[0]} ${hub[1]} Q ${cx} ${cy} ${x} ${y}" fill="none" stroke="#efe5cc" stroke-width="0.4" stroke-dasharray="1.5 1.5"/>`;
+    const d = `M ${hub[0]} ${hub[1]} Q ${cx} ${cy} ${x} ${y}`;
+    out += `<path d="${d}" fill="none" stroke="#b8a582" stroke-width="2.2" stroke-linecap="round" opacity="0.9"/>`;
+    out += `<path d="${d}" fill="none" stroke="${PENCIL}" stroke-width="0.25" stroke-dasharray="1.5 1.5"/>`;
   }
-  // Boceto de cada zona alrededor de su chincheta.
+  // Mancha de café.
+  out += '<g opacity="0.55"><circle cx="122" cy="13" r="7.5" fill="rgba(150,95,40,0.12)" stroke="rgba(120,70,25,0.45)" stroke-width="0.9" filter="url(#rough)"/><path d="M 115 16 a 7.5 7.5 0 0 0 7 4.5" fill="none" stroke="rgba(120,70,25,0.35)" stroke-width="1.5"/><circle cx="131.5" cy="20" r="0.8" fill="rgba(120,70,25,0.4)"/></g>';
+  // Boceto de cada zona y de tu base.
+  out += `<g fill="none" stroke="${INK}" stroke-width="0.5" filter="url(#rough)">`;
   for (const z of ZONE_ORDER) {
     const [x, y] = P(ZONES[z].pos);
-    out += `<g transform="translate(${x} ${y})" fill="none" stroke="${ink}" stroke-width="0.5">${SKETCH[z]}</g>`;
+    out += `<g transform="translate(${x} ${y})">${SKETCH[z]}</g>`;
   }
   {
     const [x, y] = P(HOME);
-    out += `<g transform="translate(${x} ${y})" fill="none" stroke="${ink}" stroke-width="0.5"><rect x="-7" y="-6" width="14" height="10" stroke-dasharray="1 0.6"/><rect x="-3" y="-3" width="6" height="4" fill="#d9c9a3"/></g>`;
+    out += `<g transform="translate(${x} ${y})"><rect x="-7" y="-6" width="14" height="10" stroke-dasharray="1 0.6"/><rect x="-3" y="-3" width="6" height="4" fill="#d9c9a3"/></g>`;
   }
-  // Las zonas cerradas, en sombra.
+  out += '</g>';
+  // Rayitas con las salidas hechas a cada zona.
+  out += `<g fill="none" stroke="${PENCIL}" stroke-width="0.35" stroke-linecap="round">`;
   for (const z of ZONE_ORDER) {
-    if (zoneOpen(progress, z) && ZONES[z].build) continue;
+    const n = progress.zoneRuns[z] ?? 0;
+    if (n === 0 || !isOpen(progress, z)) continue;
     const [x, y] = P(ZONES[z].pos);
-    out += `<circle cx="${x}" cy="${y}" r="17" fill="url(#fog)"/>`;
+    out += `<g transform="translate(${x + 14.5} ${y - 11})">${tally(n)}</g>`;
   }
+  out += '</g>';
+  // Terminadas: una X a rotulador negro.
+  for (const z of ZONE_ORDER) {
+    if (!storyDone(progress, z)) continue;
+    const [x, y] = P(ZONES[z].pos);
+    out += `<g class="zone-x" transform="translate(${x} ${y - 3}) rotate(-6)"><path d="M -9 -7 L 9 6 M 8 -7.5 L -8 6.5" stroke="#1e1a16" stroke-width="1.5" stroke-linecap="round" opacity="0.62" filter="url(#rough)"/></g>`;
+  }
+  // Cerradas: un papel encima, con cinta y el sello rojo.
+  ZONE_ORDER.forEach((z, i) => {
+    if (isOpen(progress, z)) return;
+    const [x, y] = P(ZONES[z].pos);
+    const tilt = i % 2 ? 4 : -5;
+    out += `<g transform="translate(${x} ${y - 5}) rotate(${tilt})">
+      <rect x="-18" y="-12" width="36" height="23" fill="#e6d7b2" filter="url(#patchShadow)"/>
+      <rect x="-18" y="-12" width="36" height="23" filter="url(#grain)" opacity="0.4"/>
+      <rect x="-19" y="-14" width="9" height="3.4" fill="rgba(240,226,170,0.75)" transform="rotate(-30 -15 -12)"/>
+      <rect x="10" y="6.5" width="9" height="3.4" fill="rgba(240,226,170,0.75)" transform="rotate(-30 15 8)"/>
+      <g transform="translate(0 -4.5) rotate(-10)" opacity="0.85" filter="url(#rough)"><rect x="-15" y="-7.5" width="30" height="11" fill="none" stroke="#b02a22" stroke-width="0.8"/>
+      <text x="0" y="-2.6" font-size="3.6" text-anchor="middle" fill="#b02a22" font-family="'Courier New', monospace" font-weight="bold">ZONA</text>
+      <text x="0" y="1.8" font-size="3.6" text-anchor="middle" fill="#b02a22" font-family="'Courier New', monospace" font-weight="bold">RESTRINGIDA</text></g>
+    </g>`;
+  });
   // El hilo rojo de la historia, de chincheta en chincheta (gris donde aún no has llegado).
   const pts = [HOME, ...ZONE_ORDER.map((z) => ZONES[z].pos)].map(P);
+  let delay = 0;
   for (let i = 1; i < pts.length; i++) {
     const z = ZONE_ORDER[i - 1];
-    const open = zoneOpen(progress, z) && !!ZONES[z].build;
+    const open = isOpen(progress, z);
     const [x0, y0] = pts[i - 1];
     const [x1, y1] = pts[i];
     const sag = Math.hypot(x1 - x0, y1 - y0) * 0.08;
-    out += `<path d="M ${x0} ${y0} Q ${(x0 + x1) / 2} ${(y0 + y1) / 2 + sag} ${x1} ${y1}" fill="none" class="${open ? 'thread open' : 'thread'}"/>`;
+    const isNew = open && fresh.includes(z);
+    const style = isNew ? ` style="animation-delay:${(delay++ * 0.7 + 0.3).toFixed(2)}s"` : '';
+    out += `<path d="M ${x0} ${y0} Q ${(x0 + x1) / 2} ${(y0 + y1) / 2 + sag} ${x1} ${y1}" pathLength="1" fill="none" class="thread${open ? ' open' : ''}${isNew ? ' fresh' : ''}"${style}/>`;
   }
-  // Rosa de los vientos.
-  out += `<g transform="translate(150 76)" stroke="${ink}" stroke-width="0.5"><path d="M 0 -7 L 1.6 0 L 0 7 L -1.6 0 Z" fill="#c9b58e"/><path d="M -7 0 L 0 1.6 L 7 0 L 0 -1.6 Z" fill="none"/><text x="0" y="-8.5" font-size="3.4" text-anchor="middle" fill="${ink}" stroke="none">N</text></g>`;
-  out += `<text x="40" y="87" font-size="3.6" text-anchor="middle" fill="${ink}" font-family="Georgia, serif" letter-spacing="0.6">COMARCA · ZONA DE CUARENTENA</text>`;
+  // Rosa de los vientos y título.
+  out += `<g transform="translate(150 76)" stroke="${INK}" stroke-width="0.5"><path d="M 0 -7 L 1.6 0 L 0 7 L -1.6 0 Z" fill="#c9b58e"/><path d="M -7 0 L 0 1.6 L 7 0 L 0 -1.6 Z" fill="none"/><text x="0" y="-8.5" font-size="3.4" text-anchor="middle" fill="${INK}" stroke="none">N</text></g>`;
+  out += `<text x="44" y="87" font-size="3.6" text-anchor="middle" fill="${INK}" font-family="Georgia, serif" letter-spacing="0.6">COMARCA · ZONA DE CUARENTENA</text>`;
   return out + '</svg>';
 }
 
@@ -109,39 +185,61 @@ export function showZones(progress: Progress, onPick: (z: ZoneId) => void, onBac
   panel.hidden = false;
   $('menu').hidden = true;
   let selected: ZoneId = storyZone(progress) ?? 'pueblo';
+  const story = storyZone(progress);
+  // Zonas abiertas que aún no se habían visto en el mapa: se clavan con animación.
+  const fresh = ZONE_ORDER.filter((z) => isOpen(progress, z) && !progress.mapSeen.includes(z));
+  const motion = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const map = $('zone-map');
-  const render = () => {
-    map.replaceChildren();
-    // El mapa de papel, clavado en el corcho con cuatro chinchetas.
-    const paper = el('div', 'zone-paper');
-    for (const c of ['tl', 'tr', 'bl', 'br']) paper.append(el('span', `zone-tack ${c}`));
-    paper.insertAdjacentHTML('afterbegin', drawMap(progress));
-    map.append(paper);
-    const home = el('span', 'zone-home');
-    home.append(el('span', 'zone-pin'), el('span', 'zone-name', 'Tu base'));
-    home.style.left = `${HOME.x}%`;
-    home.style.top = `${HOME.y}%`;
-    paper.append(home);
+  map.replaceChildren();
+  const paper = el('div', 'zone-paper');
+  paper.insertAdjacentHTML('afterbegin', drawMap(progress, motion ? fresh : []));
+  map.append(paper);
+  const home = el('span', 'zone-home');
+  home.append(el('span', 'zone-pin'), el('span', 'zone-name', 'Tu base'));
+  home.style.left = `${HOME.x}%`;
+  home.style.top = `${HOME.y}%`;
+  paper.append(home);
 
-    const story = storyZone(progress);
-    for (const z of ZONE_ORDER) {
-      const def = ZONES[z];
-      const open = zoneOpen(progress, z) && !!def.build;
-      const b = el('button', `zone-node${open ? ' open' : ''}${!def.build ? ' soon' : ''}${story === z ? ' story' : ''}${z === selected ? ' sel' : ''}`);
-      b.type = 'button';
-      b.style.left = `${def.pos.x}%`;
-      b.style.top = `${def.pos.y}%`;
-      b.append(el('span', 'zone-pin'), el('span', 'zone-name', `${open ? (story === z ? '★ ' : '') : '🔒 '}${def.label}`));
-      b.setAttribute('aria-pressed', String(z === selected));
-      b.setAttribute('aria-label', `${def.label}${open ? (story === z ? ', sigue la historia' : ', abierta') : ', cerrada'}`);
-      b.addEventListener('click', () => {
-        selected = z;
-        render();
-        map.querySelector<HTMLButtonElement>('.zone-node.sel')?.focus();
-      });
-      paper.append(b);
+  const nodes = new Map<ZoneId, HTMLButtonElement>();
+  ZONE_ORDER.forEach((z) => {
+    const def = ZONES[z];
+    const open = isOpen(progress, z);
+    const b = el('button', `zone-node${open ? ' open' : ''}${story === z ? ' story' : ''}${storyDone(progress, z) ? ' done' : ''}`);
+    b.type = 'button';
+    b.style.left = `${def.pos.x}%`;
+    b.style.top = `${def.pos.y}%`;
+    b.append(el('span', 'zone-pin'), el('span', 'zone-name', `${open ? (story === z ? '★ ' : '') : '🔒 '}${def.label}`));
+    b.setAttribute('aria-label', `${def.label}${open ? (story === z ? ', sigue la historia' : storyDone(progress, z) ? ', historia terminada' : ', abierta') : ', cerrada'}`);
+    b.addEventListener('click', () => select(z));
+    paper.append(b);
+    nodes.set(z, b);
+  });
+  // Las nuevas: la chincheta cae y se clava (con su «toc») cuando el hilo llega a ella.
+  if (motion && fresh.length > 0) {
+    fresh.forEach((z, k) => {
+      const b = nodes.get(z)!;
+      const t = k * 0.7 + 0.3 + 0.55;
+      b.classList.add('fresh');
+      b.style.animationDelay = `${t}s`;
+      window.setTimeout(() => sound.play('pin', undefined, 0.8), t * 1000 + 250);
+    });
+  }
+  if (fresh.length > 0) {
+    progress.mapSeen = [...new Set([...progress.mapSeen, ...fresh])];
+    saveProgress(progress);
+  }
+
+  const select = (z: ZoneId) => {
+    selected = z;
+    for (const [id, b] of nodes) {
+      b.classList.toggle('sel', id === z);
+      b.setAttribute('aria-pressed', String(id === z));
     }
+    // Un poco de zoom hacia la zona elegida.
+    const pos = ZONES[z].pos;
+    paper.style.transformOrigin = `${pos.x}% ${pos.y}%`;
+    paper.classList.add('zoomed');
     renderInfo();
   };
 
@@ -150,26 +248,32 @@ export function showZones(progress: Progress, onPick: (z: ZoneId) => void, onBac
     const open = zoneOpen(progress, selected);
     const box = $('zone-info');
     box.replaceChildren();
-    box.append(el('h2', undefined, def.label), el('p', 'plot-about', def.about));
-    const ul = el('ul', 'plot-now');
-    ul.append(
-      el('li', 'pro', `${def.duration / 60} minutos hasta la horda`),
-      el('li', 'pro', `Botín: ${def.loot}`),
-      el('li', 'con', `Peligro: ${def.danger}`),
-    );
-    box.append(ul);
+    box.append(el('h2', undefined, def.label));
+    const skulls = el('p', 'zone-threat');
+    skulls.append(el('span', undefined, 'Peligro '), el('span', 'skulls', '☠'.repeat(def.threat)), el('span', 'skulls off', '☠'.repeat(5 - def.threat)));
+    skulls.setAttribute('aria-label', `Peligro ${def.threat} de 5`);
+    box.append(skulls, el('p', 'zone-about', def.about));
+    const dl = el('dl', 'zone-facts');
+    const fact = (k: string, v: string) => dl.append(el('dt', undefined, k), el('dd', undefined, v));
+    fact('Tiempo', `${def.duration / 60} min hasta la horda`);
+    fact('Botín', def.loot);
+    fact('Zombis', def.danger);
+    const runs = progress.zoneRuns[selected] ?? 0;
+    if (open && def.build) fact('Salidas', runs === 0 ? 'ninguna todavía' : String(runs));
+    box.append(dl);
     const line = storyLine(progress, selected);
-    if (open && line) box.append(el('p', 'record story', line));
+    if (open && line) box.append(el('p', `zone-note${storyDone(progress, selected) ? ' done' : ''}`, line));
     const i = ZONE_ORDER.indexOf(selected);
     const why = !def.build
-      ? 'Próximamente: llegará en otra parte de esta fase.'
+      ? 'Próximamente.'
       : !open
         ? `Se abre al terminar la historia de ${ZONES[ZONE_ORDER[i - 1]].label.toLowerCase()}.`
         : '';
-    if (why) box.append(el('p', 'plot-next', why));
+    if (why) box.append(el('p', 'zone-stamp', 'Cerrada'), el('p', 'zone-why', why));
     const go = $<HTMLButtonElement>('zone-go');
     go.disabled = !open || !def.build;
-    go.textContent = go.disabled ? 'Cerrada' : `Salir a ${def.label.toLowerCase()}`;
+    const to = def.label.toLowerCase();
+    go.textContent = go.disabled ? 'Cerrada' : `Salir ${to.startsWith('el ') ? `al ${to.slice(3)}` : `a ${to}`}`;
   };
 
   $<HTMLButtonElement>('zone-go').onclick = () => {
@@ -181,6 +285,6 @@ export function showZones(progress: Progress, onPick: (z: ZoneId) => void, onBac
     panel.hidden = true;
     onBack();
   };
-  render();
+  select(selected);
   $<HTMLButtonElement>('zone-go').focus();
 }
