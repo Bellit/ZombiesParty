@@ -9,11 +9,16 @@ import { buildTownMap, type MapDef } from './map';
 import { buildIndustrialMap } from './industrial-map';
 import { buildHospitalMap } from './hospital-map';
 import { buildPoliceMap } from './police-map';
-import { FARM_MISSIONS, FARM_STORY, HOSPITAL_MISSIONS, HOSPITAL_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, type MissionDef, POLICE_MISSIONS, POLICE_STORY, TOWN_MISSIONS, TOWN_STORY } from './missions';
+import { buildMallMap } from './mall-map';
+import { buildMilitaryMap } from './military-map';
+import {
+  FARM_MISSIONS, FARM_STORY, HOSPITAL_MISSIONS, HOSPITAL_STORY, INDUSTRIAL_MISSIONS, INDUSTRIAL_STORY, MALL_MISSIONS, MALL_STORY, MILITARY_MISSIONS, MILITARY_STORY,
+  type MissionDef, POLICE_MISSIONS, POLICE_STORY, TOWN_MISSIONS, TOWN_STORY,
+} from './missions';
 import type { ZombieKind } from './types';
 
-export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital';
-export const ZONE_ORDER: ZoneId[] = ['pueblo', 'granja', 'poligono', 'comisaria', 'hospital'];
+export type ZoneId = 'pueblo' | 'granja' | 'poligono' | 'comisaria' | 'hospital' | 'centro' | 'militar';
+export const ZONE_ORDER: ZoneId[] = ['pueblo', 'granja', 'poligono', 'comisaria', 'hospital', 'centro', 'militar'];
 
 export interface ZoneDef {
   label: string;
@@ -49,7 +54,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     story: TOWN_STORY,
     kinds: {},
     extra: [],
-    pos: { x: 42, y: 58 },
+    pos: { x: 30, y: 62 },
   },
   granja: {
     label: 'La granja',
@@ -66,7 +71,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'cloth', chance: 0.25, min: 1, max: 3 },
       { item: 'fruit', chance: 0.15, min: 1, max: 2 },
     ],
-    pos: { x: 22, y: 22 },
+    pos: { x: 16, y: 32 },
   },
   poligono: {
     label: 'El polígono',
@@ -83,7 +88,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'parts', chance: 0.2, min: 1, max: 2 },
       { item: 'chemicals', chance: 0.1, min: 1, max: 1 },
     ],
-    pos: { x: 72, y: 30 },
+    pos: { x: 44, y: 22 },
   },
   comisaria: {
     label: 'La comisaría central',
@@ -101,7 +106,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'shells', chance: 0.1, min: 1, max: 3 },
       { item: 'rifleAmmo', chance: 0.08, min: 1, max: 3 },
     ],
-    pos: { x: 78, y: 68 },
+    pos: { x: 66, y: 36 },
   },
   hospital: {
     label: 'El hospital',
@@ -118,7 +123,45 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
       { item: 'chemicals', chance: 0.25, min: 1, max: 2 },
       { item: 'adrenaline', chance: 0.03, min: 1, max: 1 },
     ],
-    pos: { x: 55, y: 85 },
+    pos: { x: 54, y: 74 },
+  },
+  centro: {
+    label: 'El centro comercial',
+    about: 'Un edificio enorme de dos plantas: hipermercado, patio de comidas, tiendas de ropa, deportes y electrónica. El almacén y el cine, a oscuras. Delante, el aparcamiento.',
+    danger: 'Muchos zombis dentro, corredores y explosivos',
+    loot: 'Comida, ropa, mochilas y electrónica',
+    duration: 540,
+    build: buildMallMap,
+    missions: MALL_MISSIONS,
+    story: MALL_STORY,
+    kinds: { walker: 1.5, runner: 2.5, exploder: 1.5 },
+    extra: [
+      { item: 'food', chance: 0.2, min: 1, max: 2 },
+      { item: 'cloth', chance: 0.25, min: 1, max: 3 },
+      { item: 'fruit', chance: 0.1, min: 1, max: 2 },
+      { item: 'parts', chance: 0.1, min: 1, max: 2 },
+    ],
+    pos: { x: 80, y: 76 },
+  },
+  militar: {
+    label: 'La base militar',
+    about: 'Un recinto vallado en el bosque: cuarteles, comandancia, hangar, arsenal y un búnker a oscuras. Allí se encerró el coronel.',
+    danger: 'Soldados con casco y chaleco (aguantan más) y un jefe',
+    loot: 'Munición, granadas, chalecos y planos de armas',
+    duration: 600,
+    build: buildMilitaryMap,
+    missions: MILITARY_MISSIONS,
+    story: MILITARY_STORY,
+    kinds: { brute: 2, runner: 1.5 },
+    armored: { walker: 1.5, runner: 1.4, brute: 1.6 },
+    extra: [
+      { item: 'ammo', chance: 0.3, min: 4, max: 10 },
+      { item: 'rifleAmmo', chance: 0.12, min: 2, max: 4 },
+      { item: 'shells', chance: 0.12, min: 1, max: 3 },
+      { item: 'grenade', chance: 0.03, min: 1, max: 1 },
+      { item: 'bolts', chance: 0.05, min: 1, max: 3 },
+    ],
+    pos: { x: 86, y: 22 },
   },
 };
 

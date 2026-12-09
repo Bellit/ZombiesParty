@@ -707,3 +707,215 @@ export const HOSPITAL_STORY: MissionDef[] = [
     reward: { xp: 220, items: [{ id: 'adrenaline', n: 2 }, { id: 'vest', n: 1 }, { id: 'rifleAmmo', n: 20 }] },
   },
 ];
+
+/** Misiones del centro comercial. */
+export const MALL_MISSIONS: MissionDef[] = [
+  {
+    id: 'babyfood', title: 'Los potitos', kind: 'fetch', place: 'hiper', item: 'q_babyfood',
+    clue: 'Una lista de la compra arrugada: «Potitos de fruta, los del pasillo del fondo. Lo que sea, que la niña no come».',
+    reward: { xp: 30, items: [{ id: 'food', n: 4 }, { id: 'fruit', n: 4 }] },
+  },
+  {
+    id: 'walkman', title: 'El walkman', kind: 'fetch', place: 'electronica', item: 'q_walkman',
+    clue: 'Un tique de reparación: «Walkman con cinta dentro. Recoger en electrónica». Nadie lo recogió.',
+    reward: { xp: 25, items: [{ id: 'parts', n: 8 }, { id: 'battery', n: 1 }] },
+  },
+  {
+    id: 'ticket', title: 'La última sesión', kind: 'fetch', place: 'cine', level: 1, item: 'q_ticket',
+    clue: 'Un cartel caído: «Sesión de las diez: completa». La taquilla está arriba, en el cine. No hay luz.',
+    reward: { xp: 35, items: [{ id: 'cloth', n: 10 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'dress', title: 'El vestido', kind: 'fetch', place: 'tiendasRopa', level: 1, item: 'q_dress',
+    clue: 'Una nota de una novia: «Me casaba el sábado. El vestido sigue en la tienda de arriba. Tráemelo, aunque sea para verlo».',
+    reward: { xp: 30, items: [{ id: 'cloth', n: 15 }, { id: 'sport2', n: 1 }] },
+  },
+  {
+    id: 'console', title: 'La videoconsola', kind: 'fetch', place: 'electronica', item: 'q_console',
+    clue: 'Un dibujo de un niño: «Para mi cumpleaños, la consola del escaparate». Las piezas sirven para algo.',
+    reward: { xp: 30, items: [{ id: 'parts', n: 12 }] },
+  },
+  {
+    id: 'tent', title: 'La tienda de campaña', kind: 'fetch', place: 'deportes', level: 1, item: 'q_tent',
+    clue: 'Un folleto de acampada: «Tiendas de campaña, planta primera, deportes». Para los que duermen en la base.',
+    reward: { xp: 35, items: [{ id: 'cloth', n: 12 }, { id: 'hiker2', n: 1 }] },
+  },
+  {
+    id: 'payroll', title: 'La recaudación', kind: 'fetch', place: 'almacenCC', item: 'q_payroll', guard: 'brute', guardName: 'El encargado',
+    clue: 'Una hoja de caja: «Recaudación del día, en el almacén». El encargado no la soltaba ni muerto. Literalmente.',
+    reward: { xp: 45, items: [{ id: 'metal', n: 15 }, { id: 'ammo', n: 30 }] },
+  },
+  {
+    id: 'foodcourt', title: 'El patio de comidas', kind: 'reach', place: 'patioComidas',
+    clue: 'Un plano del centro comercial: «Usted está aquí». Una flecha señala el patio de comidas.',
+    reward: { xp: 20, items: [{ id: 'food', n: 3 }] },
+  },
+  {
+    id: 'cinemareach', title: 'El cine', kind: 'reach', place: 'cine', level: 1,
+    clue: 'Unas palomitas pisadas suben por la escalera: «Cines, primera planta».',
+    reward: { xp: 25, items: [{ id: 'chemicals', n: 4 }] },
+  },
+  {
+    id: 'dock', title: 'El muelle de carga', kind: 'reach', place: 'muelle',
+    clue: 'Un albarán: «Descarga en el muelle trasero. Camiones sin vaciar».',
+    reward: { xp: 20, items: [{ id: 'fuel', n: 5 }] },
+  },
+  {
+    id: 'mallcop', title: 'El de seguridad', kind: 'hunt', place: 'patioComidas', guard: 'runner', guardName: 'El de seguridad',
+    clue: 'Una porra tirada junto a una mesa: «Seguridad: ronda cada hora». Sigue haciendo la ronda, más rápido que nunca.',
+    reward: { xp: 45, items: [{ id: 'helmet', n: 1 }, { id: 'ammo', n: 20 }] },
+  },
+  {
+    id: 'butcher', title: 'El carnicero', kind: 'hunt', place: 'hiper', guard: 'brute', guardName: 'El carnicero',
+    clue: 'Un delantal manchado en la puerta del híper: «Carnicería: hoy, oferta». No te acerques al mostrador.',
+    reward: { xp: 55, items: [{ id: 'food', n: 6 }, { id: 'vest', n: 1 }] },
+  },
+  {
+    id: 'shoppers', title: 'Rebajas', kind: 'kills', target: 'any', n: 35,
+    clue: 'Un cartel enorme: «¡Rebajas! Todo al 70 %». Vinieron todos. Siguen aquí.',
+    reward: { xp: 55, items: [{ id: 'ammo', n: 40 }, { id: 'shells', n: 8 }] },
+  },
+  {
+    id: 'mallrunners', title: 'Los que corren', kind: 'kills', target: 'runner', n: 6,
+    clue: 'Marcas de zapatillas por todo el suelo: alguien corre por las galerías. Muchos alguien.',
+    reward: { xp: 45, items: [{ id: 'adrenaline', n: 1 }, { id: 'bandage', n: 3 }] },
+  },
+  {
+    id: 'shelves', title: 'Las estanterías', kind: 'searches', target: 'shelf', n: 8,
+    clue: 'Un inventario del híper: «Reposición pendiente en todos los pasillos». Algo quedará.',
+    reward: { xp: 40, items: [{ id: 'food', n: 4 }, { id: 'fruit', n: 3 }] },
+  },
+  {
+    id: 'parkedcars', title: 'El aparcamiento', kind: 'searches', target: 'car', n: 4,
+    clue: 'Un tique de aparcamiento: «Planta única. Máximo 24 horas». Los coches llevan semanas.',
+    reward: { xp: 35, items: [{ id: 'fuel', n: 6 }, { id: 'parts', n: 4 }] },
+  },
+];
+
+/** Historia del centro comercial: al terminarla se abre la base militar. */
+export const MALL_STORY: MissionDef[] = [
+  {
+    id: 'mstory1', title: 'Historia: el patio de comidas', kind: 'reach', place: 'patioComidas',
+    clue: 'Lucía oyó en la radio que había gente refugiada en el centro comercial. Empieza por el patio de comidas.',
+    after: 'En el patio de comidas, mesas puestas como barricada y una pintada: «Nos encerramos arriba. La llave maestra está en el almacén. NO ENTRÉIS AL CINE».',
+    reward: { xp: 150, items: [{ id: 'food', n: 4 }, { id: 'cloth', n: 10 }] },
+  },
+  {
+    id: 'mstory2', title: 'Historia: la llave maestra', kind: 'fetch', place: 'almacenCC', item: 'q_masterkey',
+    clue: 'La llave maestra está en el almacén, detrás del muelle. No hay luz: lleva la linterna por delante.',
+    after: 'Con la llave abres la sala de seguridad. Las cámaras siguen grabando: en el cine de arriba se mueve algo enorme con uniforme de vigilante, y en la mesa hay una radio sintonizada con la base militar.',
+    reward: { xp: 170, items: [{ id: 'parts', n: 10 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'mstory3', title: 'Historia: el vigilante', kind: 'hunt', place: 'cine', level: 1, guard: 'brute', guardName: 'El vigilante',
+    clue: 'El vigilante está en el cine, arriba y a oscuras. Es grande y aguanta mucho: lleva munición de sobra.',
+    after: 'Tras el vigilante, en la cabina de proyección, una radio militar crepita: «…aquí base Sierra… evacuación por helicóptero… quien oiga esto, el coronel tiene los códigos…». La base militar está al norte.',
+    reward: { xp: 260, items: [{ id: 'rifleAmmo', n: 20 }, { id: 'vest', n: 1 }, { id: 'plan_smg', n: 1 }] },
+  },
+];
+
+/** Misiones de la base militar. */
+export const MILITARY_MISSIONS: MissionDef[] = [
+  {
+    id: 'dogtags', title: 'Las chapas', kind: 'fetch', place: 'cuarteles', item: 'q_dogtags',
+    clue: 'Una carta sin enviar: «Mamá, si no vuelvo, mis chapas están en mi taquilla, en los cuarteles».',
+    reward: { xp: 35, items: [{ id: 'ammo', n: 30 }, { id: 'bandage', n: 2 }] },
+  },
+  {
+    id: 'orders', title: 'Las órdenes selladas', kind: 'fetch', place: 'comandancia', level: 1, item: 'q_orders',
+    clue: 'Un sobre roto: «Órdenes para el coronel. Solo en mano». El resto sigue en los despachos de arriba.',
+    reward: { xp: 45, items: [{ id: 'rifleAmmo', n: 15 }, { id: 'parts', n: 6 }] },
+  },
+  {
+    id: 'codebook', title: 'El libro de claves', kind: 'fetch', place: 'comandancia', item: 'q_codebook',
+    clue: 'Un post-it en una radio: «Claves de hoy, en el libro, sala de radio».',
+    reward: { xp: 40, items: [{ id: 'parts', n: 12 }, { id: 'battery', n: 1 }] },
+  },
+  {
+    id: 'medkit', title: 'El botiquín militar', kind: 'fetch', place: 'hangar', item: 'q_medkit',
+    clue: 'Una cruz roja pintada en un camión del hangar: «Material sanitario».',
+    reward: { xp: 40, items: [{ id: 'bandage', n: 5 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'flare', title: 'La pistola de bengalas', kind: 'fetch', place: 'arsenal', item: 'q_flare', guard: 'brute', guardName: 'El cabo furriel',
+    clue: 'Un vale de material: «Pistola de bengalas, arsenal». El cabo furriel no da nada sin firma.',
+    reward: { xp: 50, items: [{ id: 'grenade', n: 3 }, { id: 'shells', n: 12 }] },
+  },
+  {
+    id: 'logmil', title: 'El diario de guardia', kind: 'fetch', place: 'cuarteles', item: 'q_logmil',
+    clue: 'Una hoja arrancada: «Día 12. Han cerrado las puertas. Día 13. Nadie contesta en el búnker…». El diario sigue en los cuarteles.',
+    reward: { xp: 35, items: [{ id: 'food', n: 4 }, { id: 'cloth', n: 8 }] },
+  },
+  {
+    id: 'evacmap', title: 'El mapa de evacuación', kind: 'fetch', place: 'patioArmas', item: 'q_map2',
+    clue: 'Un tablón caído en el patio de armas: «Puntos de evacuación: ver mapa». El mapa no está en el tablón.',
+    reward: { xp: 35, items: [{ id: 'fuel', n: 8 }] },
+  },
+  {
+    id: 'hangarreach', title: 'El hangar', kind: 'reach', place: 'hangar',
+    clue: 'Unas huellas de neumático llevan al suroeste: «Hangar 1. Vehículos».',
+    reward: { xp: 20, items: [{ id: 'fuel', n: 5 }] },
+  },
+  {
+    id: 'armoryreach', title: 'El arsenal', kind: 'reach', place: 'arsenal',
+    clue: 'Una señal amarilla: «Arsenal. Prohibido el paso sin autorización».',
+    reward: { xp: 25, items: [{ id: 'ammo', n: 25 }] },
+  },
+  {
+    id: 'sergeant', title: 'El sargento', kind: 'hunt', place: 'patioArmas', guard: 'brute', guardName: 'El sargento',
+    clue: 'Un silbato en el suelo del patio de armas. Alguien sigue pasando revista. A gritos.',
+    reward: { xp: 60, items: [{ id: 'helmet', n: 1 }, { id: 'rifleAmmo', n: 15 }] },
+  },
+  {
+    id: 'sentry', title: 'El centinela', kind: 'hunt', place: 'cuarteles', guard: 'runner', guardName: 'El centinela',
+    clue: 'Un parte de guardia: «Centinela de los cuarteles: no relevado». Sigue corriendo de garita en garita.',
+    reward: { xp: 50, items: [{ id: 'tactical2', n: 1 }, { id: 'ammo', n: 30 }] },
+  },
+  {
+    id: 'mechanic', title: 'El mecánico', kind: 'hunt', place: 'hangar', guard: 'exploder', guardName: 'El mecánico',
+    clue: 'Un mono de trabajo con olor a gasolina: «El mecánico del hangar se quedó encerrado con los bidones».',
+    reward: { xp: 50, items: [{ id: 'fuel', n: 10 }, { id: 'parts', n: 6 }] },
+  },
+  {
+    id: 'soldiers', title: 'La compañía', kind: 'kills', target: 'any', n: 40,
+    clue: 'Una lista de efectivos: «Compañía al completo: 120 hombres». Ya no son hombres.',
+    reward: { xp: 60, items: [{ id: 'rifleAmmo', n: 20 }, { id: 'grenade', n: 2 }] },
+  },
+  {
+    id: 'heavies', title: 'Los pesados', kind: 'kills', target: 'brute', n: 4,
+    clue: 'Un chaleco antibalas reventado. Hay soldados enormes con el chaleco puesto: apunta bien.',
+    reward: { xp: 55, items: [{ id: 'vest', n: 1 }, { id: 'shells', n: 10 }] },
+  },
+  {
+    id: 'ammoboxes', title: 'Las cajas de munición', kind: 'searches', target: 'ammoBox', n: 4,
+    clue: 'Una lista de pedido: «Munición para la evacuación, en cajas». Nunca llegó a salir.',
+    reward: { xp: 45, items: [{ id: 'ammo', n: 40 }, { id: 'bolts', n: 6 }] },
+  },
+  {
+    id: 'cratesmil', title: 'Las cajas metálicas', kind: 'searches', target: 'metalCrate', n: 4,
+    clue: 'Un candado roto y unas letras: «Material sensible».',
+    reward: { xp: 45, items: [{ id: 'grenade', n: 2 }, { id: 'plan_katana', n: 1 }] },
+  },
+];
+
+/** Historia de la base militar: la última. */
+export const MILITARY_STORY: MissionDef[] = [
+  {
+    id: 'xstory1', title: 'Historia: la comandancia', kind: 'reach', place: 'comandancia',
+    clue: 'La radio del centro comercial hablaba del coronel y de un helicóptero. Empieza por la comandancia.',
+    after: 'En la sala de radio, un parte: «El coronel se ha encerrado en el búnker con los códigos de evacuación. La llave del búnker está en el arsenal. Hay que sacarlo de ahí».',
+    reward: { xp: 200, items: [{ id: 'ammo', n: 40 }, { id: 'parts', n: 10 }] },
+  },
+  {
+    id: 'xstory2', title: 'Historia: la llave del búnker', kind: 'fetch', place: 'arsenal', item: 'q_bunkerkey',
+    clue: 'La llave del búnker está en el arsenal. No tiene ventanas: lleva la linterna.',
+    after: 'Con la llave abres el búnker. Desde dentro llegan golpes, lentos y pesados, contra la puerta de la sala de mando.',
+    reward: { xp: 220, items: [{ id: 'grenade', n: 3 }, { id: 'adrenaline', n: 1 }] },
+  },
+  {
+    id: 'xstory3', title: 'Historia: el coronel', kind: 'hunt', place: 'bunker', guard: 'boss', guardName: 'El coronel',
+    clue: 'El coronel está en el búnker, en la sala de mando. Es el más grande que has visto: cuando pisa fuerte, apártate.',
+    after: 'Tras el coronel, en la sala de mando: los códigos de evacuación y una radio que aún funciona. Al otro lado responde una voz: «Os oímos. No sois los únicos. Aguantad». La historia de la comarca termina aquí, pero no estáis solos.',
+    reward: { xp: 400, items: [{ id: 'rifleAmmo', n: 30 }, { id: 'military3', n: 1 }, { id: 'gun_smg', n: 1 }] },
+  },
+];

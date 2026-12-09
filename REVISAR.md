@@ -378,8 +378,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026)
 - Seis armas nuevas con sus planos, recetas, dibujos y sonidos; virotes de ballesta.
 
+### Decidido
+86. **Siguiente:** zona nueva.
+87. **Cuál:** las dos, centro comercial y base militar; y el mapa de zonas como un mapa de papel clavado en un corcho con chinchetas (abiertas iluminadas, cerradas en sombra).
+88. **Orden:** hospital → centro comercial → base militar.
+
+### Hecho (9-12-2026)
+- Mapa de zonas en el corcho; centro comercial y base militar con sus mapas, misiones e historia.
+
 ### Dudas nuevas
-86. **Siguiente:** ¿una zona nueva (centro comercial o base militar), mejoras de las armas en la armería (mira, cargador más grande, silenciador), o más jefes y zombis especiales?
+89. **Supervivientes de las zonas nuevas:** ¿uno por zona (por ejemplo, una dependienta en el centro comercial y un soldado en la base) con su ventaja, o así está bien?
+90. **Soldados de la base militar:** ahora son zombis normales con chaleco (se ven azulados). ¿Les dibujo casco y uniforme?
+91. **Después de la historia:** al acabar la base militar, ¿qué? ¿Un final con créditos, un modo «infinito» con zonas más duras, o seguir con contenido (mejoras de armas, jefes)?
 
 ## Ideas para más adelante
 

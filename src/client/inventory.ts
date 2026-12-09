@@ -47,6 +47,8 @@ const ICON: Record<ItemId, string> = {
   q_truckbattery: '🔋', q_codes: '🔢', q_forkliftkey: '🔑', q_invoice: '🧾', q_manifest: '📋', q_toolbox: '🧰', q_wallet: '👛', q_thermos: '☕',
   q_badge: '⭐', q_evidence: '🛍️', q_cellkeys: '🗝️', q_cctv: '📼', q_ledger: '📒', q_pills: '💊', q_patrolradio: '📻', q_dispatch: '📁',
   q_genkey: '🔑', q_antibiotics: '💊', q_defib: '⚡', q_chart: '📋', q_teddy: '🧸', q_notes: '📓', q_ambradio: '📻', q_bloodbags: '🩸', q_keycard: '💳',
+  q_masterkey: '🗝', q_babyfood: '🍼', q_walkman: '🎧', q_ticket: '🎟', q_dress: '👗', q_console: '🎮', q_tent: '⛺', q_payroll: '💰',
+  q_bunkerkey: '🔑', q_dogtags: '🏷', q_orders: '✉', q_codebook: '📕', q_medkit: '🧰', q_flare: '🎆', q_logmil: '📓', q_map2: '🗺',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
   gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫', gun_revolver: '🔫', gun_smg: '🔫', gun_crossbow: '🏹',
   melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪', melee_crowbar: '🔧', melee_hammer: '🔨', melee_katana: '🗡',

@@ -1598,92 +1598,176 @@ button.loot-row:focus-visible {
   color: #f0d040;
 }
 
-/* Mapa de zonas. */
+/* Mapa de zonas: un mapa de papel clavado en un corcho, con chinchetas e hilo rojo. */
 .zone-map {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
   margin: 8px 0;
-  background:
-    radial-gradient(circle at 25% 30%, rgba(110, 150, 70, 0.35), transparent 40%),
-    radial-gradient(circle at 70% 70%, rgba(90, 90, 110, 0.35), transparent 45%),
-    #2b3a2a;
-  border: 3px solid var(--edge);
+  background-color: #c0915a;
+  background-image:
+    radial-gradient(rgba(90, 52, 18, 0.45) 0.8px, transparent 1.4px),
+    radial-gradient(rgba(255, 232, 190, 0.3) 0.8px, transparent 1.4px),
+    radial-gradient(rgba(70, 38, 10, 0.3) 1.4px, transparent 2px),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.12));
+  background-size: 6px 6px, 9px 9px, 15px 11px, 100% 100%;
+  background-position: 0 0, 3px 4px, 7px 2px, 0 0;
+  border: 10px solid #6b4526;
+  border-image: linear-gradient(135deg, #8a5c33, #5a3a1e 40%, #7a5030 70%, #4d3119) 1;
+  box-shadow: inset 0 0 22px rgba(40, 20, 5, 0.55), 0 4px 0 rgba(0, 0, 0, 0.35);
   overflow: hidden;
 }
 
-.zone-path {
+/* El papel: mismo 16:9 que el corcho, algo torcido y con sombra. */
+.zone-paper {
+  position: absolute;
+  inset: 5%;
+  background:
+    radial-gradient(circle at 20% 15%, rgba(255, 255, 255, 0.35), transparent 45%),
+    radial-gradient(circle at 85% 90%, rgba(150, 110, 50, 0.22), transparent 50%),
+    #eadcb8;
+  box-shadow: 3px 5px 8px rgba(30, 15, 0, 0.5), inset 0 0 18px rgba(140, 100, 40, 0.35);
+  transform: rotate(-0.7deg);
+}
+
+.zone-draw {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 
-.zone-path line {
-  stroke: #6a6f7a;
-  stroke-width: 0.8;
-  stroke-dasharray: 2 1.5;
-  vector-effect: non-scaling-stroke;
+.zone-draw .thread {
+  stroke: #7d7465;
+  stroke-width: 0.45;
+  stroke-dasharray: 1.4 1.2;
 }
 
-.zone-path line.open {
-  stroke: #f0d040;
-  stroke-width: 3;
+.zone-draw .thread.open {
+  stroke: #c22a22;
+  stroke-width: 0.8;
+  stroke-dasharray: none;
+  filter: drop-shadow(0.4px 0.8px 0.3px rgba(0, 0, 0, 0.45));
 }
+
+/* Chinchetas de las esquinas del papel. */
+.zone-tack {
+  position: absolute;
+  z-index: 2;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd2c8 0 2px, #c8392e 3px, #7d1d16);
+  box-shadow: 2px 3px 2px rgba(0, 0, 0, 0.45);
+}
+
+.zone-tack.tl { left: -4px; top: -4px; }
+.zone-tack.tr { right: -4px; top: -4px; background: radial-gradient(circle at 35% 35%, #d8f0ff 0 2px, #3a78c8 3px, #1d3d70); }
+.zone-tack.bl { left: -4px; bottom: -4px; background: radial-gradient(circle at 35% 35%, #fff6c8 0 2px, #e0b020 3px, #8a6a10); }
+.zone-tack.br { right: -4px; bottom: -4px; background: radial-gradient(circle at 35% 35%, #dcffd8 0 2px, #3aa04a 3px, #1d5a26); }
 
 .zone-home,
 .zone-node {
   position: absolute;
-  transform: translate(-50%, -50%);
-}
-
-.zone-home {
-  padding: 2px 8px;
-  background: #8ff0b0;
-  color: var(--edge);
-  font-size: 0.85rem;
-  border: 2px solid var(--edge);
-}
-
-.zone-node {
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 4px 8px;
+  gap: 3px;
+  transform: translate(-50%, -8px);
+}
+
+/* Cada sitio, una chincheta con su etiqueta de papel debajo. */
+.zone-node {
+  padding: 0;
   font: inherit;
-  color: var(--ink-dim);
-  background: rgba(26, 28, 44, 0.85);
-  border: 2px solid #4a4f5c;
+  background: none;
+  border: 0;
   cursor: pointer;
 }
 
-.zone-node.open {
-  color: var(--ink);
-  border-color: #f0d040;
+.zone-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff 0 1.5px, #ffb0a6 2.5px, #d0362a 4px, #7d1d16);
+  box-shadow: 2px 4px 2px rgba(0, 0, 0, 0.45);
+  transition: transform 0.12s;
 }
 
-.zone-node.soon {
-  opacity: 0.7;
+.zone-home .zone-pin {
+  background: radial-gradient(circle at 35% 35%, #fff 0 1.5px, #b8ffc8 2.5px, #2fa04a 4px, #155a22);
 }
 
-.zone-node.sel {
-  outline: 3px solid #8fbaff;
-  outline-offset: 2px;
-}
-
-.zone-node:focus-visible {
-  outline: 3px solid #fff;
-}
-
-.zone-dot {
-  font-size: 1.1rem;
-  color: #f0d040;
+.zone-node.story .zone-pin {
+  background: radial-gradient(circle at 35% 35%, #fff 0 1.5px, #fff2a8 2.5px, #e8b818 4px, #8a6a10);
 }
 
 .zone-name {
-  font-size: 0.85rem;
+  padding: 1px 7px;
+  font-size: 0.8rem;
+  line-height: 1.3;
   white-space: nowrap;
+  color: #2a2118;
+  background: #fffaf0;
+  box-shadow: 1px 2px 2px rgba(40, 20, 0, 0.4);
+  transform: rotate(-2deg);
+}
+
+.zone-node:nth-of-type(even) .zone-name {
+  transform: rotate(1.5deg);
+}
+
+.zone-home .zone-name {
+  background: #d8f5d8;
+}
+
+/* Cerradas: más oscuras. */
+.zone-node:not(.open) .zone-pin {
+  background: radial-gradient(circle at 35% 35%, #ddd 0 1.5px, #8a8a8a 3px, #3a3a3a);
+}
+
+.zone-node:not(.open) .zone-name {
+  color: #e8dcc0;
+  background: #5a5040;
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.5);
+}
+
+.zone-node:hover .zone-pin {
+  transform: scale(1.15);
+}
+
+/* La elegida: rodeada a rotulador y con la etiqueta subrayada en amarillo. */
+.zone-node.sel::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  width: 58px;
+  height: 40px;
+  border: 2px solid #c22a22;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) rotate(-10deg);
+  pointer-events: none;
+}
+
+.zone-node.sel .zone-name {
+  background: #fff07a;
+  color: #2a2118;
+  font-weight: bold;
+}
+
+.zone-node.sel:not(.open) .zone-name {
+  background: #b0a070;
+}
+
+.zone-node:focus-visible {
+  outline: none;
+}
+
+.zone-node:focus-visible .zone-name {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
 }
 
 .zone-info {

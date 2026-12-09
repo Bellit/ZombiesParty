@@ -502,7 +502,7 @@ export class GameScene extends Phaser.Scene {
     const dusk = ph === 'raid' && this.world.timer <= RAID.duskAt ? 0.75 * (1 - this.world.timer / RAID.duskAt) : 0;
     // En un sótano (zona a oscuras) se ve como de noche: solo con la linterna.
     const me = this.world.players.get(this.localId);
-    const cave = !!me && me.level === 0 && (this.world.map.dark ?? []).some((r) => me.x > r.x0 && me.x < r.x1 + 1 && me.y > r.y0 && me.y < r.y1 + 1);
+    const cave = !!me && (this.world.map.dark ?? []).some((r) => me.level < (r.floors ?? 1) && me.x > r.x0 && me.x < r.x1 + 1 && me.y > r.y0 && me.y < r.y1 + 1);
     this.lighting.fade(Math.max(cave ? 0.93 : 0, ph === 'wave' || ph === 'horde' ? 0.94 : night && ph === 'prep' ? 0.85 : dusk), cave ? dt * 3 : dt);
     const dark = this.lighting.darkness;
     for (const gl of this.lampGlows) gl.setAlpha(dark);

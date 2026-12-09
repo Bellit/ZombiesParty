@@ -20,7 +20,9 @@ export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' 
   | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
   | 'q_truckbattery' | 'q_codes' | 'q_forkliftkey' | 'q_invoice' | 'q_manifest' | 'q_toolbox' | 'q_wallet' | 'q_thermos'
   | 'q_badge' | 'q_evidence' | 'q_cellkeys' | 'q_cctv' | 'q_ledger' | 'q_pills' | 'q_patrolradio' | 'q_dispatch'
-  | 'q_genkey' | 'q_antibiotics' | 'q_defib' | 'q_chart' | 'q_teddy' | 'q_notes' | 'q_ambradio' | 'q_bloodbags' | 'q_keycard';
+  | 'q_genkey' | 'q_antibiotics' | 'q_defib' | 'q_chart' | 'q_teddy' | 'q_notes' | 'q_ambradio' | 'q_bloodbags' | 'q_keycard'
+  | 'q_masterkey' | 'q_babyfood' | 'q_walkman' | 'q_ticket' | 'q_dress' | 'q_console' | 'q_tent' | 'q_payroll'
+  | 'q_bunkerkey' | 'q_dogtags' | 'q_orders' | 'q_codebook' | 'q_medkit' | 'q_flare' | 'q_logmil' | 'q_map2';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -66,6 +68,22 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_ambradio: 'Emisora de la ambulancia',
   q_bloodbags: 'Bolsas de sangre',
   q_keycard: 'Tarjeta de acceso',
+  q_masterkey: 'Llave maestra',
+  q_babyfood: 'Potitos',
+  q_walkman: 'Walkman',
+  q_ticket: 'Entrada de cine',
+  q_dress: 'Vestido de novia',
+  q_console: 'Videoconsola',
+  q_tent: 'Tienda de campaña',
+  q_payroll: 'Caja de la recaudación',
+  q_bunkerkey: 'Llave del búnker',
+  q_dogtags: 'Chapas de identificación',
+  q_orders: 'Órdenes selladas',
+  q_codebook: 'Libro de claves',
+  q_medkit: 'Botiquín militar',
+  q_flare: 'Pistola de bengalas',
+  q_logmil: 'Diario de guardia',
+  q_map2: 'Mapa de evacuación',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';
@@ -171,7 +189,7 @@ export const WEIGHT: Record<ItemId, number> = {
   military1: 1.5, military2: 1.7, military3: 2,
   plan_machete: 0.05, plan_axe: 0.05, plan_shotgun: 0.05, plan_rifle: 0.05,
   plan_revolver: 0.05, plan_smg: 0.05, plan_crossbow: 0.05, plan_crowbar: 0.05, plan_hammer: 0.05, plan_katana: 0.05,
-  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' || q === 'q_toolbox' ? 2 : q === 'q_truckbattery' ? 4 : 0.2])) as Record<QuestId, number>),
+  ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' || q === 'q_toolbox' || q === 'q_payroll' || q === 'q_tent' ? 2 : q === 'q_truckbattery' ? 4 : 0.2])) as Record<QuestId, number>),
   jacket: 1.5, helmet: 1.2, vest: 4,
   gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5, gun_revolver: 1.3, gun_smg: 2.5, gun_crossbow: 2.8,
   melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8, melee_crowbar: 1.4, melee_hammer: 2, melee_katana: 1.1,

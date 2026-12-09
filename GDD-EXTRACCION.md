@@ -159,6 +159,19 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Mapa de zonas en el corcho y dos zonas nuevas (9-12-2026)
+
+**Mapa de zonas:** un mapa de papel dibujado (río, lago, bosques, carreteras y un boceto de cada sitio) clavado en un corcho con chinchetas. Cada zona es una chincheta con su etiqueta de papel; las abiertas, iluminadas y con chincheta roja (amarilla la de la historia); las cerradas, en sombra, con chincheta gris y candado. Un hilo rojo une tu base y las zonas por las que ya ha pasado la historia. La elegida sale rodeada a rotulador.
+
+**Orden:** pueblo → granja → polígono → comisaría → hospital → **centro comercial** → **base militar**.
+
+| Zona | Cómo es | Zombis | Botín | Historia |
+|---|---|---|---|---|
+| Centro comercial | Dos plantas: híper, patio de comidas, tiendas, electrónica; arriba ropa, deportes y el cine. Almacén y cine a oscuras. Aparcamiento y muelle de carga. 9 min | muchos corredores y explosivos | comida, ropa, mochilas, electrónica | patio de comidas → llave maestra (almacén) → el vigilante (cine) |
+| Base militar | Recinto vallado en el bosque con cuatro puertas: cuarteles, comandancia (2 plantas), patio de armas, hangar, arsenal y búnker a oscuras. 10 min | soldados con chaleco (normales, corredores y brutos aguantan más) | munición, granadas, chalecos, planos | comandancia → llave del búnker (arsenal) → el coronel (jefe, búnker). Cierra la historia |
+
+Cada una con 16 misiones sueltas (traer, llegar, cazar, matar, rebuscar). Las zonas a oscuras pueden ocupar varias plantas (el almacén y el cine encima).
+
 ## Armas nuevas (9-12-2026)
 
 | Arma | Cómo es | Munición | Plano (dónde sale) | Se fabrica |

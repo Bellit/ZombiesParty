@@ -85,7 +85,7 @@ export interface MapDef {
     carNear: Vec;
   };
   /** Zonas a oscuras (sótanos): al entrar se ve como de noche, con la linterna. */
-  dark?: Rect[];
+  dark?: (Rect & { floors?: number })[];
   /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
   home?: HomeDef;
 }
@@ -116,7 +116,11 @@ export type PlaceId =
   // Comisaría central
   | 'comisariaCentral' | 'calabozos' | 'armeria' | 'despachos' | 'patio' | 'garajePolicia' | 'tiendas' | 'bloques'
   // Hospital
-  | 'hospitalCentral' | 'urgencias' | 'farmacia' | 'vestibulo' | 'habitaciones' | 'quirofanos' | 'sotano' | 'aparcamiento';
+  | 'hospitalCentral' | 'urgencias' | 'farmacia' | 'vestibulo' | 'habitaciones' | 'quirofanos' | 'sotano' | 'aparcamiento'
+  // Centro comercial
+  | 'centroComercial' | 'hiper' | 'patioComidas' | 'almacenCC' | 'electronica' | 'tiendasRopa' | 'cine' | 'deportes' | 'parkingCC' | 'muelle'
+  // Base militar
+  | 'cuarteles' | 'comandancia' | 'hangar' | 'arsenal' | 'bunker' | 'patioArmas';
 export const PLACE_LABEL: Record<PlaceId, string> = {
   gasolinera: 'la gasolinera',
   comisaria: 'la comisaría',
@@ -158,6 +162,22 @@ export const PLACE_LABEL: Record<PlaceId, string> = {
   quirofanos: 'los quirófanos (segunda planta)',
   sotano: 'el sótano',
   aparcamiento: 'el aparcamiento de ambulancias',
+  centroComercial: 'el centro comercial',
+  hiper: 'el hipermercado',
+  patioComidas: 'el patio de comidas',
+  almacenCC: 'el almacén del centro comercial',
+  electronica: 'la tienda de electrónica',
+  tiendasRopa: 'las tiendas de ropa',
+  cine: 'el cine',
+  deportes: 'la tienda de deportes',
+  parkingCC: 'el aparcamiento',
+  muelle: 'el muelle de carga',
+  cuarteles: 'los cuarteles',
+  comandancia: 'la comandancia',
+  hangar: 'el hangar',
+  arsenal: 'el arsenal',
+  bunker: 'el búnker',
+  patioArmas: 'el patio de armas',
 };
 
 export interface PlaceDef {
