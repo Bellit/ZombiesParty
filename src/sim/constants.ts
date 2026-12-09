@@ -71,11 +71,13 @@ export interface GunDef {
   /** Balas del cargador y segundos que tarda en recargar. */
   mag: number;
   reload: number;
+  /** Recarga de una en una (reload = lo que tarda cada una); se puede disparar a medias. */
+  oneByOne?: boolean;
 }
 
 export const GUNS: Record<GunId, GunDef> = {
   pistol: { label: 'Pistola', damage: 22, cooldown: 0.16, pellets: 1, spread: 0.05, range: 11, pierce: 1, mag: 12, reload: 1.2 },
-  shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1, mag: 6, reload: 2.2 },
+  shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1, mag: 6, reload: 0.4, oneByOne: true },
   rifle: { label: 'Rifle', damage: 75, cooldown: 0.85, pellets: 1, spread: 0.01, range: 17, pierce: 4, mag: 5, reload: 2 },
   /** Mucho daño y lento; gasta balas de pistola. */
   revolver: { label: 'Revólver', damage: 60, cooldown: 0.6, pellets: 1, spread: 0.03, range: 13, pierce: 2, mag: 6, reload: 1.8 },

@@ -1623,6 +1623,11 @@ export class World {
     this.updateReload(p, dt);
     if (input.action) {
       this.applyAction(p, input.action);
+    } else if (fire && p.fireCd === 0 && p.reloading && GUNS[p.gun].oneByOne && this.loaded(p, p.gun) > 0) {
+      // Escopeta: disparar corta la recarga con los cartuchos que ya lleve.
+      p.reloading = null;
+      this.shoot(p);
+      if (this.loaded(p, p.gun) === 0) this.startReload(p);
     } else if (fire && p.fireCd === 0 && !p.reloading) {
       if (this.loaded(p, p.gun) > 0) {
         this.shoot(p);
@@ -2317,13 +2322,13 @@ export class World {
   }
 
   /** Empieza a recargar si el cargador no está lleno y quedan balas. */
-  private startReload(p: PlayerState): void {
+  private startReload(p: PlayerState, quiet = false): void {
     if (p.reloading || p.guns.length === 0) return;
     const st = gunStats(p.gun, p.gunUps);
     const have = this.loaded(p, p.gun);
     if (have >= st.mag || p.ammo[ammoGun(p.gun)] <= have) return;
     p.reloading = { gun: p.gun, t: st.reload, total: st.reload };
-    this.events.push({ type: 'reload', playerId: p.id, gun: p.gun, done: false });
+    if (!quiet) this.events.push({ type: 'reload', playerId: p.id, gun: p.gun, done: false });
   }
 
   private updateReload(p: PlayerState, dt: number): void {
@@ -2332,7 +2337,15 @@ export class World {
     r.t -= dt;
     if (r.t > 0) return;
     p.reloading = null;
-    p.mag[r.gun] = Math.min(gunStats(r.gun, p.gunUps).mag, p.ammo[ammoGun(r.gun)]);
+    const st = gunStats(r.gun, p.gunUps);
+    if (GUNS[r.gun].oneByOne) {
+      // Un cartucho más y, si cabe otro y quedan, a por el siguiente.
+      p.mag[r.gun] = Math.min(this.loaded(p, r.gun) + 1, st.mag, p.ammo[ammoGun(r.gun)]);
+      this.events.push({ type: 'reload', playerId: p.id, gun: r.gun, done: true });
+      this.startReload(p, true);
+      return;
+    }
+    p.mag[r.gun] = Math.min(st.mag, p.ammo[ammoGun(r.gun)]);
     this.events.push({ type: 'reload', playerId: p.id, gun: r.gun, done: true });
   }
 

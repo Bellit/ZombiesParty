@@ -402,7 +402,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 97. **Espacio con el arma de fuego:** empujón con el arma; la habilidad Empujón lo alarga.
 98. **Sin munición:** no se cambia solo; avisa.
 100. **Recarga y mejoras:** R recarga (y coge todo con lo rebuscado abierto); mejoras por arma en la armería (cargador, recarga, daño; 3 niveles).
-101. **Duda:** ¿la escopeta recarga cartucho a cartucho (puedes disparar a medias) o de golpe como ahora?
+101. **Escopeta:** recarga cartucho a cartucho (0,4 s cada uno) y se puede disparar a medias.
+102. **Siguiente:** ¿más armas y mejoras (silenciador, mira, munición especial), más pulido de lo que notes al jugar, o empezar una de las ideas de fases futuras (cura, bases especializadas)?
 93. **Más cosas en el corcho:** sí: polaroid de la zona elegida, pósits (historia y asalto), recorte de periódico y rescatados. Hecho.
 92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
 

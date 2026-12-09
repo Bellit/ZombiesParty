@@ -162,7 +162,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 ## Recarga, empujón y mejoras de armas (9-12-2026)
 
 - **Muñeco:** con algo en la mano, el cuerpo se pinta sin el brazo que lo sujeta (sin los dos si es a dos manos): ya no parece que tenga tres manos.
-- **Cargador y recarga:** cada arma de fuego tiene cargador (pistola 12, revólver 6, subfusil 30, escopeta 6, rifle 5, ballesta 1) y tarda en recargar (1–2,2 s). Recarga sola al vaciarlo si quedan balas; **R** recarga a mano (con lo rebuscado abierto, R coge todo). Cambiar de arma corta la recarga. En el HUD: cargador / total.
+- **Cargador y recarga:** cada arma de fuego tiene cargador (pistola 12, revólver 6, subfusil 30, escopeta 6, rifle 5, ballesta 1) y tarda en recargar (1–2 s). La escopeta mete los cartuchos de uno en uno (0,4 s cada uno) y se puede disparar a medias. Recarga sola al vaciarlo si quedan balas; **R** recarga a mano (con lo rebuscado abierto, R coge todo). Cambiar de arma corta la recarga. En el HUD: cargador / total.
 - **Empujón:** espacio con el arma de fuego en la mano aparta a los de delante con el arma (poco daño y un pequeño aturdimiento). Nueva habilidad **Empujón** (3 niveles): de 0,9 a 2,5 casillas y más aturdimiento. A brutos, jefes y duros les mueve mucho menos.
 - **Sin munición:** no se pasa solo al cuerpo a cuerpo; avisa (rueda para cambiar).
 - **Mejoras en la armería:** cada arma de fuego sube por separado cargador (+25 % por nivel), recarga (−15 %) y daño (+10 %), hasta 3 niveles; cada nivel pide la armería a ese nivel y metal y piezas (el daño, también química).

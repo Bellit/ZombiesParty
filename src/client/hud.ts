@@ -704,7 +704,7 @@ export class Hud {
     this.style('hp-fill', 'transform', `scaleX(${p.hp / p.maxHp})`);
     // Munición del arma que llevas; el icono cambia con el tipo.
     // Cargador / lo que llevas en total (o «recargando»).
-    this.set('ammo', p.reloading ? 'recargando…' : `${world.loaded(p, p.gun)} / ${p.ammo[ammoGun(p.gun)]}`);
+    this.set('ammo', p.reloading && !GUNS[p.gun].oneByOne ? 'recargando…' : `${world.loaded(p, p.gun)} / ${p.ammo[ammoGun(p.gun)]}`);
     const icon = AMMO[p.gun].pickup;
     if (this.last.get('ammo-ico') !== icon) {
       this.last.set('ammo-ico', icon);
