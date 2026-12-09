@@ -717,6 +717,32 @@ export const LOOT_RESPAWN = {
 export const SEARCH_REACH = 0.6;
 
 /** Supervivientes a los que escoltas: vida, a qué distancia se pulsa E, cuánto se acercan, velocidad y a qué distancia de la salida se salvan contigo. */
+/** Asaltos a la base: cada ASSAULT.every salidas; preparación, oleadas y robos. */
+export const ASSAULT = {
+  every: 4,
+  prep: 60,
+  between: 12,
+  /** Oleadas según los asaltos aguantados. */
+  waves: [2, 3, 3, 4],
+  base: 8,
+  perAssault: 4,
+  perWave: 3,
+  spawnEvery: 0.8,
+  /** Parte de los zombis que va a por el almacén. */
+  thieves: 0.4,
+  /** Se vuelven contra ti si te acercas a tanto. */
+  thiefNotice: 2.5,
+  /** Una cosa robada cada tantos segundos pegado a la puerta del almacén. */
+  steal: 1.2,
+  stealRange: 1.5,
+  /** Si mueres, pierdes esta parte de cada montón del almacén. */
+  lose: 0.25,
+  guardHp: 60,
+  guardRange: 9,
+  guardCd: 0.9,
+  guardDamage: 22,
+};
+
 export const ESCORT = { hp: 80, reach: 1.6, keep: 1.3, speed: 4.2, radius: 0.3, saveRange: 8, seen: 5 };
 
 export const RESOURCE_LABEL: Record<PickupKind, string> = {

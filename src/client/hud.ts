@@ -583,7 +583,7 @@ export class Hud {
     $('pause').hidden = true;
     $('end').hidden = true;
     $('hud').hidden = false;
-    $('hud').classList.remove('home');
+    $('hud').classList.remove('home', 'assault');
     this.bag.hideAll();
     $('help-hint').innerHTML = this.helpHtml;
     this.last.delete('help-hint');
@@ -591,11 +591,39 @@ export class Hud {
   }
 
   /** En la base principal: solo la vida y una ayuda de qué hacer. */
-  startHome(): void {
+  startHome(assaultIn = 0): void {
     this.startGame();
     $('hud').classList.add('home');
-    $('help-hint').innerHTML = '<kbd>E</kbd> delante de una parcela: construir, aportar y fabricar · <kbd>E</kbd> en la puerta de abajo: salir a saquear · <kbd>Esc</kbd> menú';
+    $('hud').classList.remove('assault');
+    const next = assaultIn > 0 ? ` · próximo asalto: dentro de ${assaultIn} ${assaultIn === 1 ? 'salida' : 'salidas'}` : '';
+    $('help-hint').innerHTML = `<kbd>E</kbd> delante de una parcela: construir, aportar y fabricar · <kbd>E</kbd> en la puerta de abajo: salir a saquear · <kbd>Esc</kbd> menú${next}`;
     this.last.delete('help-hint');
+  }
+
+  /** Asalto a la base: se ven los materiales, el reloj y la barra de construir. */
+  startAssault(): void {
+    $('hud').classList.remove('home');
+    $('hud').classList.add('assault');
+    $('help-hint').innerHTML = '<kbd>B</kbd> construir defensas con lo del almacén · los que van a robar se paran en la puerta del almacén: no los dejes';
+    this.last.delete('help-hint');
+  }
+
+  /** Fin del asalto: lo robado, lo gastado y el premio. */
+  showAssaultEnd(won: boolean, lines: string[], onBack: () => void): void {
+    this.bag.hideAll();
+    $('end-title').textContent = won ? '¡Base defendida!' : 'Han arrasado la base';
+    $('end-text').textContent = won ? 'Has aguantado el asalto.' : 'Te han tumbado y han saqueado el almacén. Los edificios siguen en pie.';
+    const ul = $('end-unlocks');
+    ul.replaceChildren(...lines.map((u) => li(u, 'unlock')));
+    ul.hidden = lines.length === 0;
+    $('end').hidden = false;
+    const btn = $<HTMLButtonElement>('restart');
+    btn.textContent = 'Volver a la base';
+    btn.onclick = () => {
+      btn.textContent = 'Volver a jugar';
+      onBack();
+    };
+    btn.focus();
   }
 
   /** Menú de pausa. Reiniciar y salir piden un segundo clic para no perder la partida sin querer. */
@@ -688,7 +716,19 @@ export class Hud {
     if (boss) this.style('boss-fill', 'transform', `scaleX(${boss.hp / boss.maxHp})`);
 
     const label = $('phase-label');
-    if (world.phase === 'home') {
+    const as = world.assault;
+    if (as && (as.stage === 'prep' || as.stage === 'fight')) {
+      if (as.stage === 'prep') {
+        this.set('phase-label', `${as.wave === 0 ? 'Asalto' : `Oleada ${as.wave + 1}`} en ${Math.ceil(as.timer)} s`);
+        this.style('timer-fill', 'transform', `scaleX(${as.timer / as.span})`);
+        label.classList.remove('wave');
+      } else {
+        const left = as.toSpawn + world.zombies.filter((z) => z.fromWave).length;
+        this.set('phase-label', `Asalto · oleada ${as.wave}/${as.waves} · quedan ${left}${as.stolen > 0 ? ` · robos: ${as.stolen}` : ''}`);
+        this.style('timer-fill', 'transform', 'scaleX(0)');
+        label.classList.add('wave');
+      }
+    } else if (world.phase === 'home') {
       this.set('phase-label', 'Tu base');
     } else if (world.raid) {
       // Salida: reloj hasta la horda y, si estás en una salida, la cuenta para salir.

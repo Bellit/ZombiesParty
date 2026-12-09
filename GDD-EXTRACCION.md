@@ -159,6 +159,16 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Asaltos a la base, cómo quedó (9-12-2026)
+
+- **Cuándo:** cada 4 salidas de las que vuelves. Al acabar cada salida, el resumen dice cuántas faltan, y en la base sale «próximo asalto: dentro de N salidas». Al volver de la cuarta, empieza el asalto.
+- **Preparar (60 s):** con <kbd>B</kbd> se construyen las defensas de siempre (barricadas, muros, puertas, pinchos, torretas, trampas de fuego…) con los materiales del almacén y los planos que tengas. Lo gastado sale del almacén. Las defensas no se quedan: duran lo que dura el asalto.
+- **Oleadas:** 2 el primer asalto, 3 el segundo y el tercero, y 4 desde el cuarto. Más zombis y más especiales cada asalto. Entran por la puerta de abajo y por dos huecos de la valla, a los lados del camino de arriba. Entre oleadas hay 12 s de respiro.
+- **Ladrones:** unos cuatro de cada diez van a la puerta del almacén y, pegados a ella, roban (cada robo se lleva hasta 5 de un montón al azar: materiales, munición, comida o chatarra; nunca armas ni equipo). Si te acercas, se vuelven contra ti. Un aviso dice que te están robando.
+- **Supervivientes:** todos disparan desde el camino (pistola). Los zombis también van a por ellos; si caen, quedan heridos hasta el siguiente asalto (no mueren).
+- **Ganar:** aguantar todas las oleadas. Premio: balas, metal, electrónica y experiencia (más cada asalto).
+- **Perder:** si caes, el asalto acaba y pierdes además una cuarta parte de cada montón del almacén. Los edificios no pierden nivel.
+
 ## Supervivientes y barracones, cómo quedó (9-12-2026)
 
 - **Cuándo:** al terminar la historia del hospital, la doctora **Lucía Ferrer** se viene a la base y empiezan los rescates en todas las zonas.
@@ -218,7 +228,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
 - **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 hecha: mapa de zonas, granja, polígono, comisaría central y hospital).** Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después: supervivientes rescatados y barracones (hecho, 9-12-2026).
-- **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
+- **F. Asaltos a la base (hecha, 9-12-2026).** Horda cada 4 salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 
 ## Dudas abiertas (se repasan una a una antes de cada fase)

@@ -14,7 +14,7 @@ import {
   type Vec,
 } from '../sim/types';
 import { type RaidKit, World } from '../sim/world';
-import { CONSUMABLE, ITEM_COLOR, ITEMS, type ItemId, mergeStacks } from '../sim/items';
+import { CONSUMABLE, ITEM_COLOR, ITEMS, type ItemId, type ItemStack, mergeStacks } from '../sim/items';
 import { freeSkillPoints, levelOf } from '../sim/skills';
 import { ICON_URL, showLoadout } from './inventory';
 import { itemIconKey, itemIconUrls } from './item-icons';
@@ -39,9 +39,12 @@ import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
 import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../sim/survivors';
-import { MELEE as MELEE_DEFS } from '../sim/constants';
-import type { MeleeId } from '../sim/types';
+import { ASSAULT, MELEE as MELEE_DEFS } from '../sim/constants';
+import type { MeleeId, Resource } from '../sim/types';
+import { stashTake } from './progress';
 
+/** Lo que se llevan los ladrones de un asalto: materiales, munición, comida y chatarra (no armas ni equipo). */
+const STEALABLE = new Set(['material', 'ammo', 'consumable', 'junk']);
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
 const FX_DEPTH = 1_000_000;
@@ -252,7 +255,7 @@ export class GameScene extends Phaser.Scene {
       me.x = at.x;
       me.y = at.y;
     }
-    this.hud.startHome();
+    this.hud.startHome(this.progress.assault.left);
     sound.setMusic('menu');
     sound.setAmbient(true, false);
     const home = this.world.map.home!;
@@ -282,6 +285,8 @@ export class GameScene extends Phaser.Scene {
       const ps = this.scr(PILE_SPOT.x - 1, PILE_SPOT.y - 1, 0);
       this.add.text(ps.x, ps.y - 40, 'Pila: no cabía en el almacén', { ...style, color: '#f08a6a' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
     }
+    // Toca asalto: empieza antes de dibujar (así no salen paseando).
+    if (this.progress.assault.left <= 0) this.beginAssault();
     this.syncViews(0, 0);
     const view = this.players.get(this.localId)!;
     this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
@@ -683,7 +688,7 @@ export class GameScene extends Phaser.Scene {
     // E: un toque sube o baja del vehículo; mantenerla rebusca.
     kb.on('keydown-E', (ev: KeyboardEvent) => {
       if (this.world.phase === 'home') {
-        if (!ev.repeat && this.playing) this.useHome();
+        if (!ev.repeat && this.playing && !this.fighting) this.useHome();
         return;
       }
       if (!ev.repeat) this.eDownAt = this.time.now;
@@ -775,7 +780,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toggleBuild(on = !this.buildMode): void {
-    if (!this.playing || this.world.phase === 'home') return;
+    if (!this.playing || (this.world.phase === 'home' && !this.fighting)) return;
     if (this.world.raiding && on) {
       this.hud.toast('En una salida no se construye: se construye en la base');
       return;
@@ -838,7 +843,7 @@ export class GameScene extends Phaser.Scene {
     }
     const aim = this.cursorWorld(GUN_HEIGHT);
     const pointer = this.input.activePointer;
-    const home = this.world.phase === 'home';
+    const home = this.world.phase === 'home' && !this.fighting;
     const action = this.pendingAction;
     this.pendingAction = null;
     const meleeAction = this.pendingMelee;
@@ -879,6 +884,89 @@ export class GameScene extends Phaser.Scene {
     if ((p.story.hospital ?? 0) < ZONES.hospital.story.length) return null;
     if (p.survivors.length >= this.beds()) return null;
     return SURVIVOR_ORDER.find((id) => SURVIVORS[id].zone === zone && !p.survivors.includes(id)) ?? null;
+  }
+
+  /** ¿Hay un asalto a la base en marcha (preparando o luchando)? */
+  private get fighting(): boolean {
+    const a = this.world.assault;
+    return !!a && (a.stage === 'prep' || a.stage === 'fight');
+  }
+
+  private assaultNote(escaped: boolean): string[] {
+    if (!escaped) return [];
+    const left = this.progress.assault.left;
+    return [left > 0 ? `Asalto a la base: dentro de ${left} ${left === 1 ? 'salida' : 'salidas'}` : '¡Al volver, los zombis asaltan la base!'];
+  }
+
+  /** Materiales del almacén al empezar el asalto (lo que falte al acabar se gastó en defensas). */
+  private assaultRes: Partial<Record<Resource, number>> = {};
+  private lastStolenNote = -99;
+
+  private beginAssault(): void {
+    const pr = this.progress;
+    this.world.startAssault(pr.assault.done, pr.survivors, pr.stash.blueprints);
+    const me = this.world.players.get(this.localId);
+    if (me) {
+      for (const r of Object.keys(me.inventory) as Resource[]) {
+        me.inventory[r] = pr.stash.items[r] ?? 0;
+        this.assaultRes[r] = me.inventory[r];
+      }
+    }
+    this.hud.startAssault();
+    sound.setMusic('tense');
+    this.hud.banner('¡Asalto a la base!', `Tienes ${ASSAULT.prep} s: construye defensas (B) con lo del almacén. Unos irán a por ti y otros al almacén a robar`, true);
+  }
+
+  private endAssault(won: boolean, stolen: number): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.buildMode = false;
+    const pr = this.progress;
+    const st = pr.stash;
+    const n = pr.assault.done;
+    const lines: string[] = [];
+    const me = this.world.players.get(this.localId);
+    // Lo gastado en defensas sale del almacén.
+    const spent: string[] = [];
+    for (const [r, had] of Object.entries(this.assaultRes) as [Resource, number][]) {
+      const k = had - (me?.inventory[r] ?? had);
+      if (k > 0) spent.push(`${ITEMS[r].label.toLowerCase()} ×${stashTake(st, r, k)}`);
+    }
+    if (spent.length > 0) lines.push(`Gastado en defensas: ${spent.join(', ')}`);
+    // Cada robo se lleva hasta 5 de un montón al azar; si caes, además una parte de todo.
+    const taken = new Map<ItemId, number>();
+    const take = (id: ItemId, k: number) => {
+      const got = stashTake(st, id, k);
+      if (got > 0) taken.set(id, (taken.get(id) ?? 0) + got);
+    };
+    for (let i = 0; i < stolen; i++) {
+      const ids = (Object.keys(st.items) as ItemId[]).filter((id) => (st.items[id] ?? 0) > 0 && STEALABLE.has(ITEMS[id].kind));
+      if (ids.length === 0) break;
+      take(ids[Math.floor(Math.random() * ids.length)], 5);
+    }
+    if (!won) for (const id of Object.keys(st.items) as ItemId[]) take(id, Math.floor((st.items[id] ?? 0) * ASSAULT.lose));
+    if (taken.size > 0) lines.push(`${won ? 'Te han robado' : 'Has perdido'}: ${[...taken].map(([id, k]) => `${ITEMS[id].label.toLowerCase()} ×${k}`).join(', ')}`);
+    else if (won) lines.push('No han robado nada del almacén.');
+    if (won) {
+      const reward: ItemStack[] = [
+        { id: 'ammo', n: 20 + 10 * n },
+        { id: 'metal', n: 10 + 5 * n },
+        { id: 'parts', n: 2 + n },
+      ];
+      addHaul(st, { items: reward, blueprints: [] }, storageCap(pr));
+      const xp = 60 + 30 * n;
+      pr.xp += xp;
+      pr.assault.done++;
+      lines.push(`Premio: ${reward.map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')} y ${xp} de experiencia`);
+    }
+    const down = this.world.escorts.filter((e) => e.state === 'down').length;
+    if (down > 0) lines.push(`${down === 1 ? 'Un superviviente quedó herido' : `${down} supervivientes quedaron heridos`}: se recuperan para el siguiente asalto.`);
+    pr.assault.left = ASSAULT.every;
+    lines.push(`Siguiente asalto: dentro de ${ASSAULT.every} salidas.`);
+    saveProgress(pr);
+    sound.setMusic('off');
+    sound.play(won ? 'win' : 'lose');
+    this.time.delayedCall(1200, () => this.hud.showAssaultEnd(won, lines, () => this.scene.restart({ home: true })));
   }
 
   private beds(): number {
@@ -1107,6 +1195,26 @@ export class GameScene extends Phaser.Scene {
         this.hud.notice(e.story ? e.title : `Pista: ${e.title}`, e.text, e.story ? 6 : 5.5);
         break;
       }
+      case 'assaultWave':
+        sound.setMusic('action');
+        this.hud.banner(`Oleada ${e.wave} de ${e.waves}`, '¡Ya vienen! Por la puerta y por los huecos de la valla', true);
+        break;
+      case 'assaultBreak':
+        sound.setMusic('tense');
+        this.hud.banner('Un respiro', `La oleada ${e.next} llega en ${ASSAULT.between} s: repara y recarga`);
+        break;
+      case 'assaultEnd':
+        this.endAssault(e.won, e.stolen);
+        break;
+      case 'stolen':
+        if (this.world.time - this.lastStolenNote > 5) {
+          this.lastStolenNote = this.world.time;
+          this.hud.toast('¡Te están robando del almacén! Ve a su puerta');
+        }
+        break;
+      case 'guardDown':
+        this.hud.toast(`${e.name} está herido y deja de disparar`);
+        break;
       case 'escortJoin':
         sound.play('unlock');
         this.hud.notice(`${e.name} te sigue`, 'Llévalo a una salida. Los zombis también van a por él: protégelo.', 4);
@@ -1349,7 +1457,7 @@ export class GameScene extends Phaser.Scene {
     );
     if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
     this.time.delayedCall(1200, () =>
-      this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, [...this.xpLines, ...fresh.map((u) => `¡Desbloqueado! ${u}`)], () =>
+      this.hud.showRaidEnd(escaped, this.exitUsed, this.world.kills, haul, [...this.xpLines, ...fresh.map((u) => `¡Desbloqueado! ${u}`), ...this.assaultNote(escaped)], () =>
         this.scene.restart({ home: true }),
       ),
     );
@@ -1384,6 +1492,8 @@ export class GameScene extends Phaser.Scene {
       const plansBefore = st.plans.length;
       const lost = haul ? addHaul(st, haul, cap) : [];
       if (won) this.progress.raids.extracted++;
+      // Cada salida de la que vuelves acerca el siguiente asalto a la base.
+      if (won) this.progress.assault.left = Math.max(0, this.progress.assault.left - 1);
       const made: string[] = [];
       for (const p of st.plans.slice(plansBefore)) made.push(`¡Aprendido! ${ITEMS[p].label} (se fabrica en la armería)`);
       // Los encargos están listos al volver, salgas como salgas.
@@ -1763,7 +1873,9 @@ export class GameScene extends Phaser.Scene {
       const s = this.scr(e.x, e.y, e.level);
       const depth = this.dep(e.x, e.y, e.level);
       v.actor.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
-      if (e.state === 'dead') {
+      if (e.state === 'down') v.tag.setText(`${def.name} · herido`).setPosition(s.x, s.y - 20).setDepth(FX_DEPTH + 2).setVisible(true);
+      if (e.face) v.actor.body.setFlipX(e.face < 0);
+      if (e.state === 'dead' || e.state === 'down') {
         v.actor.body.setTexture(v.keys.dead).setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
         continue;
       }
@@ -1788,7 +1900,7 @@ export class GameScene extends Phaser.Scene {
 
   /** En la base, los supervivientes rescatados pasean por el camino. */
   private syncHomeFolk(time: number, dt: number): void {
-    if (!this.world.map.home) return;
+    if (!this.world.map.home || this.world.assault) return;
     if (this.homeFolk.length === 0 && this.progress.survivors.length > 0) {
       this.progress.survivors.forEach((id, k) => {
         const keys = playerTextures(this, SURVIVORS[id].look);
@@ -2116,7 +2228,7 @@ export class GameScene extends Phaser.Scene {
     this.homeTarget = null;
     if (!p || !p.alive || !this.playing) return;
     // En la base: la parcela o la puerta más cerca.
-    const home = this.world.map.home;
+    const home = this.fighting ? null : this.world.map.home;
     if (home) {
       let best: { d: number; t: HomeTarget; x: number; y: number; label: string } | null = null;
       const consider = (t: HomeTarget, x: number, y: number, label: string) => {

@@ -347,10 +347,18 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Supervivientes: 8 con nombre y oficio, misión de rescate en cada zona, escolta (te sigue por escaleras y en coche, los zombis lo atacan), barracones con tiendas y camas, ayuda al volver y paseando por la base.
 - Arreglado: la colocación del almacén por casillas no se guardaba al recargar la página.
 
-### Dudas nuevas (fase F: asaltos a la base)
-73. **Cuándo llegan los asaltos:** ¿cada cierto número de salidas (por ejemplo, cada 4), avisando una salida antes, o al azar al volver?
-74. **Qué defienden:** ¿los zombis van a por los edificios (y si rompen uno pierde nivel o materiales), o solo a por ti y los supervivientes?
-75. **Los supervivientes en el asalto:** ¿ayudan a defender (el policía dispara, el carpintero repara barricadas…), o se esconden y hay que protegerlos?
+### Decidido (asaltos a la base)
+73. **Cuándo:** cada 4 salidas, con aviso (cuenta atrás en la base y al volver).
+74. **Qué atacan:** a ti, a los supervivientes y al almacén (roban). Si caes, pierdes una parte del almacén; los edificios no pierden nivel.
+75. **Supervivientes:** todos disparan.
+
+### Hecho (9-12-2026)
+- Asaltos a la base: preparación con defensas pagadas del almacén, oleadas por la puerta y la valla, ladrones en la puerta del almacén, supervivientes que disparan, premio o castigo.
+
+### Dudas nuevas
+76. **Defensas que se quedan:** ahora las defensas del asalto se quitan al acabar. ¿Se quedan construidas para el siguiente asalto (con su desgaste), o mejor empezar de cero cada vez?
+77. **Robar menos o más:** cada robo se lleva hasta 5 de un montón. ¿Te parece bien, o prefieres que roben menos (avisar más) o más (más castigo)?
+78. **Siguiente fase (G, multijugador):** ¿empezamos ya con salas por código para jugar con amigos, o antes quieres más contenido para un jugador (más zonas, más armas, más edificios de la base)?
 
 ## Ideas para más adelante
 

@@ -1541,6 +1541,11 @@ button.loot-row:focus-visible {
   display: none;
 }
 
+/* En un asalto a la base no hay minimapa (la base se ve entera). */
+#hud.assault #minimap {
+  display: none;
+}
+
 .plot.focus {
   outline: 3px solid var(--accent);
   outline-offset: 2px;

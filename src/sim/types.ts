@@ -204,7 +204,8 @@ export interface EscortState {
   level: number;
   hp: number;
   maxHp: number;
-  state: 'waiting' | 'following' | 'saved' | 'dead';
+  /** guard: defiende la base en un asalto; down: herido, fuera hasta el siguiente. */
+  state: 'waiting' | 'following' | 'saved' | 'dead' | 'guard' | 'down';
   /** A quién sigue. */
   leader: string | null;
   /** Por dónde ha pasado el que sigue (lo recorre igual, escaleras incluidas). */
@@ -213,6 +214,28 @@ export interface EscortState {
   hurtTimer: number;
   /** En el coche con el que sigue. */
   riding: boolean;
+  /** En un asalto: espera entre disparos y hacia dónde mira (x). */
+  cd?: number;
+  face?: number;
+}
+
+/** Asalto a la base: preparación, oleadas por la puerta y la valla, y lo robado del almacén. */
+export interface AssaultState {
+  stage: 'prep' | 'fight' | 'won' | 'lost';
+  timer: number;
+  /** Tiempo de la preparación (o del respiro) en curso, para la barra. */
+  span: number;
+  wave: number;
+  waves: number;
+  toSpawn: number;
+  spawnT: number;
+  /** Cosas robadas del almacén. */
+  stolen: number;
+  /** Puerta del almacén (adonde van los ladrones). */
+  store: { x: number; y: number };
+  gates: { x: number; y: number }[];
+  /** Asaltos aguantados antes de este (sube la dificultad). */
+  n: number;
 }
 
 export interface ZombieState {
@@ -248,6 +271,9 @@ export interface ZombieState {
   lostT: number;
   /** Zombi duro con nombre (misiones y eventos). */
   elite?: string;
+  /** En un asalto: va a por el almacén (roba) en vez de a por ti. */
+  thief?: boolean;
+  stealT?: number;
   /** Con chaleco antibalas (brutos de la comisaría): más vida. */
   armored?: boolean;
   /** Chillón: segundos que le quedan cogiendo aire antes de aullar (0 = no está aullando). */
@@ -420,6 +446,11 @@ export type GameEvent =
   | { type: 'escortHurt'; x: number; y: number; l: number }
   | { type: 'escortDied'; name: string; x: number; y: number; l: number }
   | { type: 'rescued'; survivor: string; name: string }
+  | { type: 'assaultWave'; wave: number; waves: number }
+  | { type: 'assaultBreak'; next: number }
+  | { type: 'assaultEnd'; won: boolean; stolen: number }
+  | { type: 'stolen'; x: number; y: number }
+  | { type: 'guardDown'; name: string }
   | { type: 'raidEvent'; text: string }
   | { type: 'gameOver'; won: boolean };
 

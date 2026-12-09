@@ -21,6 +21,7 @@ import {
   FIRE_TRAP,
   SEARCH_REACH,
   ESCORT,
+  ASSAULT,
   CHEST_WEAPON_CHANCE,
   GUN_ORDER,
   GUNS,
@@ -75,6 +76,7 @@ import type { BaseDef, MapDef } from './map';
 import { Rng } from './rng';
 import {
   Tile,
+  type AssaultState,
   type ActionCheck,
   type BuildAction,
   type BuildKind,
@@ -190,6 +192,10 @@ export class World {
   missions: MissionState[] = [];
   /** Supervivientes de la salida (encerrados, siguiéndote o ya a salvo). */
   escorts: EscortState[] = [];
+  /** Asalto a la base en marcha (null si no). */
+  assault: AssaultState | null = null;
+  private storeFlow: FlowField | null = null;
+  private storeFlowT = 0;
   /** Zona de la salida en curso. */
   zone: ZoneDef = ZONES.pueblo;
   /** Evento al azar de esta salida, y dónde marcarlo (la caja del avión). */
@@ -454,6 +460,18 @@ export class World {
   }
 
   private hurtEscort(e: EscortState, dmg: number): void {
+    if (e.state === 'guard') {
+      e.hp -= dmg;
+      e.hurtTimer = 0.2;
+      this.events.push({ type: 'escortHurt', x: e.x, y: e.y, l: e.level });
+      // En la base no mueren: quedan heridos hasta el siguiente asalto.
+      if (e.hp <= 0) {
+        e.hp = 0;
+        e.state = 'down';
+        this.events.push({ type: 'guardDown', name: SURVIVORS[e.survivor as SurvivorId].name });
+      }
+      return;
+    }
     if (e.state !== 'waiting' && e.state !== 'following') return;
     e.hp -= dmg;
     e.hurtTimer = 0.2;
@@ -469,7 +487,7 @@ export class World {
   private nearestEscort(z: ZombieState): { e: EscortState; d: number } | null {
     let best: { e: EscortState; d: number } | null = null;
     for (const e of this.escorts) {
-      if ((e.state !== 'waiting' && e.state !== 'following') || e.riding || e.level !== z.level) continue;
+      if ((e.state !== 'waiting' && e.state !== 'following' && e.state !== 'guard') || e.riding || e.level !== z.level) continue;
       const d = Math.hypot(e.x - z.x, e.y - z.y);
       if (!best || d < best.d) best = { e, d };
     }
@@ -801,6 +819,7 @@ export class World {
     }
 
     if (this.raid) this.updateEscorts(dt);
+    if (this.assault) this.updateGuards(dt);
     this.updateZombies(dt);
     this.updateSpits(dt);
     this.updateGrenades(dt);
@@ -815,12 +834,189 @@ export class World {
       for (const p of this.players.values()) this.settleBag(p);
     } else if (this.phase !== 'home') {
       this.updatePhase(dt);
+    } else if (this.assault) {
+      this.updateAssault(dt);
     }
   }
 
   /** En la base principal: sin zombies ni reloj; solo pasear entre los edificios. */
   startHome(): void {
     this.phase = 'home';
+  }
+
+  /**
+   * Asalto a la base: un rato para construir defensas (con lo del almacén) y luego oleadas
+   * que entran por la puerta y por dos huecos de la valla. Unos van a por ti y otros al
+   * almacén a robar. Los supervivientes disparan desde el camino.
+   */
+  startAssault(n: number, survivors: SurvivorId[], plans: BuildKind[]): void {
+    const home = this.map.home;
+    if (!home) return;
+    const W = this.width;
+    const H = this.height;
+    this.phase = 'home';
+    this.base = { id: 'home', name: 'Tu base', pros: [], cons: [], zone: { x0: 1, y0: 1, x1: W - 2, y1: H - 2 }, spawn: home.spawn };
+    for (const k of plans) this.unlocked.add(k);
+    // Dos huecos en la valla, a los lados del camino de arriba.
+    for (const x of [0, W - 1]) this.objects.delete(this.idx(x, 12, 0));
+    const storage = home.plots.find((pl) => pl.building === 'storage');
+    const store = storage ? { x: storage.front.x, y: storage.front.y } : { x: W / 2, y: 12 };
+    this.assault = {
+      stage: 'prep',
+      timer: ASSAULT.prep,
+      span: ASSAULT.prep,
+      wave: 0,
+      waves: ASSAULT.waves[Math.min(n, ASSAULT.waves.length - 1)],
+      toSpawn: 0,
+      spawnT: 0,
+      stolen: 0,
+      store,
+      gates: [{ x: 17.5, y: H - 0.6 }, { x: 18.5, y: H - 0.6 }, { x: 0.6, y: 12.5 }, { x: W - 0.6, y: 12.5 }],
+      n,
+    };
+    this.storeFlow = new FlowField(this.width, this.height, this.map.levels);
+    this.storeFlowT = 0;
+    // Los supervivientes, repartidos por el camino de arriba.
+    survivors.forEach((id, k) => {
+      const x = 6 + ((k * 7 + 3) % 25);
+      this.escorts.push({ id: this.nextId++, survivor: id, x: x + 0.5, y: 12.2 + (k % 2) * 0.8, level: 0, hp: ASSAULT.guardHp, maxHp: ASSAULT.guardHp, state: 'guard', leader: null, trail: [], moving: false, hurtTimer: 0, riding: false, cd: k * 0.2, face: 1 });
+    });
+  }
+
+  private updateAssault(dt: number): void {
+    const a = this.assault!;
+    if (a.stage === 'won' || a.stage === 'lost') return;
+    if (this.players.size > 0 && ![...this.players.values()].some((p) => p.alive)) {
+      a.stage = 'lost';
+      this.events.push({ type: 'assaultEnd', won: false, stolen: a.stolen });
+      return;
+    }
+    this.storeFlowT -= dt;
+    if (this.storeFlowT <= 0 && this.storeFlow) {
+      this.storeFlowT = 1;
+      this.flowInto(this.storeFlow, [this.idx(Math.floor(a.store.x), Math.floor(a.store.y), 0)]);
+    }
+    if (a.stage === 'prep') {
+      a.timer -= dt;
+      if (a.timer > 0) return;
+      a.wave++;
+      a.stage = 'fight';
+      a.toSpawn = ASSAULT.base + ASSAULT.perAssault * a.n + ASSAULT.perWave * (a.wave - 1);
+      a.spawnT = 0;
+      // Los especiales salen según lo fuerte que sea el asalto.
+      this.wave = Math.min(14, 3 + a.n * 3 + a.wave * 2);
+      this.events.push({ type: 'assaultWave', wave: a.wave, waves: a.waves });
+      return;
+    }
+    if (a.toSpawn > 0) {
+      a.spawnT -= dt;
+      if (a.spawnT <= 0) {
+        a.spawnT = ASSAULT.spawnEvery;
+        const g = this.rng.pick(a.gates);
+        this.spawnZombie(g.x + this.rng.range(-0.25, 0.25), g.y + this.rng.range(-0.25, 0.25), true, this.pickKind());
+        const z = this.zombies[this.zombies.length - 1];
+        z.aggro = true;
+        z.thief = z.kind !== 'boss' && this.rng.next() < ASSAULT.thieves;
+        a.toSpawn--;
+      }
+      return;
+    }
+    if (this.zombies.some((z) => z.fromWave)) return;
+    if (a.wave >= a.waves) {
+      a.stage = 'won';
+      this.events.push({ type: 'assaultEnd', won: true, stolen: a.stolen });
+      return;
+    }
+    a.stage = 'prep';
+    a.timer = a.span = ASSAULT.between;
+    this.events.push({ type: 'assaultBreak', next: a.wave + 1 });
+  }
+
+  /** Los supervivientes disparan al zombi más cercano que ven. */
+  private updateGuards(dt: number): void {
+    for (const e of this.escorts) {
+      e.hurtTimer = Math.max(0, e.hurtTimer - dt);
+      if (e.state !== 'guard') continue;
+      e.cd = Math.max(0, (e.cd ?? 0) - dt);
+      if (e.cd > 0) continue;
+      let best: ZombieState | null = null;
+      let bd = ASSAULT.guardRange;
+      for (const z of this.zombies) {
+        if (z.hp <= 0 || z.level !== e.level) continue;
+        const d = Math.hypot(z.x - e.x, z.y - e.y);
+        if (d < bd && this.lineOfSight(e.level, e.x, e.y, z.x, z.y)) {
+          bd = d;
+          best = z;
+        }
+      }
+      if (!best) continue;
+      e.cd = ASSAULT.guardCd;
+      const dx = (best.x - e.x) / (bd || 1);
+      const dy = (best.y - e.y) / (bd || 1);
+      e.face = dx - dy;
+      this.events.push({ type: 'shot', playerId: 'guard', x0: e.x, y0: e.y, x1: best.x, y1: best.y, l: e.level, hit: true });
+      this.damageZombie(best, ASSAULT.guardDamage, dx * 0.3, dy * 0.3, 'other');
+    }
+  }
+
+  /** Un ladrón: va a la puerta del almacén y, pegado a ella, roba. */
+  private thiefMove(z: ZombieState, dt: number, slow: number): void {
+    const a = this.assault!;
+    const dx = a.store.x - z.x;
+    const dy = a.store.y - z.y;
+    const dd = Math.hypot(dx, dy);
+    if (dd < ASSAULT.stealRange) {
+      z.vx = 0;
+      z.vy = 0;
+      z.attacking = true;
+      z.stealT = (z.stealT ?? 0) + dt;
+      if (z.stealT >= ASSAULT.steal) {
+        z.stealT = 0;
+        a.stolen++;
+        this.events.push({ type: 'stolen', x: z.x, y: z.y });
+      }
+      return;
+    }
+    let mx = dx;
+    let my = dy;
+    if (this.storeFlow && !(dd < 6 && this.lineOfSight(z.level, z.x, z.y, a.store.x, a.store.y))) {
+      const step = this.downhill(this.storeFlow, z);
+      if (step) {
+        mx = step.x + 0.5 - z.x;
+        my = step.y + 0.5 - z.y;
+      }
+    }
+    const m = Math.hypot(mx, my) || 1;
+    z.vx = (mx / m) * z.speed * slow;
+    z.vy = (my / m) * z.speed * slow;
+    z.x += z.vx * dt;
+    z.y += z.vy * dt;
+    this.resolveCollision(z, z.r);
+  }
+
+  /** La casilla vecina más baja de un campo de distancias (null si ninguna baja). */
+  private downhill(field: FlowField, z: ZombieState): Vec | null {
+    const dist = field.dist;
+    const cx = Math.floor(z.x);
+    const cy = Math.floor(z.y);
+    const l = z.level;
+    let best = dist[this.idx(cx, cy, l)];
+    let out: Vec | null = null;
+    for (let oy = -1; oy <= 1; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        if (ox === 0 && oy === 0) continue;
+        const nx = cx + ox;
+        const ny = cy + oy;
+        if (!this.inBounds(nx, ny)) continue;
+        if (ox !== 0 && oy !== 0 && (this.blocks(nx, cy, l, 'zombie') || this.blocks(cx, ny, l, 'zombie'))) continue;
+        const nd = dist[this.idx(nx, ny, l)];
+        if (nd < best) {
+          best = nd;
+          out = { x: nx, y: ny };
+        }
+      }
+    }
+    return out;
   }
 
   // ---------------------------------------------------------------- salida
@@ -1027,6 +1223,7 @@ export class World {
 
   /** Entradas de la oleada: las que no quedan demasiado lejos de la base (el mapa es grande). */
   private waveSpawns(): Vec[] {
+    if (this.assault) return this.assault.gates;
     const b = this.base!.spawn;
     const near = this.map.zombieSpawns.filter((s) => Math.hypot(s.x - b.x, s.y - b.y) <= WAVES.maxSpawnDistance);
     return near.length > 0 ? near : this.map.zombieSpawns;
@@ -2290,6 +2487,14 @@ export class World {
       z.specialCd = Math.max(0, z.specialCd - dt);
       // Solo ven a quien está en su planta; a los demás los buscan por el campo de distancias.
       const { p, d } = this.nearestPlayer(z.x, z.y, z.level);
+      // Ladrones del asalto: al almacén, salvo que te acerques (entonces van a por ti).
+      if (z.thief && this.assault) {
+        if (p && d < ASSAULT.thiefNotice) z.thief = false;
+        else {
+          this.thiefMove(z, dt, slow);
+          continue;
+        }
+      }
 
       if (this.raid) {
         // En una salida te persiguen si te ven; si te pierden, van a buscarte donde te vieron.
@@ -2386,7 +2591,7 @@ export class World {
       }
 
       // Los supervivientes también son presa: si hay uno más cerca que tú, van a por él.
-      const near = this.raid && this.escorts.length > 0 ? this.nearestEscort(z) : null;
+      const near = (this.raid || this.assault) && this.escorts.length > 0 ? this.nearestEscort(z) : null;
       if (near && !keepAway && near.d < (p ? d : Infinity) && (z.aggro || z.hunt || near.d < 3)) {
         const e = near.e;
         if (near.d <= ZOMBIE.attackRange + ESCORT.radius + (z.r - 0.3)) {
