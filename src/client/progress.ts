@@ -1,4 +1,5 @@
 import type { SurvivorId } from '../sim/survivors';
+import type { OwnVehicleId } from '../sim/garage';
 import type { ZoneId } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
@@ -63,6 +64,8 @@ export interface Progress {
   assault: { left: number; done: number };
   /** Defensas construidas en la base: se quedan de un asalto al siguiente, con su desgaste. */
   defenses: SavedDefense[];
+  /** Garaje: vehículos destrozados (hay que repararlos) y el último elegido para salir. */
+  garage: { wrecked: OwnVehicleId[]; pick: OwnVehicleId | null };
   /** Nivel de cada edificio de la base. */
   base: BaseLevels;
   /** Lo aportado para el siguiente nivel de cada edificio. */
@@ -373,6 +376,7 @@ function empty(): Progress {
     survivors: [],
     assault: { left: ASSAULT.every, done: 0 },
     defenses: [],
+    garage: { wrecked: [], pick: null },
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

@@ -360,8 +360,19 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 77. **Robos:** así está bien (hasta 5 por robo).
 78. **Siguiente:** más contenido para un jugador antes del multijugador.
 
-### Dudas nuevas (más contenido para un jugador)
-79. **Por dónde empezamos:** ¿los edificios que faltan en la base (cocina y granja, garaje), más armas (y su fabricación), o una zona nueva?
+### Decidido (más contenido)
+79. **Empezar por:** los edificios que faltan.
+80. **Cocina y granja:** guisos, gallinas (huevos al volver) y banquete (+30 de vida máxima en la salida).
+81. **Garaje (tu respuesta):** coches, furgonetas y camiones que llegan contigo a la entrada; son un punto de salida y los zombis pueden atacarlo; dentro de las zonas no se conduce ningún vehículo.
+81b. **Cómo funciona:** maletero que se defiende (10/20/35 casillas, si lo destrozan se pierde lo de dentro y se repara en el garaje).
+82. **Conseguirlos:** por nivel del garaje y gastando gasolina (2/3/5) cada salida.
+
+### Hecho (9-12-2026)
+- Cocina y granja, garaje con coche/furgoneta/camión, maletero y salida en la entrada, reparar; quitado conducir y la salida en coche dentro de las zonas.
+
+### Dudas nuevas
+83. **Lo del maletero si sales por otra salida:** ahora solo vuelve si sales en el vehículo. ¿Así, o que vuelva siempre (el vehículo vuelve solo a la base)?
+84. **Siguiente contenido:** ¿más armas (nuevas de fuego y cuerpo a cuerpo, con planos para fabricarlas) o una zona nueva (por ejemplo, un centro comercial o una base militar)?
 
 ## Ideas para más adelante
 

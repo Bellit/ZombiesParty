@@ -45,6 +45,7 @@ import {
 import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId } from './missions';
 import { type ZoneDef, type ZoneId, ZONES } from './zones';
 import { rescueMission, SURVIVORS, type SurvivorId } from './survivors';
+import { OWN_EXIT_R, OWN_VEHICLE_SEEN, OWN_VEHICLES, type OwnVehicleId } from './garage';
 import {
   ARMOR,
   CONSUMABLE,
@@ -119,6 +120,8 @@ export interface RaidKit {
   melee: { weapon: MeleeId; dur: number } | null;
   head: ItemStack | null;
   body: ItemStack | null;
+  /** Vehículo del garaje que te lleva (y espera en la entrada). */
+  vehicle?: OwnVehicleId | null;
 }
 
 interface Circle {
@@ -193,6 +196,10 @@ export class World {
   missions: MissionState[] = [];
   /** Supervivientes de la salida (encerrados, siguiéndote o ya a salvo). */
   escorts: EscortState[] = [];
+  /** Tu vehículo aparcado en la entrada de la salida (null si vienes a pie). */
+  own: { id: OwnVehicleId; cell: number; x: number; y: number; wrecked: boolean } | null = null;
+  /** Alguien ha salido en tu vehículo (el maletero vuelve a la base). */
+  ownExtracted = false;
   /** Asalto a la base en marcha (null si no). */
   assault: AssaultState | null = null;
   private storeFlow: FlowField | null = null;
@@ -232,7 +239,7 @@ export class World {
    * Empieza una salida al pueblo: entras por una carretera al azar, hay dos salidas en
    * bordes lejanos y un coche que sale con gasolina. Zombies sueltos por el mapa.
    */
-  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo', rescue: SurvivorId | null = null): void {
+  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo', rescue: SurvivorId | null = null, own: OwnVehicleId | null = null): void {
     this.zone = ZONES[zone];
     this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
     const r = this.map.raid;
@@ -243,18 +250,22 @@ export class World {
     const first = far[0];
     const second = far.find((e) => e !== first && Math.hypot(e.x - first.x, e.y - first.y) >= 30 && Math.hypot(e.x - entry.x, e.y - entry.y) >= 25) ?? far[1];
     const exits: ExitDef[] = [first, second].map((e) => ({ id: e.id, label: e.label, x: e.x, y: e.y, r: RAID.exitRadius, fuel: 0 }));
-    // El coche de la salida especial: el aparcado más cerca del centro, no junto a la entrada.
-    let car: { i: number; d: number } | null = null;
-    for (const [i, o] of this.objects) {
-      if (o.kind !== 'car') continue;
-      const [cx, cy, l] = this.cellOf(i);
-      if (l !== 0 || Math.hypot(cx - entry.x, cy - entry.y) < 14) continue;
-      const d = Math.hypot(cx + 0.5 - r.carNear.x, cy + 0.5 - r.carNear.y);
-      if (!car || d < car.d) car = { i, d };
-    }
-    if (car) {
-      const [cx, cy] = this.cellOf(car.i);
-      exits.push({ id: 'coche', label: 'Coche', x: cx + 0.5, y: cy + 0.5, r: RAID.exitRadius, fuel: RAID.carFuel });
+    // Tu vehículo (del garaje) espera aparcado junto a la entrada: maletero y salida.
+    this.own = null;
+    this.ownExtracted = false;
+    if (own) {
+      const spot = this.parkingSpot(entry.x, entry.y);
+      if (spot) {
+        const def = OWN_VEHICLES[own];
+        const cell = this.idx(spot.x, spot.y, 0);
+        this.objects.set(cell, { kind: def.kind, hp: def.hp, maxHp: def.hp, built: false, searched: true, contents: [] });
+        this.own = { id: own, cell, x: spot.x + 0.5, y: spot.y + 0.5, wrecked: false };
+        // Se sale por la puerta del conductor (a un lado): junto al resto, se usa el maletero sin irte.
+        const door = [[0, 2], [2, 0], [0, -2], [-2, 0]]
+          .map(([ox, oy]) => ({ x: spot.x + ox, y: spot.y + oy }))
+          .find((c) => this.inBounds(c.x, c.y) && !this.blocks(c.x, c.y, 0, 'zombie') && !this.objects.has(this.idx(c.x, c.y, 0))) ?? { x: spot.x, y: spot.y + 2 };
+        exits.push({ id: 'vehiculo', label: `Tu ${def.label.toLowerCase()}`, x: door.x + 0.5, y: door.y + 0.5, r: OWN_EXIT_R, fuel: 0 });
+      }
     }
     this.raid = { zone, entry: { x: entry.x, y: entry.y }, exits, duration: this.zone.duration };
     this.phase = 'raid';
@@ -1226,6 +1237,7 @@ export class World {
       p.extract = Math.max(0, p.extract) + dt;
       if (p.extract >= RAID.extractTime) {
         if (exit.fuel > 0) p.inventory.fuel -= exit.fuel;
+        if (exit.id === 'vehiculo') this.ownExtracted = true;
         if (p.vehicle !== null) this.leaveVehicle(p);
         this.missionExtract(p);
         // Los que te siguen y están cerca (o van en el coche) se salvan contigo.
@@ -1244,6 +1256,128 @@ export class World {
         this.events.push({ type: 'extracted', playerId: p.id, exit: exit.label });
       }
     }
+  }
+
+  /** Casilla libre de calle cerca de la entrada para aparcar tu vehículo. */
+  private parkingSpot(ex: number, ey: number): Vec | null {
+    let best: { x: number; y: number; d: number } | null = null;
+    const cx0 = Math.floor(ex);
+    const cy0 = Math.floor(ey);
+    for (let y = cy0 - 7; y <= cy0 + 7; y++) {
+      for (let x = cx0 - 7; x <= cx0 + 7; x++) {
+        if (!this.inBounds(x, y) || x < 1 || y < 1 || x > this.width - 2 || y > this.height - 2) continue;
+        const t = this.tileAt(x, y, 0);
+        if (t !== Tile.Asphalt && t !== Tile.Road) continue;
+        if (this.blocks(x, y, 0, 'zombie') || this.objects.has(this.idx(x, y, 0))) continue;
+        const d = Math.hypot(x + 0.5 - ex, y + 0.5 - ey);
+        if (d < 2.5) continue;
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    return best;
+  }
+
+  /** ¿Es tu vehículo (el maletero)? */
+  isTrunk(cell: number): boolean {
+    return this.own !== null && !this.own.wrecked && this.own.cell === cell;
+  }
+
+  /** Casillas usadas y totales del maletero. */
+  trunkFill(): { used: number; total: number } {
+    if (!this.own) return { used: 0, total: 0 };
+    return { used: this.objects.get(this.own.cell)?.contents?.length ?? 0, total: OWN_VEHICLES[this.own.id].slots };
+  }
+
+  /** Lo que hay en el maletero (para llevarlo a la base al salir en él). */
+  trunkContents(): ItemStack[] {
+    if (!this.own || this.own.wrecked) return [];
+    return (this.objects.get(this.own.cell)?.contents ?? []).map((s) => ({ ...s }));
+  }
+
+  /** Mete una pila de la mochila en el maletero (junta con las iguales; lo que no cabe, se queda). */
+  private putInto(p: PlayerState, cell: number, row: BagRow, i: number): void {
+    if (!this.isTrunk(cell) || !p.bag) return;
+    const o = this.objects.get(cell);
+    if (!o?.contents) return;
+    const [cx, cy, l] = this.cellOf(cell);
+    if (l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.6) return;
+    const list = p.bag[row];
+    const s = list[i];
+    if (!s) return;
+    if (ITEMS[s.id].kind === 'quest') {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Lo de las misiones lo llevas tú encima' });
+      return;
+    }
+    if (p.using && p.using.row === row && p.using.i === i) p.using = null;
+    const max = ITEMS[s.id].stack;
+    let n = s.n;
+    if (s.dur === undefined) {
+      for (const t of o.contents) {
+        if (n === 0) break;
+        if (t.id !== s.id || t.dur !== undefined || t.n >= max) continue;
+        const k = Math.min(n, max - t.n);
+        t.n += k;
+        n -= k;
+      }
+    }
+    const cap = OWN_VEHICLES[this.own!.id].slots;
+    while (n > 0 && o.contents.length < cap) {
+      const k = Math.min(n, max);
+      o.contents.push(s.dur === undefined ? { id: s.id, n: k } : { id: s.id, n: k, dur: s.dur });
+      n -= k;
+    }
+    if (n === s.n) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'El maletero está lleno' });
+      return;
+    }
+    if (n > 0) s.n = n;
+    else list[i] = null;
+    this.syncBag(p);
+  }
+
+  /** Un zombi que anda cerca (sin perseguirte) va a golpear tu vehículo. */
+  private attackOwn(z: ZombieState, dt: number, slow: number): boolean {
+    const v = this.own;
+    if (!v || v.wrecked || z.level !== 0 || z.aggro) return false;
+    const dx = v.x - z.x;
+    const dy = v.y - z.y;
+    const d = Math.hypot(dx, dy);
+    if (d > OWN_VEHICLE_SEEN || (!z.hunt && d > OWN_VEHICLE_SEEN * 0.6)) return false;
+    // El propio vehículo tapa su centro: se mira a un punto justo delante, del lado del zombi.
+    if (d > 1.4 && !this.lineOfSight(0, z.x, z.y, v.x - (dx / d) * 0.9, v.y - (dy / d) * 0.9)) return false;
+    const def = ZOMBIE_KINDS[z.kind];
+    if (d <= 0.75 + z.r) {
+      z.vx = 0;
+      z.vy = 0;
+      z.attacking = true;
+      if (z.attackCd === 0) {
+        z.attackCd = def.attackCooldown;
+        const o = this.objects.get(v.cell);
+        if (!o) return true;
+        o.hp -= def.wallDamage;
+        this.events.push({ type: 'ownHit', x: v.x, y: v.y });
+        this.noise(v.x, v.y, 0, NOISE.hit);
+        if (o.hp <= 0) this.wreckOwn();
+      }
+      return true;
+    }
+    const speed = z.speed * 0.8 * slow;
+    z.vx = (dx / d) * speed;
+    z.vy = (dy / d) * speed;
+    z.x += z.vx * dt;
+    z.y += z.vy * dt;
+    this.resolveCollision(z, z.r);
+    return true;
+  }
+
+  /** Tu vehículo, destrozado: se pierde lo del maletero y deja de ser salida. */
+  private wreckOwn(): void {
+    const v = this.own!;
+    v.wrecked = true;
+    this.objects.set(v.cell, { kind: 'wreck', hp: LOOT.wreck.hp, maxHp: LOOT.wreck.hp, built: false, searched: true });
+    if (this.raid) this.raid.exits = this.raid.exits.filter((e) => e.id !== 'vehiculo');
+    this.flowTimer = 0;
+    this.events.push({ type: 'ownWrecked', label: OWN_VEHICLES[v.id].label, x: v.x, y: v.y });
   }
 
   /** Salida al punto de salida más cercano (para el aviso de la pantalla). */
@@ -1705,6 +1839,10 @@ export class World {
       this.pickUp(p, op.id, op.to, op.j);
       return;
     }
+    if (op.op === 'put') {
+      this.putInto(p, op.cell, op.row, op.i);
+      return;
+    }
     if (op.op === 'unequip') {
       this.unequip(p, op.what, op.to, op.j);
       return;
@@ -1976,7 +2114,7 @@ export class World {
         const o = this.objects.get(i);
         if (!o || o.built || !LOOT[o.kind as LootKind].search) continue;
         // En una salida, lo rebuscado se puede volver a abrir mientras quede algo dentro.
-        if (o.searched && !(o.contents && o.contents.length > 0)) continue;
+        if (o.searched && !(o.contents && o.contents.length > 0) && !this.isTrunk(i)) continue;
         const d = this.distToCell(cx, cy, p.level, p.x, p.y);
         if (d < bestD) {
           bestD = d;
@@ -2002,7 +2140,7 @@ export class World {
       const o = this.objects.get(p.search.cell);
       const [cx, cy, l] = this.cellOf(p.search.cell);
       // Se corta si te alejas, cambias de planta o el objeto ya no está.
-      if (!o || (o.searched && !o.contents?.length) || l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
+      if (!o || (o.searched && !o.contents?.length && !this.isTrunk(p.search.cell)) || l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.2) {
         p.search = null;
         this.events.push({ type: 'searchStopped', playerId: p.id });
         return;
@@ -2559,6 +2697,7 @@ export class World {
             z.hunt = false;
           }
         }
+        if (this.own && this.attackOwn(z, dt, slow)) continue;
         if (!z.aggro && z.hunt) {
           this.huntMove(z, dt, slow);
           continue;
@@ -3447,7 +3586,8 @@ export class World {
 
   /** Coche o moto al alcance para subir: uno ya usado y aparcado, o uno del mapa. */
   vehicleTarget(p: PlayerState): { vehicle?: VehicleState; cell?: number } | null {
-    if (p.level !== 0) return null;
+    // En las zonas de saqueo no se conduce (tu vehículo espera en la entrada).
+    if (p.level !== 0 || this.raid) return null;
     let best: { vehicle?: VehicleState; cell?: number } | null = null;
     let bestD = 1.1;
     for (const v of this.vehicles) {

@@ -4,6 +4,7 @@
  */
 import { bagMaxWeight, CONSUMABLE } from '../sim/items';
 import { levelIn } from '../sim/base';
+import { OWN_VEHICLE_ORDER, OWN_VEHICLES, type OwnVehicleId } from '../sim/garage';
 import { GROUND_REACH, GUNS, MELEE } from '../sim/constants';
 import {
   ARMOR,
@@ -34,7 +35,7 @@ import { dismantle, type Progress, saveProgress, type Stash, stashAdd, stashTake
 const ICON: Record<ItemId, string> = {
   wood: '🪵', metal: '🔩', parts: '🔌', fuel: '⛽', cloth: '🧵', chemicals: '🧪',
   ammo: '•', shells: '▮', rifleAmmo: '❙',
-  food: '🥫', fruit: '🍎', bandage: '🩹', adrenaline: '💉', grenade: '💣',
+  food: '🥫', fruit: '🍎', bandage: '🩹', adrenaline: '💉', grenade: '💣', stew: '🍲', egg: '🥚', feast: '🍗',
   toaster: '🍞', radio: '📻', sheets: '🛏', pipe: '🔧', battery: '🔋', cleaner: '🧴', oldClothes: '👕', tools: '🧰',
   fanny: '👝',
   sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
@@ -481,12 +482,15 @@ export class BagUi {
       return;
     }
     const contents = o.contents ?? [];
-    const sig = JSON.stringify([contents, bagFill(p.bag!), p.bag]);
+    const sig = JSON.stringify([contents, bagFill(p.bag!), p.bag, world.isTrunk(cell)]);
     if (sig === this.lootSig) return;
     this.lootSig = sig;
     const list = $('loot-list');
     list.replaceChildren();
-    if (contents.length === 0) list.append(el('p', 'bag-tip', 'No queda nada.'));
+    const trunk = world.isTrunk(cell);
+    const tf = world.trunkFill();
+    $('loot-title').textContent = trunk ? `Maletero (${tf.used}/${tf.total} casillas)` : 'Dentro hay…';
+    if (contents.length === 0) list.append(el('p', 'bag-tip', trunk ? 'Vacío. Mete aquí lo que no te cabe: vuelve contigo si sales en el vehículo.' : 'No queda nada.'));
     contents.forEach((s, k) => {
       const row = el('button', 'loot-row');
       row.type = 'button';
@@ -500,6 +504,24 @@ export class BagUi {
       this.dragSource(row, { from: 'loot', cell, k });
       list.append(row);
     });
+    // Maletero: lo de la mochila se mete con un clic.
+    if (trunk) {
+      list.append(el('h3', '', 'Mochila: clic para meterlo en el maletero'));
+      for (const row of ['slots', 'quick', 'belt', 'pocket'] as const) {
+        p.bag![row].forEach((s, i) => {
+          if (!s) return;
+          const b = el('button', 'loot-row');
+          b.type = 'button';
+          const ico = slot(s);
+          ico.tabIndex = -1;
+          ico.disabled = true;
+          b.append(ico, el('span', 'loot-name', itemText(s)), el('span', 'loot-hint', 'meter'));
+          if (tf.used >= tf.total) b.classList.add('full');
+          b.addEventListener('click', () => this.onOp({ op: 'put', cell, row, i }));
+          list.append(b);
+        });
+      }
+    }
     const fill = bagFill(p.bag!);
     $('loot-fill').textContent = `Mochila: ${fill.used}/${fill.total} casillas · ${weightText(p.bag!)}`;
   }
@@ -529,7 +551,7 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
   const st = progress.stash;
   (document.getElementById('loadout-go') as HTMLButtonElement).textContent = `Salir ${place} ▸`;
   // Lo elegido aún no sale del almacén: se aparta aquí y se quita al salir.
-  const kit: RaidKit = { bag: 'fanny', items: [], gun: null, melee: null, head: null, body: null };
+  const kit: RaidKit = { bag: 'fanny', items: [], gun: null, melee: null, head: null, body: null, vehicle: progress.garage.pick };
   const panel = $('loadout');
   panel.hidden = false;
   $('menu').hidden = true;
@@ -621,6 +643,38 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
       else msg = 'No cabe lo que llevas en la riñonera';
     });
     right.append(handRow);
+    // Vehículo del garaje: te lleva, espera en la entrada con su maletero y gasta gasolina.
+    const garage = levelIn(progress.base, 'garage');
+    if (garage > 0) {
+      right.append(el('h3', '', 'Vehículo (espera en la entrada con su maletero)'));
+      const vrow = el('div', 'loadout-vehicles');
+      const packedFuel = kit.items.filter((s) => s.id === 'fuel').reduce((a, s) => a + s.n, 0);
+      const fuel = (st.items.fuel ?? 0) - packedFuel;
+      const opt = (id: OwnVehicleId | null, label: string, why: string | null) => {
+        const b = el('button', 'opt', label);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String((kit.vehicle ?? null) === id));
+        if (why) {
+          b.disabled = true;
+          b.title = why;
+        }
+        b.addEventListener('click', () => {
+          kit.vehicle = id;
+          progress.garage.pick = id;
+          render();
+        });
+        vrow.append(b);
+      };
+      opt(null, 'A pie', null);
+      for (const id of OWN_VEHICLE_ORDER) {
+        const d = OWN_VEHICLES[id];
+        if (garage < d.level) continue;
+        const wrecked = progress.garage.wrecked.includes(id);
+        opt(id, `${d.label} · ${d.slots} casillas · ${d.fuel} gasolina`, wrecked ? 'Destrozado: repáralo en el garaje' : fuel < d.fuel ? `Faltan ${d.fuel - fuel} de gasolina en el almacén` : null);
+        if (kit.vehicle === id && (wrecked || fuel < d.fuel)) kit.vehicle = null;
+      }
+      right.append(vrow);
+    }
     const bag = kitBag();
     const fill = bagFill(bag);
     for (const row of ['quick', 'slots', 'belt'] as const) {

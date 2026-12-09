@@ -6,11 +6,13 @@
 import type { ItemId, PlanId } from './items';
 import type { Resource } from './types';
 
-export type BuildingId = 'workshop' | 'medbay' | 'garden' | 'armory' | 'storage' | 'barracks';
-export const BUILDING_ORDER: BuildingId[] = ['workshop', 'storage', 'medbay', 'garden', 'armory', 'barracks'];
+export type BuildingId = 'workshop' | 'medbay' | 'garden' | 'armory' | 'storage' | 'barracks' | 'kitchen' | 'garage';
+export const BUILDING_ORDER: BuildingId[] = ['workshop', 'storage', 'medbay', 'garden', 'armory', 'barracks', 'kitchen', 'garage'];
 export const BUILDING_MAX = 3;
 
 export type Cost = Partial<Record<Resource, number>>;
+/** Coste de una receta: materiales u otros objetos del almacén (latas, fruta…). */
+export type ItemCost = Partial<Record<ItemId, number>>;
 
 export interface BuildingLevel {
   cost: Cost;
@@ -22,6 +24,9 @@ export interface BuildingLevel {
 
 /** Casillas del almacén según el nivel del edificio (0 = sin construir). */
 export const STORAGE_SLOTS = [40, 70, 110, 160];
+
+/** Vida máxima de más en la salida si te comes un banquete antes de salir. */
+export const FEAST_HP = 30;
 
 export const BUILDINGS: Record<BuildingId, { label: string; about: string; levels: [BuildingLevel, BuildingLevel, BuildingLevel] }> = {
   workshop: {
@@ -77,6 +82,28 @@ export const BUILDINGS: Record<BuildingId, { label: string; about: string; level
       { cost: { wood: 900, metal: 300, cloth: 250 }, text: '8 camas para supervivientes' },
     ],
   },
+  kitchen: {
+    label: 'Cocina y granja',
+    about: 'Cocina guisos que curan mucho, cría gallinas y prepara banquetes.',
+    levels: [
+      { cost: { wood: 250, metal: 60 }, text: 'Cocinar guisos (2 latas y 1 fruta: curan 70)' },
+      { cost: { wood: 450, metal: 150, cloth: 60 }, text: 'Gallinero: cada vez que vuelves, 3 huevos', makes: [{ id: 'egg', n: 3 }] },
+      {
+        cost: { wood: 800, metal: 300, parts: 40 },
+        text: 'Banquete: si sales con uno en el almacén, te lo comes antes (+30 de vida máxima esa salida); 5 huevos al volver',
+        makes: [{ id: 'egg', n: 5 }],
+      },
+    ],
+  },
+  garage: {
+    label: 'Garaje',
+    about: 'Tus vehículos: uno te lleva a cada salida (gasta gasolina) y espera en la entrada con su maletero. Dentro de las zonas no se conduce.',
+    levels: [
+      { cost: { wood: 300, metal: 300, parts: 40 }, text: 'Coche: maletero de 10 casillas, 2 de gasolina por salida' },
+      { cost: { wood: 200, metal: 600, parts: 100 }, text: 'Furgoneta: maletero de 20 casillas, 3 de gasolina por salida' },
+      { cost: { metal: 1000, parts: 200, chemicals: 80 }, text: 'Camión: maletero de 35 casillas, 5 de gasolina por salida' },
+    ],
+  },
   armory: {
     label: 'Armería',
     about: 'Munición, granadas, ropa de protección y armas de los planos que encuentres.',
@@ -89,10 +116,7 @@ export const BUILDINGS: Record<BuildingId, { label: string; about: string; level
 };
 
 /** Edificios que vendrán más adelante (parcelas vacías). */
-export const BUILDINGS_LATER: { label: string; when: string }[] = [
-  { label: 'Cocina y granja', when: 'más comida y materiales' },
-  { label: 'Garaje', when: 'vehículos para zonas lejanas' },
-];
+export const BUILDINGS_LATER: { label: string; when: string }[] = [];
 
 export type BaseLevels = Partial<Record<BuildingId, number>>;
 /** Lo aportado ya para el siguiente nivel de cada edificio. */
@@ -124,7 +148,7 @@ export function production(b: BaseLevels): { from: BuildingId; id: ItemId; n: nu
 
 export interface Recipe {
   makes: { id: ItemId; n: number };
-  cost: Cost;
+  cost: ItemCost;
   /** Edificio y nivel que hacen falta. */
   at: BuildingId;
   level: number;
@@ -136,6 +160,8 @@ export interface Recipe {
 
 export const RECIPES: Recipe[] = [
   { makes: { id: 'bandage', n: 1 }, cost: { cloth: 3 }, at: 'medbay', level: 1 },
+  { makes: { id: 'stew', n: 1 }, cost: { food: 2, fruit: 1 }, at: 'kitchen', level: 1 },
+  { makes: { id: 'feast', n: 1 }, cost: { stew: 2, egg: 4, fruit: 2 }, at: 'kitchen', level: 3 },
   { makes: { id: 'adrenaline', n: 1 }, cost: { chemicals: 4, parts: 2 }, at: 'medbay', level: 3 },
   { makes: { id: 'ammo', n: 20 }, cost: { metal: 2, chemicals: 1 }, at: 'armory', level: 1 },
   { makes: { id: 'shells', n: 8 }, cost: { metal: 3, chemicals: 1 }, at: 'armory', level: 1 },

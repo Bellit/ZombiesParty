@@ -79,11 +79,14 @@ export type LootKind =
   /** Mesa de trabajo del taller de la base (se usa con E para desmontar). */
   | 'bench'
   /** Tienda de campaña (barracones sin construir). */
-  | 'tent';
+  | 'tent'
+  /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */
+  | 'ownCar'
+  | 'ownVan'
+  | 'ownTruck';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 
-/** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
 /** Una defensa construida en la base que se guarda entre asaltos (con su desgaste). */
 export interface SavedDefense {
   x: number;
@@ -94,6 +97,7 @@ export interface SavedDefense {
   boost?: number;
 }
 
+/** Objeto que ocupa una casilla: algo saqueable o una defensa construida. */
 export interface CellObject {
   kind: ObjectKind;
   hp: number;
@@ -368,6 +372,8 @@ export type InvOp =
   | { op: 'take'; cell: number; k: number; to?: BagRow; j?: number }
   /** Coger del suelo el recogible id (al alcance); con to/j, a esa casilla. */
   | { op: 'pick'; id: number; to?: BagRow; j?: number }
+  /** Meter en el maletero de tu vehículo (cell) la pila i de la fila row. */
+  | { op: 'put'; cell: number; row: BagRow; i: number }
   /** Quitarse lo de la mano o lo puesto y dejarlo en la casilla j de la fila to. */
   | { op: 'unequip'; what: EquipSlot; to: BagRow; j: number };
 
@@ -461,6 +467,8 @@ export type GameEvent =
   | { type: 'assaultEnd'; won: boolean; stolen: number }
   | { type: 'stolen'; x: number; y: number }
   | { type: 'guardDown'; name: string }
+  | { type: 'ownHit'; x: number; y: number }
+  | { type: 'ownWrecked'; label: string; x: number; y: number }
   | { type: 'raidEvent'; text: string }
   | { type: 'gameOver'; won: boolean };
 

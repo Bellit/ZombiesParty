@@ -11,6 +11,9 @@ import { make, OUTLINE, shade, type G } from './pixel';
  */
 
 /** Altura máxima (px) de cada objeto: decide el tamaño de la textura. */
+/** Color de tus vehículos. */
+const OWN_COLOR = 0x6b7d3a;
+
 export const PROP_H: Partial<Record<LootKind, number>> = {
   car: 22,
   bus: 34,
@@ -38,6 +41,9 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   medCabinet: 30,
   ambulance: 32,
   tent: 22,
+  ownCar: 22,
+  ownVan: 30,
+  ownTruck: 40,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -178,7 +184,8 @@ function drawPatrol(g: G, alongU: boolean): void {
 }
 
 /** Furgón policial: alto, blanco y azul, con rejilla en las ventanillas. */
-function drawVan(g: G, alongU: boolean): void {
+/** Furgón (el policial por defecto: blanco, franja azul y luz); own: tu furgoneta, sin luz. */
+function drawVan(g: G, alongU: boolean, own = false): void {
   const H = PROP_H.van!;
   const P = propPainter(g, H);
   const R = axis(alongU);
@@ -190,16 +197,17 @@ function drawVan(g: G, alongU: boolean): void {
   P.shadow(su0, sv0, su1, sv1);
   box(0.0, 0.16, 0.2, 0.24, 8, TYRE);
   box(0.8, 0.16, 1.0, 0.24, 8, TYRE);
-  box(-0.2, 0.18, 1.2, 0.82, 22, tones(0xe8e4da), 4);
+  box(-0.2, 0.18, 1.2, 0.82, 22, tones(own ? OWN_COLOR : 0xe8e4da), 4);
   box(0.0, 0.76, 0.2, 0.84, 8, TYRE);
   box(0.8, 0.76, 1.0, 0.84, 8, TYRE);
-  box(0.4, 0.4, 0.6, 0.6, 3, tones(0x3a6fd0), 26);
+  if (!own) box(0.4, 0.4, 0.6, 0.6, 3, tones(0x3a6fd0), 26);
+  const stripe = own ? [0x4a5a28, 0x3e4c22] : [0x2a4a9a, 0x1f3a7a];
   if (alongU) {
-    P.south(0.82, -0.2, 1.2, 10, 14, 0x2a4a9a);
+    P.south(0.82, -0.2, 1.2, 10, 14, stripe[0]);
     for (let a = -0.1; a < 0.8; a += 0.25) P.south(0.82, a, a + 0.18, 17, 23, GLASS.left);
     P.east(1.2, 0.25, 0.75, 16, 24, GLASS.right);
   } else {
-    P.east(0.82, -0.2, 1.2, 10, 14, 0x1f3a7a);
+    P.east(0.82, -0.2, 1.2, 10, 14, stripe[1]);
     for (let a = -0.1; a < 0.8; a += 0.25) P.east(0.82, a, a + 0.18, 17, 23, GLASS.right);
     P.south(1.2, 0.25, 0.75, 16, 24, GLASS.left);
   }
@@ -620,6 +628,10 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'van':
     case 'ambulance':
       return look(kind, `prop_${kind}_${dir ? 'u' : 'v'}`);
+    case 'ownCar':
+    case 'ownVan':
+    case 'ownTruck':
+      return look(kind, `prop_${kind}_${dir ? 'u' : 'v'}`);
     case 'moto':
       return look(kind, `prop_moto_${(h >>> 7) % MOTO_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'crate':
@@ -671,6 +683,10 @@ export function generateProps(scene: Phaser.Scene): void {
     sized('patrol', `prop_patrol_${d}`, (g) => drawPatrol(g, dir));
     sized('van', `prop_van_${d}`, (g) => drawVan(g, dir));
     sized('ambulance', `prop_ambulance_${d}`, (g) => drawAmbulance(g, dir));
+    // Tus vehículos: verde oliva, para distinguirlos de los del mapa.
+    sized('ownCar', `prop_ownCar_${d}`, (g) => drawCar(g, OWN_COLOR, dir, PROP_H.ownCar));
+    sized('ownVan', `prop_ownVan_${d}`, (g) => drawVan(g, dir, true));
+    sized('ownTruck', `prop_ownTruck_${d}`, (g) => drawTruck(g, OWN_COLOR, dir));
   }
   sized('crate', 'prop_crate', drawCrate);
   sized('ammoBox', 'prop_ammoBox', drawAmmoBox);

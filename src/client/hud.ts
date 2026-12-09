@@ -317,7 +317,7 @@ export class Hud {
       const ul = document.createElement('ul');
       ul.append(
         li('Eliges la zona en el mapa: cada una con sus zombis, su botín y su historia', 'pro'),
-        li('Dos salidas en los bordes y un coche que sale con 2 de gasolina', 'pro'),
+        li('Dos salidas en los bordes; con garaje, tu vehículo espera en la entrada (dentro no se conduce)', 'pro'),
         li('El ruido atrae a los zombies; si te ven, te persiguen', 'con'),
         li('Si mueres, solo vuelve lo del bolsillo seguro', 'con'),
       );

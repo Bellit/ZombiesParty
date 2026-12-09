@@ -15,6 +15,36 @@ const ICONS: Partial<Record<ItemId, (g: G) => void>> = {
     px(g, 5, 7, 4, 1, 0xf2d27a);
     px(g, 4, 3, 8, 1, 0xe8eef2);
   },
+  // Guiso: olla con caldo y verdura.
+  stew: (g) => {
+    px(g, 2, 6, 12, 8, OUTLINE);
+    px(g, 1, 7, 14, 2, OUTLINE);
+    px(g, 3, 7, 10, 6, 0x6a6e78);
+    px(g, 3, 7, 10, 2, 0xb0643a);
+    px(g, 5, 7, 2, 1, 0x5aa84a);
+    px(g, 9, 8, 2, 1, 0xe8a040);
+    px(g, 6, 3, 1, 3, 0xd8dde2);
+    px(g, 9, 2, 1, 3, 0xd8dde2);
+  },
+  // Huevo.
+  egg: (g) => {
+    px(g, 5, 3, 6, 11, OUTLINE);
+    px(g, 4, 5, 8, 8, OUTLINE);
+    px(g, 6, 4, 4, 9, 0xf2ead8);
+    px(g, 5, 6, 6, 6, 0xf2ead8);
+    px(g, 6, 5, 2, 2, 0xffffff);
+  },
+  // Banquete: bandeja con pollo asado.
+  feast: (g) => {
+    px(g, 1, 10, 14, 4, OUTLINE);
+    px(g, 2, 11, 12, 2, 0xc8ccd2);
+    px(g, 4, 5, 8, 6, OUTLINE);
+    px(g, 5, 6, 6, 5, 0xc07a3a);
+    px(g, 6, 6, 3, 2, 0xe0a060);
+    px(g, 11, 4, 3, 3, OUTLINE);
+    px(g, 12, 5, 1, 1, 0xf2ead8);
+    px(g, 3, 9, 2, 2, 0x5aa84a);
+  },
   // Manzana con hoja.
   fruit: (g) => {
     px(g, 3, 5, 10, 10, OUTLINE);

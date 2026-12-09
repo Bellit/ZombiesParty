@@ -40,6 +40,8 @@ import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
 import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../sim/survivors';
 import { ASSAULT, MELEE as MELEE_DEFS } from '../sim/constants';
+import { OWN_VEHICLES } from '../sim/garage';
+import { FEAST_HP } from '../sim/base';
 import type { MeleeId, Resource } from '../sim/types';
 import { stashTake } from './progress';
 
@@ -113,6 +115,9 @@ export class GameScene extends Phaser.Scene {
   private eliteTags = new Map<number, Phaser.GameObjects.Text>();
   /** Supervivientes: los de la salida (por id) y los que pasean por la base. */
   private escortViews = new Map<number, { actor: ActorView; keys: PlayerKeys; tag: Phaser.GameObjects.Text }>();
+  /** Dibujos de cada salida (la de tu vehículo se quita si lo destrozan). */
+  private exitViews = new Map<string, Phaser.GameObjects.GameObject[]>();
+  private lastOwnHit = -99;
   private homeFolk: { id: SurvivorId; x: number; y: number; path: { x: number; y: number }[]; wait: number; actor: ActorView; keys: PlayerKeys; tag: Phaser.GameObjects.Text }[] = [];
   /** Marcas de las misiones descubiertas en el mapa («!» rosa), por misión. */
   private missionMarks = new Map<string, Phaser.GameObjects.Text>();
@@ -338,6 +343,7 @@ export class GameScene extends Phaser.Scene {
     this.eliteTags = new Map();
     this.escortViews = new Map();
     this.homeFolk = [];
+    this.exitViews = new Map();
     this.missionMarks = new Map();
     this.pickupViews = new Map();
     this.vehicleViews = new Map();
@@ -979,10 +985,21 @@ export class GameScene extends Phaser.Scene {
 
   /** Salida al pueblo (modo extracción). */
   private startRaid(options: GameOptions, kit?: RaidKit, zone: ZoneId = 'pueblo'): void {
-    this.world.startRaid(options, this.progress.story[zone] ?? 0, zone, this.rescueFor(zone));
+    // Tu vehículo: gasta su gasolina del almacén (si no hay, vas a pie).
+    let own = kit?.vehicle ?? null;
+    if (own && (this.progress.garage.wrecked.includes(own) || (this.progress.stash.items.fuel ?? 0) < OWN_VEHICLES[own].fuel)) own = null;
+    if (own) stashTake(this.progress.stash, 'fuel', OWN_VEHICLES[own].fuel);
+    this.world.startRaid(options, this.progress.story[zone] ?? 0, zone, this.rescueFor(zone), own);
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
     if (kit) this.world.equipRaid(p, kit);
+    // Un banquete de la cocina: te lo comes antes de salir (más vida máxima esta salida).
+    let feast = false;
+    if (stashTake(this.progress.stash, 'feast', 1) > 0) {
+      p.maxHp += FEAST_HP;
+      p.hp = p.maxHp;
+      feast = true;
+    }
     this.progress.raids.played++;
     saveProgress(this.progress);
     for (const layer of this.zoneLayers.values()) layer.setVisible(false);
@@ -995,6 +1012,8 @@ export class GameScene extends Phaser.Scene {
     const view = this.players.get(this.localId)!;
     this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
     this.handleEvents();
+    if (feast) this.time.delayedCall(4200, () => this.hud.notice('Banquete', `Has comido bien antes de salir: +${FEAST_HP} de vida máxima en esta salida.`, 4));
+    if (own) this.time.delayedCall(own && feast ? 9000 : 4200, () => this.hud.notice(`Tu ${OWN_VEHICLES[own!].label.toLowerCase()}`, 'Espera junto a la entrada: mantén E a su lado para usar el maletero. Es una salida más, pero los zombis que lo oyen lo golpean.', 5));
   }
 
   /** Puntos de salida: un círculo verde que late, su nombre encima y una luz para la noche. */
@@ -1002,16 +1021,19 @@ export class GameScene extends Phaser.Scene {
     for (const e of this.world.raid?.exits ?? []) {
       const s = this.scr(e.x, e.y, 0);
       const g = this.add.graphics().setDepth(-650);
+      const views: Phaser.GameObjects.GameObject[] = [g];
+      this.exitViews.set(e.id, views);
       const rx = e.r * TILE_W * 0.7;
       const ry = e.r * TILE_H * 0.7;
       g.fillStyle(0x4ad07a, 0.18).fillEllipse(s.x, s.y, rx * 2, ry * 2);
       g.lineStyle(3, 0x4ad07a, 0.9).strokeEllipse(s.x, s.y, rx * 2, ry * 2);
       this.tweens.add({ targets: g, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const label = e.fuel > 0 ? `Salida: coche (${e.fuel} de gasolina)` : `Salida: ${e.label.toLowerCase()}`;
-      this.add
+      const t = this.add
         .text(s.x, s.y - 46, label, { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
         .setOrigin(0.5, 1)
         .setDepth(FX_DEPTH + 3);
+      views.push(t);
       this.lampLights.push({ x: s.x, y: s.y, r: 110, power: 0.8 });
     }
   }
@@ -1197,6 +1219,21 @@ export class GameScene extends Phaser.Scene {
       case 'missionFound': {
         sound.play('found');
         this.hud.notice(e.story ? e.title : `Pista: ${e.title}`, e.text, e.story ? 6 : 5.5);
+        break;
+      }
+      case 'ownHit':
+        this.sfx('metal', e.x, e.y, 0, 0.8);
+        if (this.world.time - this.lastOwnHit > 6) {
+          this.lastOwnHit = this.world.time;
+          const o = this.world.own ? this.world.objects.get(this.world.own.cell) : undefined;
+          this.hud.toast(`¡Están golpeando tu vehículo!${o ? ` (${Math.ceil((o.hp / o.maxHp) * 100)} %)` : ''}`);
+        }
+        break;
+      case 'ownWrecked': {
+        this.sfx('metalBreak', e.x, e.y, 0);
+        this.hud.notice(`Han destrozado tu ${e.label.toLowerCase()}`, 'Lo del maletero se ha perdido. Repáralo en el garaje.', 5);
+        for (const v of this.exitViews.get('vehiculo') ?? []) v.destroy();
+        this.exitViews.delete('vehiculo');
         break;
       }
       case 'assaultWave':
@@ -1473,7 +1510,10 @@ export class GameScene extends Phaser.Scene {
     if (!p) return null;
     return {
       // Los objetos de misión se entregan al volver: no van al almacén.
-      items: mergeStacks(escaped ? this.world.carried(p) : this.world.pocketOf(p)).filter((s) => ITEMS[s.id].kind !== 'quest'),
+      // Si sales en tu vehículo, vuelve también lo del maletero.
+      items: mergeStacks([...(escaped ? this.world.carried(p) : this.world.pocketOf(p)), ...(escaped && this.world.ownExtracted ? this.world.trunkContents() : [])]).filter(
+        (s) => ITEMS[s.id].kind !== 'quest',
+      ),
       blueprints: escaped ? [...this.world.unlocked].filter((b) => !STARTING_BUILDS.includes(b)) : [],
     };
   }
@@ -1496,6 +1536,8 @@ export class GameScene extends Phaser.Scene {
       const plansBefore = st.plans.length;
       const lost = haul ? addHaul(st, haul, cap) : [];
       if (won) this.progress.raids.extracted++;
+      // Tu vehículo destrozado: hay que repararlo en el garaje.
+      if (this.world.own?.wrecked && !this.progress.garage.wrecked.includes(this.world.own.id)) this.progress.garage.wrecked.push(this.world.own.id);
       // Cada salida de la que vuelves acerca el siguiente asalto a la base.
       if (won) this.progress.assault.left = Math.max(0, this.progress.assault.left - 1);
       const made: string[] = [];
@@ -1594,7 +1636,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'ownCar' || kind === 'ownVan' || kind === 'ownTruck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -2283,7 +2325,7 @@ export class GameScene extends Phaser.Scene {
       const loud = this.world.raiding && (LOOT[o.kind as LootKind].noise ?? 0) >= 6 && !o.searched;
       const label = `${LOOT[o.kind as LootKind].label}${loud ? ' (hace ruido)' : ''}`;
       this.searchPrompt
-        .setText(ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
+        .setText(this.world.isTrunk(target) ? `mantén E  abrir el maletero de ${label}` : ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
         .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
         .setVisible(true);
       return;

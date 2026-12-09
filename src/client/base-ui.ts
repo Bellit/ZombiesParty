@@ -11,6 +11,7 @@ import {
   BUILDINGS_LATER,
   type BuildingId,
   type Cost,
+  type ItemCost,
   levelIn,
   RECIPES,
   remaining,
@@ -19,8 +20,10 @@ import {
 import { MELEE } from '../sim/constants';
 import { BAG_IDS, type BagId, bagInfo, bagNext, fullDur, ITEMS } from '../sim/items';
 import type { MeleeId, Resource } from '../sim/types';
+import type { ItemId } from '../sim/items';
 import { type Progress, saveProgress, stashAdd, stashRoom, stashTake, stashUsed } from './progress';
 import { BARRACKS_BEDS, SURVIVORS } from '../sim/survivors';
+import { OWN_VEHICLE_ORDER, OWN_VEHICLES, VEHICLE_REPAIR } from '../sim/garage';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -31,15 +34,15 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-const have = (p: Progress, r: Resource) => p.stash.items[r] ?? 0;
-const resName = (r: Resource) => ITEMS[r].label.toLowerCase();
+const have = (p: Progress, r: ItemId) => p.stash.items[r] ?? 0;
+const resName = (r: ItemId) => ITEMS[r].label.toLowerCase();
 
-function canPay(p: Progress, cost: Cost): boolean {
-  return (Object.entries(cost) as [Resource, number][]).every(([r, n]) => have(p, r) >= n);
+function canPay(p: Progress, cost: ItemCost): boolean {
+  return (Object.entries(cost) as [ItemId, number][]).every(([r, n]) => have(p, r) >= n);
 }
 
-function pay(p: Progress, cost: Cost): void {
-  for (const [r, n] of Object.entries(cost) as [Resource, number][]) stashTake(p.stash, r, n);
+function pay(p: Progress, cost: ItemCost): void {
+  for (const [r, n] of Object.entries(cost) as [ItemId, number][]) stashTake(p.stash, r, n);
 }
 
 /** Casillas del almacén con el nivel actual del edificio. */
@@ -145,6 +148,33 @@ export function showBase(progress: Progress, onBack: () => void, focus?: Buildin
     } else {
       c.append(el('p', 'plot-next', 'Al máximo'));
     }
+    // Garaje: tus vehículos y reparar los destrozados.
+    if (id === 'garage' && lv > 0 && progress.garage.wrecked.length > 0) {
+      const ul = el('ul', 'plot-now');
+      for (const v of OWN_VEHICLE_ORDER) {
+        const d = OWN_VEHICLES[v];
+        if (lv < d.level) continue;
+        const wrecked = progress.garage.wrecked.includes(v);
+        if (!wrecked) continue;
+        const li = el('li', wrecked ? 'con' : 'pro', `${d.label}: destrozado`);
+        if (wrecked) {
+          const fix = el('button', 'opt', `Reparar (${Object.entries(VEHICLE_REPAIR).map(([r, n]) => `${n} ${resName(r as ItemId)}`).join(', ')})`);
+          fix.type = 'button';
+          fix.disabled = !canPay(progress, VEHICLE_REPAIR);
+          fix.addEventListener('click', () => {
+            if (fix.disabled) return;
+            pay(progress, VEHICLE_REPAIR);
+            progress.garage.wrecked = progress.garage.wrecked.filter((x) => x !== v);
+            saveProgress(progress);
+            msg = `${d.label} reparado.`;
+            render();
+          });
+          li.append(' ', fix);
+        }
+        ul.append(li);
+      }
+      c.append(ul);
+    }
     // Barracones: quién vive aquí y qué hace por ti.
     if (id === 'barracks') {
       const beds = BARRACKS_BEDS[lv];
@@ -175,9 +205,9 @@ export function showBase(progress: Progress, onBack: () => void, focus?: Buildin
     return c;
   };
 
-  const costLine = (cost: Cost) => {
+  const costLine = (cost: ItemCost) => {
     const line = el('span', 'plot-cost');
-    for (const [r, n] of Object.entries(cost) as [Resource, number][]) {
+    for (const [r, n] of Object.entries(cost) as [ItemId, number][]) {
       line.append(el('span', have(progress, r) >= n ? 'cost ok' : 'cost short', `${n} ${resName(r)} (${have(progress, r)})`));
     }
     return line;

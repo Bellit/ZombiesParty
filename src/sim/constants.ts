@@ -671,6 +671,10 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
     label: 'tienda de campaña',
     drops: [],
   },
+  // Tus vehículos: el maletero se abre al momento (la vida de verdad la pone la salida).
+  ownCar: { hp: 300, search: 0.3, label: 'tu coche', drops: [] },
+  ownVan: { hp: 450, search: 0.3, label: 'tu furgoneta', drops: [] },
+  ownTruck: { hp: 650, search: 0.3, label: 'tu camión', drops: [] },
   barrel: {
     hp: 8,
     label: 'bidón',

@@ -31,6 +31,9 @@ const PROPS: Partial<Record<BuildingId, LootKind[]>> = {
   medbay: ['crate', 'chest', 'crate'],
   armory: ['ammoBox', 'crate', 'metalCrate'],
   barracks: ['crate', 'furniture', 'chest'],
+  kitchen: ['crate', 'barrel', 'chest'],
+  // En la puerta del garaje, los vehículos que tienes (uno por nivel).
+  garage: ['ownCar', 'ownVan', 'ownTruck'],
 };
 
 const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
@@ -39,6 +42,8 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
   medbay: WallStyle.Market,
   armory: WallStyle.Stone,
   barracks: WallStyle.Cream,
+  kitchen: WallStyle.Shop,
+  garage: WallStyle.Metal,
 };
 
 /** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
@@ -92,9 +97,9 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
 
   const xs = [2, 10, 19, 27];
   const row1: (BuildingId | null)[] = ['workshop', 'storage', 'medbay', 'armory'];
-  const row2: (BuildingId | null)[] = ['garden', 'barracks', null, null];
+  const row2: (BuildingId | null)[] = ['garden', 'barracks', 'kitchen', 'garage'];
   const later = ['Cocina y granja', 'Garaje'];
-  const labels: Record<BuildingId, string> = { workshop: 'Taller', storage: 'Almacén', medbay: 'Zona médica', armory: 'Armería', garden: 'Huerto', barracks: 'Barracones' };
+  const labels: Record<BuildingId, string> = { workshop: 'Taller', storage: 'Almacén', medbay: 'Zona médica', armory: 'Armería', garden: 'Huerto', barracks: 'Barracones', kitchen: 'Cocina y granja', garage: 'Garaje' };
   const plots: HomePlot[] = [];
   let laterK = 0;
 

@@ -5,7 +5,7 @@
  */
 import type { AmmoKind, GunId, MeleeId, Resource } from './types';
 
-export type ConsumableId = 'food' | 'fruit' | 'bandage' | 'adrenaline' | 'grenade';
+export type ConsumableId = 'food' | 'fruit' | 'bandage' | 'adrenaline' | 'grenade' | 'stew' | 'egg' | 'feast';
 export type JunkId = 'toaster' | 'radio' | 'sheets' | 'pipe' | 'battery' | 'cleaner' | 'oldClothes' | 'tools';
 /** Tipos de mochila: cada uno potencia una cosa. Todas, salvo la riñonera, tienen niveles 1–3. */
 export type BagType = 'sport' | 'tactical' | 'hiker' | 'military';
@@ -162,7 +162,7 @@ export const WEIGHT_SLOWEST = 0.6;
 export const WEIGHT: Record<ItemId, number> = {
   wood: 0.5, metal: 0.5, parts: 0.2, fuel: 0.5, cloth: 0.1, chemicals: 0.3,
   ammo: 0.01, shells: 0.04, rifleAmmo: 0.03,
-  food: 0.4, fruit: 0.2, bandage: 0.1, adrenaline: 0.1, grenade: 0.4,
+  food: 0.4, fruit: 0.2, bandage: 0.1, adrenaline: 0.1, grenade: 0.4, stew: 0.6, egg: 0.06, feast: 1.5,
   toaster: 1.5, radio: 1, sheets: 0.6, pipe: 1.5, battery: 4, cleaner: 0.6, oldClothes: 0.4, tools: 3,
   fanny: 0.3,
   sport1: 0.8, sport2: 0.9, sport3: 1,
@@ -206,6 +206,10 @@ export const CONSUMABLE = {
   bandage: { heal: 35, over: 0, use: 2.5 },
   adrenaline: { heal: 10, over: 1, use: 0.4, speed: 1.35, time: 12 },
   grenade: { range: 8, flight: 0.6, fuse: 1.2, radius: 2.6, damage: 120, playerDamage: 30 },
+  /** De la cocina: guiso (cura mucho), huevo (las gallinas) y banquete (si te lo llevas, cura del todo). */
+  stew: { heal: 70, over: 10, use: 1.2 },
+  egg: { heal: 8, over: 2, use: 0.3 },
+  feast: { heal: 120, over: 20, use: 2 },
 };
 
 export const ITEMS: Record<ItemId, ItemDef> = {
@@ -223,6 +227,9 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   bandage: { label: 'Venda', kind: 'consumable', stack: 4 },
   adrenaline: { label: 'Adrenalina', kind: 'consumable', stack: 2 },
   grenade: { label: 'Granada', kind: 'consumable', stack: 3 },
+  stew: { label: 'Guiso', kind: 'consumable', stack: 2 },
+  egg: { label: 'Huevo', kind: 'consumable', stack: 12 },
+  feast: { label: 'Banquete', kind: 'consumable', stack: 1 },
   toaster: { label: 'Tostadora', kind: 'junk', stack: 1, parts: { metal: 2, parts: 1 } },
   radio: { label: 'Radio', kind: 'junk', stack: 1, parts: { parts: 3, metal: 1 } },
   sheets: { label: 'Sábanas', kind: 'junk', stack: 2, parts: { cloth: 3 } },
