@@ -395,7 +395,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Papel más real, cerradas tapadas con papel y sello, X en las terminadas y rayitas de salidas, ficha de cartulina al lado del mapa, y movimiento (chinchetas, zoom, hilo al abrir).
 
 ### Dudas nuevas
-93. **Más cosas en el corcho:** ¿añadimos polaroids de cada zona, pósits con la historia, un recorte de periódico y la lista de rescatados (lo que quedó sin elegir)?
+93. **Más cosas en el corcho:** sí: polaroid de la zona elegida, pósits (historia y asalto), recorte de periódico y rescatados. Hecho.
 92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
 
 ### Antes

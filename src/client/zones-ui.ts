@@ -8,6 +8,8 @@
  */
 import { ZONE_ORDER, type ZoneId, ZONES } from '../sim/zones';
 import { sound } from './audio';
+import { zonePhoto } from './zone-photo';
+import { SURVIVOR_ORDER, SURVIVORS } from '../sim/survivors';
 import { type Progress, saveProgress } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -180,6 +182,47 @@ const SKETCH: Record<ZoneId, string> = {
   militar: '<rect x="-14" y="-12" width="28" height="22" stroke-dasharray="1.2 0.8"/><rect x="-11" y="-9" width="4" height="7"/><rect x="-5" y="-9" width="4" height="7"/><path d="M 3 -9 L 11 -9 L 11 -3 L 3 -3 Z M 3 -9 Q 7 -12 11 -9"/><circle cx="-6" cy="5" r="3"/><path d="M -7.5 5 L -4.5 5 M -6 3.5 L -6 6.5"/><path d="M 6 2 L 6.9 4.2 L 9.2 4.2 L 7.3 5.6 L 8 7.8 L 6 6.5 L 4 7.8 L 4.7 5.6 L 2.8 4.2 L 5.1 4.2 Z" fill="#5a4630"/>',
 };
 
+/** Titular del recorte de periódico: según hasta dónde ha llegado la historia. */
+const HEADLINES: [ZoneId | null, string, string][] = [
+  [null, 'Cuarentena total en la comarca', 'Las autoridades piden no salir de casa'],
+  ['pueblo', 'El ejército corta las carreteras', 'Nadie entra ni sale de la comarca'],
+  ['granja', 'Se pierde el contacto con las granjas', 'Los últimos camiones no llegaron al pueblo'],
+  ['poligono', 'Saqueos en el polígono industrial', 'Las naves, vacías; los camiones, sin conductor'],
+  ['comisaria', 'La policía abandona la comisaría', '«Que cada uno se proteja como pueda»'],
+  ['hospital', 'El hospital, desbordado', 'Urgencias cierra sus puertas'],
+  ['centro', 'Última emisión desde la base Sierra', 'Prometen helicópteros para la evacuación'],
+  ['militar', '«No estáis solos»', 'Alguien responde al otro lado de la radio'],
+];
+
+/** Lo de debajo del mapa: la polaroid de la zona, los pósits, el recorte y los rescatados. */
+function renderExtras(progress: Progress, story: ZoneId | null): HTMLElement[] {
+  // Pósits: el paso de la historia y cuándo llega el próximo asalto.
+  const notes = el('div', 'zone-postits');
+  const step = story ? ZONES[story].story[progress.story[story] ?? 0] : null;
+  const yellow = el('div', 'postit');
+  yellow.append(el('strong', undefined, story ? ZONES[story].label : 'Historia'), el('span', undefined, step ? step.title.replace('Historia: ', '') : '¡Terminada!'));
+  notes.append(yellow);
+  if (progress.base.barracks !== undefined || progress.assault.done > 0 || progress.raids.played > 0) {
+    const pink = el('div', 'postit pink');
+    const left = progress.assault.left;
+    pink.append(el('strong', undefined, 'Asalto a la base'), el('span', undefined, left <= 1 ? '¡En la próxima salida!' : `En ${left} salidas`));
+    notes.append(pink);
+  }
+  // Recorte de periódico.
+  const reached = [...HEADLINES].reverse().find(([z]) => z === null || storyDone(progress, z))!;
+  const paper = el('div', 'zone-news');
+  paper.append(el('span', 'news-name', 'El Diario de la Comarca'), el('strong', undefined, reached[1]), el('span', 'news-sub', reached[2]), el('span', 'news-cols'));
+  // Lista de rescatados, en una hoja de libreta.
+  const list = el('div', 'zone-folk');
+  const saved = SURVIVOR_ORDER.filter((s) => progress.survivors.includes(s));
+  list.append(el('strong', undefined, `Rescatados ${saved.length}/${SURVIVOR_ORDER.length}`));
+  const ul = el('ul');
+  for (const s of saved) ul.append(el('li', undefined, `✓ ${SURVIVORS[s].name}`));
+  for (let i = saved.length; i < Math.min(SURVIVOR_ORDER.length, saved.length + 2); i++) ul.append(el('li', 'missing', '… ¿?'));
+  list.append(ul);
+  return [notes, paper, list];
+}
+
 export function showZones(progress: Progress, onPick: (z: ZoneId) => void, onBack: () => void): void {
   const panel = $('zones-screen');
   panel.hidden = false;
@@ -230,8 +273,27 @@ export function showZones(progress: Progress, onPick: (z: ZoneId) => void, onBac
     saveProgress(progress);
   }
 
+  // Debajo del mapa: la polaroid de la zona elegida y lo demás.
+  const extras = $('zone-extras');
+  const polaroid = el('figure', 'polaroid');
+  const photo = el('div', 'polaroid-photo');
+  const caption = el('figcaption');
+  polaroid.append(photo, caption);
+  extras.replaceChildren(polaroid, ...renderExtras(progress, story));
+  const showPhoto = (z: ZoneId) => {
+    const open = isOpen(progress, z);
+    const url = open ? zonePhoto(z) : null;
+    photo.style.backgroundImage = url ? `url(${url})` : '';
+    photo.classList.toggle('unknown', !url);
+    photo.textContent = url ? '' : '?';
+    photo.setAttribute('role', 'img');
+    photo.setAttribute('aria-label', url ? `Foto aérea: ${ZONES[z].label}` : 'Sin foto: zona cerrada');
+    caption.textContent = open ? ZONES[z].label : '¿?';
+  };
+
   const select = (z: ZoneId) => {
     selected = z;
+    showPhoto(z);
     for (const [id, b] of nodes) {
       b.classList.toggle('sel', id === z);
       b.setAttribute('aria-pressed', String(id === z));

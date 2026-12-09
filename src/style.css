@@ -1607,7 +1607,7 @@ button.loot-row:focus-visible {
   display: grid;
   grid-template-columns: minmax(0, 2.4fr) minmax(230px, 1fr);
   gap: 22px;
-  align-items: center;
+  align-items: start;
   margin: 8px 0;
   padding: 20px 22px 24px;
   background-color: #c0915a;
@@ -1634,6 +1634,162 @@ button.loot-row:focus-visible {
 .zone-map {
   position: relative;
   aspect-ratio: 16 / 9;
+}
+
+.zone-left {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+/* Debajo del mapa: polaroid, pósits, recorte y rescatados, clavados de cualquier manera. */
+.zone-extras {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px 18px;
+  color: #2a2118;
+}
+
+.zone-extras > * {
+  position: relative;
+  box-shadow: 2px 4px 6px rgba(30, 15, 0, 0.45);
+}
+
+/* Chincheta de cada papel. */
+.zone-extras > *::before {
+  content: '';
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  z-index: 1;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffd2c8 0 2px, #c8392e 3px, #7d1d16);
+  box-shadow: 1px 2px 2px rgba(0, 0, 0, 0.45);
+}
+
+.polaroid {
+  margin: 0;
+  padding: 8px 8px 0;
+  background: #f7f5ee;
+  transform: rotate(-3deg);
+}
+
+.polaroid-photo {
+  display: grid;
+  place-items: center;
+  width: 150px;
+  height: 112px;
+  background: #3a3a34 center / cover no-repeat;
+  filter: sepia(0.45) contrast(1.05) saturate(0.85);
+  box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.35);
+  font-size: 3rem;
+  font-weight: bold;
+}
+
+.polaroid figcaption {
+  padding: 6px 2px 9px;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.zone-postits {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-shadow: none !important;
+}
+
+.zone-postits::before {
+  display: none;
+}
+
+.postit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 128px;
+  padding: 10px 10px 12px;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  background: linear-gradient(180deg, #fff59a, #f6e56a);
+  box-shadow: 2px 4px 6px rgba(30, 15, 0, 0.4);
+  transform: rotate(2deg);
+}
+
+.postit.pink {
+  background: linear-gradient(180deg, #ffc4d8, #f7a8c4);
+  transform: rotate(-2.5deg);
+}
+
+.zone-news {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 170px;
+  padding: 10px 10px 14px;
+  font-family: Georgia, 'Times New Roman', serif;
+  background: #e8e4d8;
+  transform: rotate(1.5deg);
+  /* Recortado a tijera por los lados y abajo (arriba queda sitio para la chincheta). */
+  clip-path: polygon(0 -12px, 100% -12px, 99% 30%, 100% 62%, 98.5% 100%, 80% 98%, 61% 100%, 44% 98.5%, 26% 100%, 10% 98%, 0 100%, 1.5% 60%);
+}
+
+.news-name {
+  padding-bottom: 3px;
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  border-bottom: 2px double #4a4438;
+}
+
+.zone-news strong {
+  font-size: 0.98rem;
+  line-height: 1.15;
+}
+
+.news-sub {
+  font-size: 0.72rem;
+  font-style: italic;
+  color: #4a4438;
+}
+
+/* Columnas de texto, como líneas grises. */
+.news-cols {
+  height: 34px;
+  background:
+    repeating-linear-gradient(180deg, rgba(60, 55, 45, 0.35) 0 2px, transparent 2px 5px) left / 47% 100% no-repeat,
+    repeating-linear-gradient(180deg, rgba(60, 55, 45, 0.35) 0 2px, transparent 2px 5px) right / 47% 100% no-repeat;
+}
+
+.zone-folk {
+  width: 150px;
+  padding: 10px 10px 12px 22px;
+  font-family: 'Segoe Print', 'Bradley Hand', 'Comic Sans MS', cursive;
+  font-size: 0.78rem;
+  background:
+    linear-gradient(90deg, transparent 15px, rgba(217, 83, 79, 0.6) 15px 16px, transparent 16px),
+    repeating-linear-gradient(180deg, #fbfaf4 0 17px, rgba(90, 130, 190, 0.3) 17px 18px);
+  transform: rotate(-1.5deg);
+}
+
+.zone-folk ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  line-height: 18px;
+}
+
+.zone-folk .missing {
+  color: rgba(42, 33, 24, 0.45);
 }
 
 /* El papel: algo torcido, con sombra, bordes gastados y los pliegues de doblarlo. */

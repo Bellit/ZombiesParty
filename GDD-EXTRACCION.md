@@ -165,6 +165,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Cerradas:** tapadas con un papel pegado con cinta y un sello rojo «ZONA RESTRINGIDA».
 - **Marcas:** X a rotulador negro en las zonas con la historia terminada; rayitas de cinco en cinco con las salidas hechas a cada zona.
 - **Ficha de cartulina** clavada a la derecha del mapa (debajo en pantallas estrechas), a máquina: nombre, peligro en calaveras (1–5), descripción, tiempo, botín, zombis, salidas hechas, el paso de la historia anotado a boli, y el botón de salir. Si está cerrada, sello «Cerrada» y cómo se abre.
+- **Debajo del mapa**, clavados en el corcho: la **polaroid** de la zona elegida (foto aérea sacada de su mapa; «?» si está cerrada), un **pósit** amarillo con el paso de la historia y otro rosa con cuántas salidas faltan para el próximo asalto, un **recorte de periódico** cuyo titular cambia según hasta dónde ha llegado la historia, y una hoja de libreta con los **rescatados** (x/10).
 - **Movimiento:** la chincheta se levanta al pasar el ratón; al elegir una zona, el mapa se acerca un poco a ella; las zonas abiertas desde la última vez se clavan al abrir el mapa (el hilo rojo se tiende hasta ellas, la chincheta cae y suena un «toc»). Sin animaciones si el sistema pide reducir el movimiento.
 
 ## Supervivientes de las zonas nuevas y soldados (9-12-2026)
