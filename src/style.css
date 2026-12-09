@@ -1809,7 +1809,7 @@ button.loot-row:focus-visible {
 
 /* Chincheta nueva: cae y se clava. */
 .zone-node.fresh {
-  animation: zone-pin-drop 0.35s cubic-bezier(0.3, 1.6, 0.6, 1) backwards;
+  animation: zone-pin-drop 0.35s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes zone-pin-drop {
