@@ -1843,6 +1843,11 @@ export class World {
       if (s.n <= 0) list[i] = null;
       return;
     }
+    if (!p.bag && (p.grenades ?? 0) > 0) {
+      this.throwGrenade(p);
+      p.grenades!--;
+      return;
+    }
     this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'No llevas granadas' });
   }
 

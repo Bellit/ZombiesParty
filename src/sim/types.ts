@@ -183,6 +183,8 @@ export interface PlayerState {
   boostT: number;
   /** Usando un objeto (vendándose, comiendo...): de qué casilla y cuánto lleva. */
   using: { row: BagRow; i: number; id: ItemId; t: number; total: number } | null;
+  /** Granadas sueltas (en la base, sacadas del almacén para un asalto). */
+  grenades?: number;
   /** Tras rebuscar hay que soltar E antes de empezar otra vez. */
   searchLatch: boolean;
   /** Para no repetir el aviso de mochila llena. */

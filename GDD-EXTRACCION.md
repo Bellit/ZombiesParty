@@ -159,6 +159,12 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Asaltos más llevaderos (9-12-2026)
+
+- **Con lo del almacén:** en el asalto luchas con las armas de fuego del almacén (la mejor con munición, en la mano), toda su munición y las granadas (clic derecho). Lo gastado sale del almacén al acabar. Los materiales para defensas ya salían del almacén.
+- **Cada 5 salidas** en vez de cada 4.
+- **Defensas gratis:** si en la base hay menos de 6 defensas, al empezar el asalto se completan hasta 6 con pinchos y alguna barricada alrededor de la puerta del almacén.
+
 ## Recarga, empujón y mejoras de armas (9-12-2026)
 
 - **Muñeco:** con algo en la mano, el cuerpo se pinta sin el brazo que lo sujeta (sin los dos si es a dos manos): ya no parece que tenga tres manos.

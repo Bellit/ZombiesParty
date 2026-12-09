@@ -42,7 +42,8 @@ import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../si
 import { ASSAULT, MELEE as MELEE_DEFS } from '../sim/constants';
 import { OWN_VEHICLES } from '../sim/garage';
 import { FEAST_HP } from '../sim/base';
-import type { MeleeId, Resource } from '../sim/types';
+import type { MeleeId, Resource, SavedDefense } from '../sim/types';
+import { AMMO, AMMO_GUNS, ammoGun, GUN_ORDER } from '../sim/constants';
 import { stashTake } from './progress';
 import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin, TWO_HANDS } from './held';
 import { bagInfo, bagMaxWeight, bagRows, bagWeight } from '../sim/items';
@@ -965,6 +966,8 @@ export class GameScene extends Phaser.Scene {
         this.assaultRes[r] = me.inventory[r];
       }
     }
+    this.armForAssault();
+    this.freeDefenses();
     this.createAssaultZone();
     // De entrada, la primera defensa que se pueda pagar (si no, todo el suelo saldría en rojo).
     if (me) {
@@ -974,6 +977,56 @@ export class GameScene extends Phaser.Scene {
     this.hud.startAssault();
     sound.setMusic('tense');
     this.hud.banner('¡Asalto a la base!', `Tienes ${ASSAULT.prep} s: ${pr.defenses.length > 0 ? 'repara tus defensas y construye más' : 'construye defensas'} (B) con lo del almacén. Unos irán a por ti y otros al almacén a robar`, true);
+  }
+
+/** Lo que se sacó del almacén para defender (para descontar lo gastado al acabar). */
+  private assaultGear: Partial<Record<ItemId, number>> = {};
+
+  /** En el asalto luchas con lo del almacén: sus armas de fuego, la munición y las granadas. */
+  private armForAssault(): void {
+    const me = this.world.players.get(this.localId);
+    if (!me) return;
+    const st = this.progress.stash;
+    this.assaultGear = {};
+    me.guns = GUN_ORDER.filter((g) => g === 'pistol' || (st.items[`gun_${g}` as ItemId] ?? 0) > 0);
+    for (const g of AMMO_GUNS) {
+      const id = AMMO[g].pickup as ItemId;
+      me.ammo[g] = st.items[id] ?? 0;
+      this.assaultGear[id] = me.ammo[g];
+    }
+    me.mag = {};
+    // En la mano, la mejor que tenga munición.
+    me.gun = [...me.guns].reverse().find((g) => me.ammo[ammoGun(g)] > 0) ?? 'pistol';
+    me.grenades = st.items.grenade ?? 0;
+    this.assaultGear.grenade = me.grenades;
+  }
+
+  /** Con pocas defensas, unas cuantas gratis (pinchos y barricadas) alrededor de la puerta del almacén. */
+  private freeDefenses(): void {
+    const a = this.world.assault;
+    if (!a) return;
+    const have = this.world.builtDefenses().length;
+    const want = ASSAULT.freeDefenses - have;
+    if (want <= 0) return;
+    const sx = Math.floor(a.store.x);
+    const sy = Math.floor(a.store.y);
+    const spots: { x: number; y: number }[] = [];
+    for (let r = 2; r <= 4 && spots.length < 40; r++) {
+      for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r) spots.push({ x: sx + dx, y: sy + dy });
+    }
+    const list: SavedDefense[] = [];
+    for (const s of spots) {
+      if (list.length >= want) break;
+      const i = this.world.idx(s.x, s.y, 0);
+      if (!this.world.inBounds(s.x, s.y) || this.world.objects.has(i)) continue;
+      const t = this.world.tiles[i];
+      if (t === Tile.Wall || t === Tile.Void || t === Tile.Stairs || t === Tile.StairUp || t === Tile.StairDown) continue;
+      // Pinchos casi todo (no cierran el paso); alguna barricada.
+      const kind: BuildKind = list.length % 3 === 2 ? 'barricade' : 'spikes';
+      list.push({ x: s.x, y: s.y, kind, hp: BUILDABLES[kind].hp });
+    }
+    this.world.placeDefenses(list);
+    if (list.length > 0) this.hud.toast(`Defensas gratis: ${list.length} junto al almacén (pinchos y barricadas)`);
   }
 
   private endAssault(won: boolean, stolen: number): void {
@@ -992,6 +1045,14 @@ export class GameScene extends Phaser.Scene {
       if (k > 0) spent.push(`${ITEMS[r].label.toLowerCase()} ×${stashTake(st, r, k)}`);
     }
     if (spent.length > 0) lines.push(`Gastado en defensas: ${spent.join(', ')}`);
+    // Munición y granadas gastadas, también del almacén.
+    const used: string[] = [];
+    for (const [id, had] of Object.entries(this.assaultGear) as [ItemId, number][]) {
+      const left = id === 'grenade' ? (me?.grenades ?? had) : (() => { const g = AMMO_GUNS.find((x) => AMMO[x].pickup === id); return g && me ? me.ammo[g] : had; })();
+      const k = had - left;
+      if (k > 0) used.push(`${ITEMS[id].label.toLowerCase()} ×${stashTake(st, id, k)}`);
+    }
+    if (used.length > 0) lines.push(`Gastado en la pelea: ${used.join(', ')}`);
     // Cada robo se lleva hasta 5 de un montón al azar; si caes, además una parte de todo.
     const taken = new Map<ItemId, number>();
     const take = (id: ItemId, k: number) => {

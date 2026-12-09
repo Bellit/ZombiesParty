@@ -794,7 +794,9 @@ export const SEARCH_REACH = 0.6;
 /** Supervivientes a los que escoltas: vida, a qué distancia se pulsa E, cuánto se acercan, velocidad y a qué distancia de la salida se salvan contigo. */
 /** Asaltos a la base: cada ASSAULT.every salidas; preparación, oleadas y robos. */
 export const ASSAULT = {
-  every: 4,
+  every: 5,
+  /** Si hay menos defensas en la base, al empezar el asalto se completan gratis hasta tantas. */
+  freeDefenses: 6,
   prep: 60,
   between: 12,
   /** Oleadas según los asaltos aguantados. */
