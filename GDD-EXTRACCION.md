@@ -159,6 +159,13 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Personajes y controles (9-12-2026)
+
+- **Arma en las manos:** el personaje sujeta el arma con el brazo (las de dos manos, escopeta, rifle, subfusil y ballesta, con los dos), con la manga del color de su camiseta.
+- **Mano activa:** lleva en la mano el arma de fuego o la de cuerpo a cuerpo. La de cuerpo a cuerpo se ve levantada y barre de arriba abajo al golpear.
+- **Mochila a la espalda:** se ve el tipo (riñonera, deportiva, táctica, de montaña, militar) y abulta en tres tamaños según lo llena que va (casillas o peso, lo que sea más).
+- **Controles:** clic izquierdo dispara o golpea según lo que haya en la mano; la rueda cambia entre fuego y cuerpo a cuerpo; Q, siguiente arma de fuego; F, siguiente de cuerpo a cuerpo; clic derecho, granada (del uso rápido o, si no hay, de la mochila); espacio, golpe rápido sin cambiar de arma. En el HUD, ▸ marca el arma de la mano.
+
 ## Equilibrio (9-12-2026)
 
 Medido sin navegador (todo rebuscado en una salida, media de 4 mapas; zombis en 4 minutos quieto en la entrada).

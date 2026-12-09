@@ -656,6 +656,7 @@ export class World {
       gun: 'pistol',
       melees: [{ weapon: 'bat', dur: 0 }],
       meleeSlot: 0,
+      hand: 'gun',
       fireCd: 0,
       meleeCd: 0,
       alive: true,
@@ -1580,20 +1581,35 @@ export class World {
     if (input.use !== undefined) this.useItem(p, 'quick', input.use);
     this.updateUsing(p, dt);
 
-    if (input.switchGun) {
+    // Rueda: de la mano el arma de fuego a la de cuerpo a cuerpo y al revés.
+    if (input.toggleHand) {
+      p.hand = p.hand === 'gun' || p.guns.length === 0 ? 'melee' : 'gun';
+      if (p.hand === 'gun') p.fireCd = Math.max(p.fireCd, 0.15);
+      else p.meleeCd = Math.max(p.meleeCd, 0.15);
+    }
+    // Q: siguiente arma de fuego (y a la mano).
+    if (input.switchGun && p.guns.length > 0) {
       const owned = GUN_ORDER.filter((g) => p.guns.includes(g));
       const k = owned.indexOf(p.gun);
-      p.gun = owned[(k + input.switchGun + owned.length) % owned.length];
+      if (p.hand === 'gun') p.gun = owned[(k + input.switchGun + owned.length) % owned.length];
+      p.hand = 'gun';
       p.fireCd = Math.max(p.fireCd, 0.2);
     }
-    if (input.switchMelee && p.melees.length > 1) {
-      p.meleeSlot = (p.meleeSlot + 1) % p.melees.length;
+    // F: siguiente arma de cuerpo a cuerpo (y a la mano).
+    if (input.switchMelee && p.melees.length > 0) {
+      if (p.hand === 'melee' && p.melees.length > 1) p.meleeSlot = (p.meleeSlot + 1) % p.melees.length;
+      p.hand = 'melee';
       p.meleeCd = Math.max(p.meleeCd, 0.2);
     }
+    if (input.grenade) this.throwFromBag(p);
+    // Clic izquierdo: dispara o golpea según lo que haya en la mano; espacio, golpe rápido siempre.
+    const melee = p.hand === 'melee' || p.guns.length === 0;
+    const fire = input.shoot && !melee;
+    const swing = input.melee || (input.shoot && melee);
     if (input.dropMelee) this.dropMelee(p);
     if (input.action) {
       this.applyAction(p, input.action);
-    } else if (input.shoot && p.fireCd === 0) {
+    } else if (fire && p.fireCd === 0) {
       if (p.ammo[ammoGun(p.gun)] > 0) {
         this.shoot(p);
       } else {
@@ -1602,13 +1618,13 @@ export class World {
         this.events.push({
           type: 'actionFailed',
           playerId: p.id,
-          reason: other ? 'Sin munición: cambia de arma (Q)' : 'Sin munición: usa el cuerpo a cuerpo (espacio)',
+          reason: other ? 'Sin munición: cambia de arma (Q)' : 'Sin munición: pasa al cuerpo a cuerpo (rueda del ratón)',
         });
       }
     }
-    if (input.melee && p.meleeCd === 0) this.melee(p);
+    if (swing && p.meleeCd === 0 && !input.action) this.melee(p);
     // Disparar o golpear corta lo que estuvieras usando (vendarte, comer...).
-    if (p.using && (input.shoot || input.melee)) p.using = null;
+    if (p.using && (fire || swing)) p.using = null;
     this.updateSearch(p, input.search, dt);
   }
 
@@ -1788,6 +1804,22 @@ export class World {
       if (p.alive && p.level === l && Math.hypot(p.x - x, p.y - y) < 2.5) q = Math.min(q, p.mods.quiet);
     }
     return q;
+  }
+
+/** Clic derecho: lanza una granada del uso rápido o, si no hay, de la mochila. */
+  private throwFromBag(p: PlayerState): void {
+    if (p.vehicle !== null) return;
+    for (const row of ['quick', 'slots', 'belt'] as BagRow[]) {
+      const list = this.slotRow(p, row);
+      const i = list?.findIndex((s) => s?.id === 'grenade') ?? -1;
+      if (!list || i < 0) continue;
+      this.throwGrenade(p);
+      const s = list[i]!;
+      s.n--;
+      if (s.n <= 0) list[i] = null;
+      return;
+    }
+    this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'No llevas granadas' });
   }
 
   private throwGrenade(p: PlayerState): void {

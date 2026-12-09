@@ -58,13 +58,14 @@ import { BagUi, itemText } from './inventory';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
-/** «Escopeta (Q) · Hacha 64 % (F)»: arma de fuego y cuerpo a cuerpo de la mano, con su desgaste. */
+/** «▸ Escopeta (Q) · Hacha 64 % (F)»: arma de fuego y cuerpo a cuerpo, con su desgaste; ▸ marca la de la mano. */
 function weaponLabel(p: PlayerState, held: MeleeItem): string {
   const gun = `${GUNS[p.gun].label}${p.guns.length > 1 ? ' (Q)' : ''}`;
   const m = MELEE[held.weapon];
   const wear = m.durability > 0 ? ` ${Math.ceil((held.dur / m.durability) * 100)} %` : '';
   const more = p.melees.length > 1 ? ' (F)' : '';
-  return `${gun} · ${m.label}${wear}${more}`;
+  const melee = p.hand === 'melee' || p.guns.length === 0;
+  return `${melee ? '' : '▸ '}${gun} · ${melee ? '▸ ' : ''}${m.label}${wear}${more}`;
 }
 
 /** Interfaz en HTML por encima del lienzo: más nítida y accesible que dibujarla en Phaser. */

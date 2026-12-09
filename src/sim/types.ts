@@ -149,6 +149,8 @@ export interface PlayerState {
   /** Armas cuerpo a cuerpo que lleva (el bate siempre) y la que tiene en la mano. */
   melees: MeleeItem[];
   meleeSlot: number;
+  /** Lo que lleva en la mano: el arma de fuego o la de cuerpo a cuerpo (clic izquierdo usa esta). */
+  hand: 'gun' | 'melee';
   fireCd: number;
   meleeCd: number;
   alive: boolean;
@@ -355,6 +357,10 @@ export interface PlayerInput {
   switchMelee?: boolean;
   /** Soltar el arma cuerpo a cuerpo de la mano (acción de un solo tick). */
   dropMelee?: boolean;
+  /** Cambiar la mano entre el arma de fuego y la de cuerpo a cuerpo (rueda; un solo tick). */
+  toggleHand?: boolean;
+  /** Lanzar una granada hacia donde apunta (clic derecho; un solo tick). */
+  grenade?: boolean;
   /** Construir, reparar o derribar (acción de un solo tick). */
   action: BuildAction | null;
   /** Subir o bajar del vehículo (pulsar E sin mantener; acción de un solo tick). */

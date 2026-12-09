@@ -44,6 +44,9 @@ import { OWN_VEHICLES } from '../sim/garage';
 import { FEAST_HP } from '../sim/base';
 import type { MeleeId, Resource } from '../sim/types';
 import { stashTake } from './progress';
+import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin } from './held';
+import { bagInfo, bagMaxWeight, bagRows, bagWeight } from '../sim/items';
+import { SHIRT_COLORS } from '../sim/characters';
 
 /** Lo que se llevan los ladrones de un asalto: materiales, munición, comida y chatarra (no armas ni equipo). */
 const STEALABLE = new Set(['material', 'ammo', 'consumable', 'junk']);
@@ -61,6 +64,8 @@ interface ActorView {
   shadow: Phaser.GameObjects.Image;
   body: Phaser.GameObjects.Image;
   gun?: Phaser.GameObjects.Image;
+  /** Mochila a la espalda (solo jugadores). */
+  bag?: Phaser.GameObjects.Image;
 }
 
 interface ObjectView {
@@ -110,6 +115,8 @@ export class GameScene extends Phaser.Scene {
   private readonly inputs = new Map<string, PlayerInput>();
 
   private players = new Map<string, ActorView>();
+  /** Cuándo dio cada jugador su último golpe (para mover el arma). */
+  private swingAt = new Map<string, number>();
   private zombieViews = new Map<number, ActorView>();
   /** Nombre encima de los zombis duros de las misiones. */
   private eliteTags = new Map<number, Phaser.GameObjects.Text>();
@@ -722,8 +729,9 @@ export class GameScene extends Phaser.Scene {
       if (this.playing) this.pendingInv.push(op);
     };
     kb.on('keydown-G', () => (this.pendingMelee = 'drop'));
+    // Rueda: la mano pasa del arma de fuego a la de cuerpo a cuerpo y al revés.
     this.input.on('wheel', (_p: unknown, _o: unknown, _dx: number, dy: number) => {
-      if (dy !== 0) this.pendingSwitch = dy > 0 ? 1 : -1;
+      if (dy !== 0 && !this.hud.bag.busy) this.pendingHand = true;
     });
     // Escape: primero sale del modo construcción; si no, pausa o reanuda.
     kb.on('keydown-ESC', () => {
@@ -747,6 +755,8 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      // Clic derecho fuera del modo construcción: lanzar una granada.
+      if (!this.buildMode && this.playing && p.rightButtonDown() && !this.hud.bag.busy && !(this.world.phase === 'home' && !this.fighting)) this.pendingGrenade = true;
       if (!this.buildMode || !this.playing) return;
       const cell = this.cursorCell();
       // Clic derecho en el modo construcción: derribar.
@@ -830,6 +840,16 @@ export class GameScene extends Phaser.Scene {
     return u >= 0 ? u : undefined;
   }
 
+  private pendingHand = false;
+  private pendingGrenade = false;
+
+  /** Lee y borra una acción de un solo tick. */
+  private takeFlag(k: 'pendingHand' | 'pendingGrenade'): boolean {
+    const v = this[k];
+    this[k] = false;
+    return v;
+  }
+
   private takeSwitch(): number {
     const s = this.pendingSwitch;
     this.pendingSwitch = 0;
@@ -861,11 +881,13 @@ export class GameScene extends Phaser.Scene {
       aimX: aim.x,
       aimY: aim.y,
       shoot: !home && !this.buildMode && !this.hud.bag.busy && pointer.leftButtonDown(),
-      melee: !home && (k.SPACE.isDown || (!this.buildMode && !this.hud.bag.busy && pointer.rightButtonDown())),
+      melee: !home && k.SPACE.isDown,
       use: this.takeUse(),
       inv: this.pendingInv.shift(),
       search: k.E.isDown,
       switchGun: this.takeSwitch(),
+      toggleHand: this.takeFlag('pendingHand'),
+      grenade: this.takeFlag('pendingGrenade'),
       switchMelee: meleeAction === 'switch',
       dropMelee: meleeAction === 'drop',
       vehicle: this.takeVehicle(),
@@ -1132,6 +1154,7 @@ export class GameScene extends Phaser.Scene {
       case 'melee':
         this.sfx('swing', e.x, e.y, e.l);
         this.swings.push({ x: e.x, y: e.y, l: e.l, angle: e.angle, ttl: 0.14, weapon: e.weapon });
+        this.swingAt.set(e.playerId, this.time.now);
         break;
       case 'zombieHit': {
         this.sfx('zombieHit', e.x, e.y, e.l);
@@ -1313,7 +1336,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (e.weapon in GUNS) {
           const g = GUNS[e.weapon as keyof typeof GUNS];
-          this.hud.banner(`¡${g.label}!`, 'Cambia de arma con Q o la rueda del ratón');
+          this.hud.banner(`¡${g.label}!`, 'Cambia de arma de fuego con Q');
         } else {
           const m = MELEE[e.weapon as keyof typeof MELEE];
           this.hud.banner(`¡${m.label}!`, 'Cambia de arma cuerpo a cuerpo con F; suéltala con G');
@@ -1849,6 +1872,7 @@ export class GameScene extends Phaser.Scene {
         const keys = playerTextures(this, p.look);
         v = this.makeActor(keys.walk[0], true);
         v.keys = keys;
+        v.bag = this.add.image(0, 0, '__DEFAULT').setVisible(false);
         this.players.set(p.id, v);
       }
       const s = this.scr(p.x, p.y, p.level);
@@ -1858,11 +1882,13 @@ export class GameScene extends Phaser.Scene {
       v.body.setVisible(vis);
       if (!vis) {
         v.gun?.setVisible(false);
+        v.bag?.setVisible(false);
         continue;
       }
       if (!p.alive) {
         v.body.setTexture(v.keys!.dead).setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
         v.gun?.setVisible(false);
+        v.bag?.setVisible(false);
         continue;
       }
       const frame = p.moving ? Math.floor(time * 8) % 2 : 0;
@@ -1878,16 +1904,53 @@ export class GameScene extends Phaser.Scene {
         .setFlipX(sdx < 0);
       if (p.hurtTimer > 0) v.body.setTintFill(0xff6060);
       else v.body.clearTint();
+      const left = sdx < 0;
+      const shirt = SHIRT_COLORS[p.look.shirt] ?? SHIRT_COLORS.teal;
       if (v.gun) {
-        const angle = Math.atan2(sdy, sdx);
-        const key = p.gun === 'pistol' ? 'gun' : `gun_${p.gun}`;
+        // Lo que lleva en la mano, sujeto con el brazo (o los dos).
+        let angle = Math.atan2(sdy, sdx);
+        const melee = p.hand === 'melee' || p.guns.length === 0;
+        const m = p.melees[p.meleeSlot];
+        let key: string;
+        if (melee && m) {
+          key = heldMeleeKey(this, m.weapon, shirt);
+          // Levantada en reposo; al golpear barre de arriba abajo.
+          const k = (this.time.now - (this.swingAt.get(p.id) ?? -1e9)) / 180;
+          const lift = k < 1 ? -1.4 + 2.3 * Math.sin((k * Math.PI) / 2) : -0.8;
+          angle += left ? -lift : lift;
+        } else {
+          key = heldGunKey(this, p.gun, shirt);
+        }
+        const show = (!this.buildMode || p.id !== this.localId) && !(melee && !m);
         if (v.gun.texture.key !== key) v.gun.setTexture(key);
+        const [ox, oy] = heldOrigin(key);
         v.gun
-          .setVisible(!this.buildMode || p.id !== this.localId)
-          .setPosition(s.x + (sdx < 0 ? -3 : 3), s.y - GUN_HEIGHT + bob)
+          .setVisible(show)
+          .setOrigin(ox, oy)
+          .setPosition(s.x + (left ? -2 : 2), s.y - GUN_HEIGHT - 2 + bob)
           .setRotation(angle)
-          .setFlipY(sdx < 0)
+          .setFlipY(left)
           .setDepth(depth + (sdy < 0 ? -0.5 : 0.5));
+      }
+      if (v.bag) {
+        // La mochila a la espalda: abulta más cuanto más llena va.
+        const b = p.bag;
+        if (!b) v.bag.setVisible(false);
+        else {
+          const rows = bagRows(b).filter((r) => r !== b.quick);
+          const cells = rows.reduce((n, r) => n + r.length, 0);
+          const used = rows.reduce((n, r) => n + r.filter(Boolean).length, 0);
+          const fill = Math.max(cells ? used / cells : 0, bagWeight(b) / bagMaxWeight(b));
+          const key = bagKey(this, bagInfo(b.kind).type ?? 'fanny', bagSize(fill));
+          if (v.bag.texture.key !== key) v.bag.setTexture(key);
+          const fanny = b.kind === 'fanny';
+          v.bag
+            .setVisible(true)
+            .setOrigin(left ? 0 : 1, 1)
+            .setFlipX(left)
+            .setPosition(s.x + (left ? 4 : -4), s.y - (fanny ? 10 : 13) + bob)
+            .setDepth(depth - 0.2);
+        }
       }
     }
   }
