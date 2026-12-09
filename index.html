@@ -181,17 +181,20 @@
       <section id="pile-screen" class="panel-screen" hidden aria-labelledby="pile-title">
         <div class="menu-box base-box">
           <p class="logo small" id="pile-title">Pila de la puerta</p>
-          <p class="tagline">Lo que no cupo en el almacén. No puedes volver a salir hasta guardarlo o tirarlo: haz sitio desmontando trastos o tirando cosas del almacén.</p>
+          <p class="tagline" id="pile-about"></p>
           <p id="pile-space" class="base-space"></p>
-          <h2 class="craft-title">En la pila</h2>
-          <div id="pile-list" class="base-craft"></div>
-          <div class="loadout-btns">
-            <button type="button" id="pile-all" class="btn small">Guardar todo lo que quepa</button>
+          <div id="pile-sec">
+            <h2 class="craft-title">En la pila</h2>
+            <div id="pile-list" class="base-craft"></div>
+            <div class="loadout-btns">
+              <button type="button" id="pile-all" class="btn small">Guardar todo lo que quepa</button>
+            </div>
           </div>
-          <h2 class="craft-title">En el almacén</h2>
+          <h2 class="craft-title" id="pile-stash-title">En el almacén</h2>
           <div id="pile-stash" class="base-craft"></div>
           <p id="pile-msg" class="loadout-msg" role="status"></p>
           <div class="loadout-btns">
+            <button type="button" id="pile-build" class="btn small" hidden>Construir o ampliar el almacén</button>
             <button type="button" id="pile-back" class="btn secondary">Volver</button>
           </div>
         </div>

@@ -1388,6 +1388,11 @@ button.loot-row:focus-visible {
   gap: 6px 14px;
 }
 
+/* Mesa de trabajo: una fila ancha por trasto (nombre, lo que da y dos botones). */
+.base-craft.wide {
+  grid-template-columns: 1fr;
+}
+
 .craft-row {
   display: grid;
   grid-template-columns: 1fr auto;

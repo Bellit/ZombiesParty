@@ -30,9 +30,9 @@ import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
-import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
-import { buildHomeMap, PILE_SPOT } from '../sim/home-map';
+import { BENCH_SPOT, buildHomeMap, PILE_SPOT } from '../sim/home-map';
 import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
 import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
@@ -91,6 +91,9 @@ type Keys = Record<
   Phaser.Input.Keyboard.Key
 >;
 
+/** Lo que se usa con E en la base. */
+type HomeTarget = BuildingId | 'gate' | 'pile' | 'stash' | 'bench';
+
 export class GameScene extends Phaser.Scene {
   private world!: World;
   private hud!: Hud;
@@ -108,7 +111,7 @@ export class GameScene extends Phaser.Scene {
   /** Pulsar E (sin mantener) sube o baja del vehículo. */
   private eDownAt = -1;
   /** En la base: lo que tienes delante para pulsar E (una parcela o la puerta). */
-  private homeTarget: BuildingId | 'gate' | 'pile' | null = null;
+  private homeTarget: HomeTarget | null = null;
   private pendingVehicle = false;
   private objectViews = new Map<number, ObjectView>();
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
@@ -178,7 +181,7 @@ export class GameScene extends Phaser.Scene {
     this.progress = loadProgress();
     this.homeTarget = null;
     const zone: ZoneId = isZone(data?.zone) && ZONES[data.zone].build ? data.zone : 'pueblo';
-    const map = data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0) : data?.raid ? ZONES[zone].build!() : buildTownMap();
+    const map = data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0, stashUsed(this.progress.stash) / storageCap(this.progress)) : data?.raid ? ZONES[zone].build!() : buildTownMap();
     this.world = new World(map, (Math.random() * 2 ** 32) >>> 0);
 
     this.drawGround();
@@ -243,9 +246,16 @@ export class GameScene extends Phaser.Scene {
     const style = { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '14px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
     for (const pl of home.plots) {
       const lv = pl.building ? levelIn(this.progress.base, pl.building) : 0;
-      const text = !pl.building ? `${pl.label}\npróximamente` : lv > 0 ? `${pl.label} · nivel ${lv}` : `${pl.label}\nsin construir`;
+      const heap = pl.building === 'storage' && lv === 0;
+      const text = !pl.building
+        ? `${pl.label}\npróximamente`
+        : lv > 0
+          ? `${pl.label} · nivel ${lv}`
+          : heap
+            ? `${pl.label} sin construir\n(cajas amontonadas)`
+            : `${pl.label}\nsin construir`;
       const s = this.scr((pl.r.x0 + pl.r.x1 + 1) / 2, (pl.r.y0 + pl.r.y1 + 1) / 2, 0);
-      this.add.text(s.x, s.y - (lv > 0 ? (pl.building === 'garden' ? 62 : 70) : 20), text, style).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
+      this.add.text(s.x, s.y - (lv > 0 ? (pl.building === 'garden' ? 62 : 70) : heap ? 56 : 20), text, style).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
     }
     const g = this.scr(home.gate.x, home.gate.y, 0);
     const full = this.progress.pile.length > 0;
@@ -268,7 +278,10 @@ export class GameScene extends Phaser.Scene {
     const t = this.homeTarget;
     if (!t) return;
     this.paused = true;
-    if (t === 'pile') showPile(this.progress, () => this.scene.restart({ home: true }));
+    const back = () => this.scene.restart({ home: true });
+    if (t === 'pile') showPile(this.progress, back);
+    else if (t === 'stash') showPile(this.progress, back, '', 'stash', () => showBase(this.progress, back, 'storage'));
+    else if (t === 'bench') showPile(this.progress, back, '', 'bench');
     else if (t === 'gate') {
       if (this.progress.pile.length > 0) this.openLoadout(validOptions(this.progress), true);
       else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), () => this.scene.restart({ home: true }));
@@ -1904,16 +1917,22 @@ export class GameScene extends Phaser.Scene {
     // En la base: la parcela o la puerta más cerca.
     const home = this.world.map.home;
     if (home) {
-      let best: { d: number; t: BuildingId | 'gate' | 'pile'; x: number; y: number; label: string } | null = null;
-      const consider = (t: BuildingId | 'gate' | 'pile', x: number, y: number, label: string) => {
+      let best: { d: number; t: HomeTarget; x: number; y: number; label: string } | null = null;
+      const consider = (t: HomeTarget, x: number, y: number, label: string) => {
         const d = Math.hypot(p.x - x, p.y - y);
         if (d < 1.8 && (!best || d < best.d)) best = { d, t, x, y, label };
       };
-      for (const pl of home.plots) if (pl.building) consider(pl.building, pl.front.x, pl.front.y, pl.label);
+      for (const pl of home.plots) {
+        if (!pl.building) continue;
+        // El almacén se abre para ordenarlo (y desde ahí, construirlo o ampliarlo).
+        if (pl.building === 'storage') consider('stash', pl.front.x, pl.front.y, 'Almacén: ordenar');
+        else consider(pl.building, pl.front.x, pl.front.y, pl.label);
+      }
+      if (levelIn(this.progress.base, 'workshop') > 0) consider('bench', BENCH_SPOT.x, BENCH_SPOT.y, 'mesa de trabajo: desmontar');
       consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
       if (this.progress.pile.length > 0) consider('pile', PILE_SPOT.x, PILE_SPOT.y, 'mirar la pila');
       if (best) {
-        const b = best as { t: BuildingId | 'gate' | 'pile'; x: number; y: number; label: string };
+        const b = best as { t: HomeTarget; x: number; y: number; label: string };
         this.homeTarget = b.t;
         const s = this.scr(b.x, b.y, 0);
         this.searchPrompt.setText(`E  ${b.label}`).setPosition(s.x, s.y - 40).setVisible(true);

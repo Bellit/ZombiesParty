@@ -71,7 +71,9 @@ export type LootKind =
   /** Camión (polígono), coche patrulla y furgón policial (comisaría). */
   | 'truck'
   | 'patrol'
-  | 'van';
+  | 'van'
+  /** Mesa de trabajo del taller de la base (se usa con E para desmontar). */
+  | 'bench';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 

@@ -316,6 +316,10 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - La comisaría central: comisaría de 2 plantas (calabozos, vestíbulo y armería; despachos arriba), patio con coches patrulla, furgones y garaje, calles con tiendas y pisos, brutos con chaleco, 20 misiones y su historia (abre el hospital). Camiones de verdad en el polígono. Detalles en GDD-EXTRACCION.md.
 - De paso: los avisos de eventos ya no dicen «el pueblo» en las otras zonas.
 
+### Hecho (base, 9-12-2026, a petición del jugador)
+- El almacén se puede ordenar desde el principio (E delante de su parcela: tirar, desmontar y, desde ahí, construirlo o ampliarlo). Sin construir, las cosas se ven en cajas amontonadas en la parcela.
+- Mesa de trabajo dentro del taller: con E salen los trastos que se pueden desmontar, lo que da cada uno, y «desmontar todos».
+
 ### Dudas nuevas (E2, cuarta parte: el hospital)
 67. **Plantas del hospital:** ¿abajo urgencias y farmacia, en medio habitaciones, y arriba quirófanos con el jefe? ¿O prefieres otro reparto?
 68. **El jefe del hospital:** ¿el jefe grande que ya existe con otro nombre («El doctor») y escupidores alrededor, o uno nuevo que haga algo distinto (por ejemplo, que llame a zombis)?

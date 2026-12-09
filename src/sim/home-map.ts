@@ -42,7 +42,20 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
 /** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
 export const PILE_SPOT: Vec = { x: 15.5, y: 28.5 };
 
-export function buildHomeMap(levels: BaseLevels, pile = false): MapDef {
+/** Dentro del taller: donde se pulsa E para usar la mesa de trabajo. */
+export const BENCH_SPOT: Vec = { x: 5.5, y: 6.4 };
+
+/** Cajas amontonadas en la parcela del almacén mientras no está construido (de delante hacia atrás). */
+const HEAP: [number, number, LootKind][] = [
+  [13, 7, 'crate'], [12, 7, 'chest'], [14, 7, 'crate'], [13, 6, 'metalCrate'], [11, 7, 'crate'], [15, 7, 'scrap'],
+  [12, 6, 'crate'], [14, 6, 'chest'], [13, 5, 'crate'], [11, 6, 'metalCrate'], [15, 6, 'crate'], [12, 5, 'crate'],
+];
+
+/**
+ * fill: cuánto del almacén está ocupado (0–1). Sin el edificio del almacén, las
+ * cosas se amontonan en cajas en su parcela, más cuanto más tienes.
+ */
+export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef {
   const W = 36;
   const H = 32;
   const N = W * H;
@@ -90,6 +103,10 @@ export function buildHomeMap(levels: BaseLevels, pile = false): MapDef {
     const lv = b ? (levels[b] ?? 0) : 0;
     // Losa de cemento de la parcela.
     for (let y = r.y0 + 1; y <= r.y1 - 1; y++) for (let x = r.x0 + 1; x <= r.x1 - 1; x++) set(x, y, Tile.Sidewalk);
+    if (b === 'storage' && lv === 0) {
+      const n = Math.max(2, Math.min(HEAP.length, Math.ceil(fill * HEAP.length)));
+      for (const [x, y, kind] of HEAP.slice(0, n)) objects.push({ x, y, l: 0, kind });
+    }
     if (!b || lv === 0) return;
     if (b === 'garden') {
       // Huerto: tierra con frutales (uno más por nivel) y arbustos.
@@ -118,6 +135,12 @@ export function buildHomeMap(levels: BaseLevels, pile = false): MapDef {
     const spots: Vec[] = [{ x: r.x1 - 1, y: yOut }, { x: r.x1, y: yOut }, { x: r.x1, y: north ? yOut - 1 : yOut + 1 }];
     (PROPS[b] ?? []).slice(0, lv).forEach((kind, k) => objects.push({ x: spots[k].x, y: spots[k].y, l: 0, kind }));
     if (lv >= 3) lamps.push({ x: r.x0 + 1, y: yOut });
+    // Dentro del taller, la mesa de trabajo al fondo; en el almacén, cajas y estanterías.
+    if (b === 'workshop') objects.push({ x: Math.floor(BENCH_SPOT.x), y: br.y0 + 1, l: 0, kind: 'bench' });
+    if (b === 'storage') {
+      objects.push({ x: br.x0 + 1, y: br.y0 + 1, l: 0, kind: 'shelf' });
+      objects.push({ x: br.x1 - 1, y: br.y0 + 1, l: 0, kind: 'chest' });
+    }
   };
   // Fila de arriba: las puertas miran al sur (al camino); la de abajo, al norte.
   row1.forEach((b, k) => plot(b, xs[k], 3, true));

@@ -31,6 +31,7 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   barrel: 22,
   wreck: 30,
   truck: 40,
+  bench: 20,
   patrol: 24,
   van: 30,
 };
@@ -465,6 +466,20 @@ function drawBarrel(g: G): void {
   P.prism(0.34, 0.34, 0.44, 0.44, 1, tones(0x3a3a40), 20);
 }
 
+/** Mesa de trabajo: tablero de madera con un tornillo de banco y herramientas. */
+function drawBench(g: G): void {
+  const P = propPainter(g, PROP_H.bench!);
+  P.shadow(0.06, 0.18, 0.96, 0.86);
+  const leg = tones(0x4a4f5a);
+  for (const [u, v] of [[0.1, 0.22], [0.84, 0.22], [0.1, 0.76], [0.84, 0.76]]) P.prism(u, v, u + 0.06, v + 0.06, 10, leg);
+  P.prism(0.08, 0.3, 0.92, 0.74, 2, tones(0x8a6a4a), 3);
+  P.prism(0.04, 0.18, 0.96, 0.86, 3, tones(0xb08050), 10);
+  // Tornillo de banco, caja de herramientas roja y una llave.
+  P.prism(0.12, 0.24, 0.26, 0.38, 5, tones(0x5a6a7a), 13);
+  P.prism(0.5, 0.5, 0.82, 0.72, 4, tones(0xc0392b), 13);
+  P.line([0.32, 0.32, 13.5], [0.46, 0.62, 13.5], 0xc8ccd4);
+}
+
 /** Dos coches aplastados uno encima de otro, oxidados. */
 function drawWreck(g: G, seed: number): void {
   const P = propPainter(g, PROP_H.wreck!);
@@ -543,6 +558,8 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
       return look(kind, `prop_rubble_${h % 3}`);
     case 'barrel':
       return look(kind, 'prop_barrel');
+    case 'bench':
+      return look(kind, 'prop_bench');
     case 'wreck':
       return look(kind, `prop_wreck_${h % 3}`);
     default:
@@ -577,6 +594,7 @@ export function generateProps(scene: Phaser.Scene): void {
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
   sized('barrel', 'prop_barrel', drawBarrel);
+  sized('bench', 'prop_bench', drawBench);
   for (let i = 0; i < 3; i++) sized('wreck', `prop_wreck_${i}`, (g) => drawWreck(g, 500 + i * 31));
   FURNITURE_TYPES.forEach((t, i) =>
     SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),

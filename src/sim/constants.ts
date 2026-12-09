@@ -624,6 +624,11 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'shells', min: 1, max: 2, chance: 0.5 },
     ],
   },
+  bench: {
+    hp: 500,
+    label: 'mesa de trabajo',
+    drops: [],
+  },
   barrel: {
     hp: 8,
     label: 'bidón',
