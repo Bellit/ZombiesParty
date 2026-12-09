@@ -1209,7 +1209,7 @@ export class GameScene extends Phaser.Scene {
       }
       case 'pickup': {
         if (e.playerId !== this.localId) break;
-        sound.play(e.kind === 'ammo' || e.kind === 'shells' || e.kind === 'rifleAmmo' ? 'pickupAmmo' : 'pickup', undefined, 0.8);
+        sound.play(e.kind === 'ammo' || e.kind === 'shells' || e.kind === 'rifleAmmo' || e.kind === 'bolts' ? 'pickupAmmo' : 'pickup', undefined, 0.8);
         const s = this.scr(e.x, e.y, e.l);
         const name = e.item ? ITEMS[e.item].label.toLowerCase() : RESOURCE_LABEL[e.kind];
         const color = e.item && ITEMS[e.item].kind !== 'material' && ITEMS[e.item].kind !== 'ammo' ? '#d8e0ea' : PICKUP_COLOR[e.item && e.item in PICKUP_COLOR ? (e.item as keyof typeof PICKUP_COLOR) : e.kind];
@@ -2209,7 +2209,7 @@ export class GameScene extends Phaser.Scene {
         const p = this.scr(s.x + Math.cos(a) * (m.range - 0.15), s.y + Math.sin(a) * (m.range - 0.15), s.l);
         pts.push(new Phaser.Math.Vector2(p.x, p.y - 14));
       }
-      const color = s.weapon === 'axe' ? 0xffd8a0 : s.weapon === 'machete' ? 0xd8f0ff : 0xffffff;
+      const color = s.weapon === 'axe' || s.weapon === 'hammer' ? 0xffd8a0 : s.weapon === 'machete' || s.weapon === 'katana' ? 0xd8f0ff : s.weapon === 'crowbar' ? 0xffb0a0 : 0xffffff;
       g.lineStyle(s.weapon === 'axe' ? 6 : 4, color, Math.min(1, s.ttl * 8));
       g.strokePoints(pts, false);
     }

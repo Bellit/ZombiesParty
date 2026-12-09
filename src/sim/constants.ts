@@ -74,8 +74,19 @@ export const GUNS: Record<GunId, GunDef> = {
   pistol: { label: 'Pistola', damage: 22, cooldown: 0.16, pellets: 1, spread: 0.05, range: 11, pierce: 1 },
   shotgun: { label: 'Escopeta', damage: 20, cooldown: 0.55, pellets: 7, spread: 0.22, range: 6, pierce: 1 },
   rifle: { label: 'Rifle', damage: 75, cooldown: 0.85, pellets: 1, spread: 0.01, range: 17, pierce: 4 },
+  /** Mucho daño y lento; gasta balas de pistola. */
+  revolver: { label: 'Revólver', damage: 60, cooldown: 0.6, pellets: 1, spread: 0.03, range: 13, pierce: 2 },
+  /** Ráfaga: muy rápido y poco preciso; gasta balas de pistola a puñados. */
+  smg: { label: 'Subfusil', damage: 15, cooldown: 0.075, pellets: 1, spread: 0.13, range: 10, pierce: 1 },
+  /** Silenciosa: casi no hace ruido; los virotes se pueden recoger. */
+  crossbow: { label: 'Ballesta', damage: 90, cooldown: 1.1, pellets: 1, spread: 0.02, range: 14, pierce: 2 },
 };
-export const GUN_ORDER: GunId[] = ['pistol', 'shotgun', 'rifle'];
+/** Aturdir del martillo (s); al jefe, menos. Palanca: cuánto tarda en abrir cerraduras (x). */
+export const HAMMER_STUN = { normal: 0.9, boss: 0.3 };
+export const CROWBAR = { search: 0.5, kinds: ['chest', 'metalCrate', 'medCabinet', 'ammoBox', 'car', 'truck', 'van', 'patrol', 'ambulance', 'bus'] as LootKind[] };
+/** Virotes que se pueden recoger después de disparar. */
+export const BOLT_RECOVER = 0.75;
+export const GUN_ORDER: GunId[] = ['pistol', 'revolver', 'smg', 'shotgun', 'crossbow', 'rifle'];
 
 export interface MeleeDef {
   label: string;
@@ -96,6 +107,12 @@ export const MELEE: Record<MeleeId, MeleeDef> = {
   bat: { label: 'Bate', damage: 34, cooldown: 0.42, range: 1.25, arc: Math.PI * 0.65, knockback: 0.45, objects: 1, durability: 0, repairCost: {} },
   axe: { label: 'Hacha', damage: 58, cooldown: 0.62, range: 1.3, arc: Math.PI * 0.5, knockback: 0.6, objects: 2.2, durability: 70, repairCost: { metal: 1, parts: 1 } },
   machete: { label: 'Machete', damage: 30, cooldown: 0.24, range: 1.2, arc: Math.PI * 0.85, knockback: 0.25, objects: 1.2, durability: 110, repairCost: { metal: 1, parts: 1 } },
+  /** Abre cofres, cajas metálicas y vitrinas más rápido (llevándola en la mano). */
+  crowbar: { label: 'Palanca', damage: 28, cooldown: 0.38, range: 1.2, arc: Math.PI * 0.6, knockback: 0.4, objects: 1.6, durability: 140, repairCost: { metal: 1 } },
+  /** Lento; deja aturdidos a los que golpea. */
+  hammer: { label: 'Martillo', damage: 50, cooldown: 0.75, range: 1.15, arc: Math.PI * 0.5, knockback: 0.7, objects: 1.4, durability: 90, repairCost: { metal: 1, wood: 1 } },
+  /** Rápida y fuerte, pero se gasta antes. */
+  katana: { label: 'Katana', damage: 55, cooldown: 0.28, range: 1.35, arc: Math.PI * 0.8, knockback: 0.3, objects: 0.8, durability: 45, repairCost: { metal: 2, parts: 1 } },
 };
 
 /** Probabilidad de que un cofre tenga un arma que aún no tienes. */
@@ -215,6 +232,9 @@ export const NOISE = {
   pistol: 18,
   shotgun: 22,
   rifle: 24,
+  revolver: 22,
+  smg: 20,
+  crossbow: 2,
   melee: 5,
   hit: 4,
   broken: 8,
@@ -394,10 +414,20 @@ export const AMMO: Record<GunId, { pickup: AmmoKind; amount: number; start: numb
   pistol: { pickup: 'ammo', amount: 12, start: 60, max: 240, withGun: 0 },
   shotgun: { pickup: 'shells', amount: 6, start: 0, max: 48, withGun: 8 },
   rifle: { pickup: 'rifleAmmo', amount: 4, start: 0, max: 32, withGun: 6 },
+  // El revólver y el subfusil gastan las balas de la pistola (su munición es la de ella).
+  revolver: { pickup: 'ammo', amount: 12, start: 0, max: 240, withGun: 12 },
+  smg: { pickup: 'ammo', amount: 12, start: 0, max: 240, withGun: 30 },
+  crossbow: { pickup: 'bolts', amount: 3, start: 0, max: 30, withGun: 6 },
 };
 
 /** Arma a la que va cada tipo de munición. */
-export const AMMO_GUN: Record<AmmoKind, GunId> = { ammo: 'pistol', shells: 'shotgun', rifleAmmo: 'rifle' };
+export const AMMO_GUN: Record<AmmoKind, GunId> = { ammo: 'pistol', shells: 'shotgun', rifleAmmo: 'rifle', bolts: 'crossbow' };
+
+/** Arma cuyo contador de munición usa g (las que comparten balas, el de la pistola). */
+export const ammoGun = (g: GunId): GunId => AMMO_GUN[AMMO[g].pickup];
+
+/** Armas con munición propia (una por tipo de munición). */
+export const AMMO_GUNS: GunId[] = Object.values(AMMO_GUN);
 
 export function isAmmo(kind: PickupKind): kind is AmmoKind {
   return kind in AMMO_GUN;
@@ -759,6 +789,7 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
   ammo: 'balas',
   shells: 'cartuchos',
   rifleAmmo: 'balas de rifle',
+  bolts: 'virotes',
   blueprint: 'plano',
   weapon: 'arma',
   item: 'objeto',
@@ -787,7 +818,10 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'tools', min: 1, max: 1, chance: 0.15 },
     { item: 'battery', min: 1, max: 1, chance: 0.1 },
   ],
-  ammoBox: [{ item: 'grenade', min: 1, max: 1, chance: 0.15 }],
+  ammoBox: [
+    { item: 'grenade', min: 1, max: 1, chance: 0.15 },
+    { item: 'bolts', min: 2, max: 4, chance: 0.15 },
+  ],
   tree: [{ item: 'fruit', min: 1, max: 3, chance: 0.35 }],
   bush: [{ item: 'fruit', min: 1, max: 1, chance: 0.15 }],
   car: [
@@ -816,6 +850,7 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'food', min: 1, max: 1, chance: 0.2 },
   ],
   wardrobe: [
+    { item: 'plan_crossbow', min: 1, max: 1, chance: 0.03 },
     { item: 'oldClothes', min: 1, max: 2, chance: 0.5 },
     { item: 'sheets', min: 1, max: 1, chance: 0.3 },
     { item: 'jacket', min: 1, max: 1, chance: 0.08 },
@@ -850,11 +885,14 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'food', min: 1, max: 1, chance: 0.1 },
   ],
   truck: [
+    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.06 },
+    { item: 'plan_hammer', min: 1, max: 1, chance: 0.04 },
     { item: 'food', min: 1, max: 2, chance: 0.3 },
     { item: 'cloth', min: 2, max: 4, chance: 0.3 },
     { item: 'tools', min: 1, max: 1, chance: 0.08 },
   ],
   patrol: [
+    { item: 'plan_revolver', min: 1, max: 1, chance: 0.06 },
     { item: 'bandage', min: 1, max: 1, chance: 0.25 },
     { item: 'helmet', min: 1, max: 1, chance: 0.06 },
     { item: 'grenade', min: 1, max: 1, chance: 0.08 },
@@ -879,8 +917,13 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'helmet', min: 1, max: 1, chance: 0.1 },
     { item: 'grenade', min: 1, max: 1, chance: 0.15 },
     { item: 'gun_shotgun', min: 1, max: 1, chance: 0.06 },
+    { item: 'plan_revolver', min: 1, max: 1, chance: 0.05 },
+    { item: 'plan_smg', min: 1, max: 1, chance: 0.03 },
+    { item: 'gun_revolver', min: 1, max: 1, chance: 0.03 },
   ],
   wreck: [
+    { item: 'plan_crowbar', min: 1, max: 1, chance: 0.05 },
+    { item: 'melee_crowbar', min: 1, max: 1, chance: 0.03 },
     { item: 'pipe', min: 1, max: 1, chance: 0.3 },
     { item: 'battery', min: 1, max: 1, chance: 0.2 },
     { item: 'tools', min: 1, max: 1, chance: 0.08 },
@@ -901,6 +944,8 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'sport3', min: 1, max: 1, chance: 0.01 },
     { item: 'plan_shotgun', min: 1, max: 1, chance: 0.05 },
     { item: 'plan_rifle', min: 1, max: 1, chance: 0.03 },
+    { item: 'plan_smg', min: 1, max: 1, chance: 0.03 },
+    { item: 'plan_katana', min: 1, max: 1, chance: 0.02 },
   ],
   chest: [
     { item: 'grenade', min: 1, max: 2, chance: 0.4 },
@@ -914,6 +959,10 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'hiker1', min: 1, max: 1, chance: 0.08 },
     { item: 'plan_machete', min: 1, max: 1, chance: 0.06 },
     { item: 'plan_axe', min: 1, max: 1, chance: 0.05 },
+    { item: 'plan_crossbow', min: 1, max: 1, chance: 0.04 },
+    { item: 'plan_katana', min: 1, max: 1, chance: 0.03 },
+    { item: 'plan_hammer', min: 1, max: 1, chance: 0.04 },
+    { item: 'bolts', min: 2, max: 5, chance: 0.2 },
   ],
 };
 
@@ -928,6 +977,7 @@ export const PICKUP_COLOR: Record<PickupKind, string> = {
   ammo: '#e6c84a',
   shells: '#e07a5a',
   rifleAmmo: '#d8c07a',
+  bolts: '#c8a070',
   blueprint: '#8fbaff',
   weapon: '#ffffff',
   item: '#d8e0ea',

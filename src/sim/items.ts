@@ -13,8 +13,8 @@ export const BAG_TYPES: BagType[] = ['sport', 'tactical', 'hiker', 'military'];
 export type BagId = 'fanny' | `${BagType}${1 | 2 | 3}`;
 export const BAG_IDS: BagId[] = ['fanny', ...BAG_TYPES.flatMap((t) => [1, 2, 3].map((l) => `${t}${l}` as BagId))];
 /** Planos de armas: se encuentran en las salidas y se fabrican en la armería. */
-export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle';
-export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle'];
+export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle' | 'plan_revolver' | 'plan_smg' | 'plan_crossbow' | 'plan_crowbar' | 'plan_hammer' | 'plan_katana';
+export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle', 'plan_revolver', 'plan_smg', 'plan_crossbow', 'plan_crowbar', 'plan_hammer', 'plan_katana'];
 /** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
 export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
   | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
@@ -161,7 +161,7 @@ export const WEIGHT_SLOWEST = 0.6;
 /** Peso de cada unidad (kg). */
 export const WEIGHT: Record<ItemId, number> = {
   wood: 0.5, metal: 0.5, parts: 0.2, fuel: 0.5, cloth: 0.1, chemicals: 0.3,
-  ammo: 0.01, shells: 0.04, rifleAmmo: 0.03,
+  ammo: 0.01, shells: 0.04, rifleAmmo: 0.03, bolts: 0.05,
   food: 0.4, fruit: 0.2, bandage: 0.1, adrenaline: 0.1, grenade: 0.4, stew: 0.6, egg: 0.06, feast: 1.5,
   toaster: 1.5, radio: 1, sheets: 0.6, pipe: 1.5, battery: 4, cleaner: 0.6, oldClothes: 0.4, tools: 3,
   fanny: 0.3,
@@ -170,10 +170,11 @@ export const WEIGHT: Record<ItemId, number> = {
   hiker1: 1.2, hiker2: 1.4, hiker3: 1.6,
   military1: 1.5, military2: 1.7, military3: 2,
   plan_machete: 0.05, plan_axe: 0.05, plan_shotgun: 0.05, plan_rifle: 0.05,
+  plan_revolver: 0.05, plan_smg: 0.05, plan_crossbow: 0.05, plan_crowbar: 0.05, plan_hammer: 0.05, plan_katana: 0.05,
   ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' || q === 'q_toolbox' ? 2 : q === 'q_truckbattery' ? 4 : 0.2])) as Record<QuestId, number>),
   jacket: 1.5, helmet: 1.2, vest: 4,
-  gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5,
-  melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8,
+  gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5, gun_revolver: 1.3, gun_smg: 2.5, gun_crossbow: 2.8,
+  melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8, melee_crowbar: 1.4, melee_hammer: 2, melee_katana: 1.1,
 };
 
 /** Peso de lo que hay en la mochila (casillas, uso rápido y bolsillo). */
@@ -222,6 +223,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   ammo: { label: 'Balas', kind: 'ammo', stack: 120 },
   shells: { label: 'Cartuchos', kind: 'ammo', stack: 40 },
   rifleAmmo: { label: 'Balas de rifle', kind: 'ammo', stack: 40 },
+  bolts: { label: 'Virotes', kind: 'ammo', stack: 20 },
   food: { label: 'Lata de comida', kind: 'consumable', stack: 3 },
   fruit: { label: 'Fruta', kind: 'consumable', stack: 5 },
   bandage: { label: 'Venda', kind: 'consumable', stack: 4 },
@@ -246,6 +248,12 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   plan_axe: { label: 'Plano: hacha', kind: 'plan', stack: 1 },
   plan_shotgun: { label: 'Plano: escopeta', kind: 'plan', stack: 1 },
   plan_rifle: { label: 'Plano: rifle', kind: 'plan', stack: 1 },
+  plan_revolver: { label: 'Plano: revólver', kind: 'plan', stack: 1 },
+  plan_smg: { label: 'Plano: subfusil', kind: 'plan', stack: 1 },
+  plan_crossbow: { label: 'Plano: ballesta', kind: 'plan', stack: 1 },
+  plan_crowbar: { label: 'Plano: palanca', kind: 'plan', stack: 1 },
+  plan_hammer: { label: 'Plano: martillo', kind: 'plan', stack: 1 },
+  plan_katana: { label: 'Plano: katana', kind: 'plan', stack: 1 },
   ...(Object.fromEntries(QUEST_IDS.map((q) => [q, { label: QUEST_LABEL[q], kind: 'quest', stack: 1 }])) as Record<QuestId, ItemDef>),
   jacket: { label: 'Chaqueta', kind: 'armor', stack: 1 },
   helmet: { label: 'Casco', kind: 'armor', stack: 1 },
@@ -253,9 +261,15 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   gun_pistol: { label: 'Pistola', kind: 'gun', stack: 1 },
   gun_shotgun: { label: 'Escopeta', kind: 'gun', stack: 1 },
   gun_rifle: { label: 'Rifle', kind: 'gun', stack: 1 },
+  gun_revolver: { label: 'Revólver', kind: 'gun', stack: 1 },
+  gun_smg: { label: 'Subfusil', kind: 'gun', stack: 1 },
+  gun_crossbow: { label: 'Ballesta', kind: 'gun', stack: 1 },
   melee_bat: { label: 'Bate', kind: 'melee', stack: 1 },
   melee_axe: { label: 'Hacha', kind: 'melee', stack: 1 },
   melee_machete: { label: 'Machete', kind: 'melee', stack: 1 },
+  melee_crowbar: { label: 'Palanca', kind: 'melee', stack: 1 },
+  melee_hammer: { label: 'Martillo', kind: 'melee', stack: 1 },
+  melee_katana: { label: 'Katana', kind: 'melee', stack: 1 },
 };
 
 /** Color de cada tipo de objeto en la pantalla (casillas y objetos en el suelo). */

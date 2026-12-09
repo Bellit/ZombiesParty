@@ -379,6 +379,10 @@ kbd {
   background: linear-gradient(90deg, #d8c07a 20%, #3a3f47 20% 30%, #d8c07a 30% 50%, #3a3f47 50% 60%, #d8c07a 60%);
 }
 
+.ico.bolts {
+  background: linear-gradient(90deg, #c8a070 60%, #8a909c 60% 75%, #c8a070 75%);
+}
+
 .ico.wood {
   background: linear-gradient(#c89a5c 50%, #a87943 50%);
 }

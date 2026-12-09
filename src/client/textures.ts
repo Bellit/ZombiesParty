@@ -254,8 +254,69 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 12, 0, 5, 1, 0x8a909c);
     px(g, 10, 4, 3, 3, OUTLINE);
   });
+  make(scene, 'gun_revolver', 17, 7, (g) => {
+    px(g, 0, 1, 17, 4, OUTLINE);
+    px(g, 1, 2, 4, 2, 0x6f452b); // cachas
+    px(g, 5, 1, 4, 4, OUTLINE);
+    px(g, 6, 2, 3, 2, 0x9aa3ae); // tambor
+    px(g, 9, 2, 7, 1, 0x8a909c);
+    px(g, 2, 4, 3, 3, OUTLINE);
+  });
+  make(scene, 'gun_smg', 19, 9, (g) => {
+    px(g, 0, 1, 19, 4, OUTLINE);
+    px(g, 1, 2, 17, 2, 0x3a3f47);
+    px(g, 3, 2, 5, 1, 0x5a5f6b);
+    px(g, 8, 4, 3, 5, OUTLINE); // cargador
+    px(g, 9, 5, 1, 3, 0x5a5f6b);
+    px(g, 3, 4, 3, 3, OUTLINE);
+  });
+  make(scene, 'gun_crossbow', 20, 11, (g) => {
+    px(g, 0, 4, 20, 3, OUTLINE);
+    px(g, 1, 5, 18, 1, 0x8a5a3a);
+    px(g, 13, 0, 3, 11, OUTLINE); // arco
+    px(g, 14, 1, 1, 9, 0x5a5f6b);
+    px(g, 15, 5, 5, 1, 0xd8dde3);
+  });
   // Armas en el suelo.
   const weaponIcon = (key: string, w: number, h: number, draw: (g: G) => void) => make(scene, key, w, h, draw);
+  weaponIcon('pk_weapon_revolver', 16, 9, (g) => {
+    px(g, 0, 1, 16, 4, OUTLINE);
+    px(g, 1, 2, 4, 2, 0x6f452b);
+    px(g, 5, 1, 4, 4, OUTLINE);
+    px(g, 6, 2, 3, 2, 0x9aa3ae);
+    px(g, 9, 2, 6, 1, 0xc8d0da);
+    px(g, 2, 4, 3, 4, OUTLINE);
+  });
+  weaponIcon('pk_weapon_smg', 18, 10, (g) => {
+    px(g, 0, 1, 18, 4, OUTLINE);
+    px(g, 1, 2, 16, 2, 0x5a5f6b);
+    px(g, 8, 4, 3, 6, OUTLINE);
+    px(g, 9, 5, 1, 4, 0x8a909c);
+  });
+  weaponIcon('pk_weapon_crossbow', 18, 14, (g) => {
+    px(g, 0, 6, 18, 3, OUTLINE);
+    px(g, 1, 7, 16, 1, 0x8a5a3a);
+    px(g, 12, 0, 3, 14, OUTLINE);
+    px(g, 13, 1, 1, 12, 0x8a909c);
+  });
+  weaponIcon('pk_weapon_crowbar', 18, 14, (g) => {
+    for (let i = 0; i < 13; i++) px(g, 2 + i, 12 - i, 2, 2, 0xb03a3a);
+    px(g, 14, 0, 3, 3, 0xb03a3a);
+    px(g, 1, 12, 3, 2, 0xb03a3a);
+  });
+  weaponIcon('pk_weapon_hammer', 16, 16, (g) => {
+    for (let i = 0; i < 11; i++) px(g, 2 + i, 14 - i, 2, 2, 0x8a5a3a);
+    px(g, 9, 0, 7, 6, OUTLINE);
+    px(g, 10, 1, 5, 4, 0x8a909c);
+  });
+  weaponIcon('pk_weapon_katana', 22, 10, (g) => {
+    px(g, 0, 6, 6, 3, OUTLINE);
+    px(g, 1, 7, 4, 1, 0x2a2a6a);
+    px(g, 6, 5, 2, 5, 0xc9a03a);
+    px(g, 8, 3, 13, 4, OUTLINE);
+    px(g, 9, 4, 12, 2, 0xe8eef2);
+    px(g, 9, 5, 12, 1, 0xb0b8c2);
+  });
   weaponIcon('pk_weapon_shotgun', 22, 8, (g) => {
     px(g, 0, 2, 22, 5, OUTLINE);
     px(g, 1, 3, 9, 3, 0x8a5a3a);
@@ -347,6 +408,17 @@ export function generateTextures(scene: Phaser.Scene): void {
       px(g, 1 + i * 3, 0, 2, 10, OUTLINE);
       px(g, 1 + i * 3, 1, 2, 8, 0xd8c07a);
       px(g, 1 + i * 3, 1, 2, 2, 0xb07a3a);
+    }
+  });
+
+  // Virotes de ballesta: tres flechas cortas con plumas.
+  make(scene, 'pk_bolts', 14, 14, (g) => {
+    for (let i = 0; i < 3; i++) {
+      const y = 2 + i * 4;
+      px(g, 0, y, 14, 3, OUTLINE);
+      px(g, 1, y + 1, 10, 1, 0xc8a070);
+      px(g, 11, y + 1, 2, 1, 0xd8dde3);
+      px(g, 1, y, 2, 3, 0xd94c4c);
     }
   });
 

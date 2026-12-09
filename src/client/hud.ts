@@ -1,4 +1,4 @@
-import { VEHICLES } from '../sim/constants';
+import { ammoGun, VEHICLES } from '../sim/constants';
 import { type Bus, sound } from './audio';
 import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
@@ -689,7 +689,7 @@ export class Hud {
     this.set('hp-text', `${Math.ceil(p.hp)} / ${p.maxHp}`);
     this.style('hp-fill', 'transform', `scaleX(${p.hp / p.maxHp})`);
     // Munición del arma que llevas; el icono cambia con el tipo.
-    this.set('ammo', String(p.ammo[p.gun]));
+    this.set('ammo', String(p.ammo[ammoGun(p.gun)]));
     const icon = AMMO[p.gun].pickup;
     if (this.last.get('ammo-ico') !== icon) {
       this.last.set('ammo-ico', icon);

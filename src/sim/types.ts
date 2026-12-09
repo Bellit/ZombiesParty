@@ -38,10 +38,10 @@ export type TileId = (typeof Tile)[keyof typeof Tile];
 export type Resource = 'wood' | 'metal' | 'parts' | 'fuel' | 'cloth' | 'chemicals';
 export const RESOURCES: Resource[] = ['wood', 'metal', 'parts', 'fuel', 'cloth', 'chemicals'];
 /** Munición: ammo = balas de pistola, shells = cartuchos, rifleAmmo = balas de rifle. */
-export type AmmoKind = 'ammo' | 'shells' | 'rifleAmmo';
+export type AmmoKind = 'ammo' | 'shells' | 'rifleAmmo' | 'bolts';
 export type PickupKind = Resource | AmmoKind | 'blueprint' | 'weapon' | 'item';
-export type GunId = 'pistol' | 'shotgun' | 'rifle';
-export type MeleeId = 'bat' | 'axe' | 'machete';
+export type GunId = 'pistol' | 'shotgun' | 'rifle' | 'revolver' | 'smg' | 'crossbow';
+export type MeleeId = 'bat' | 'axe' | 'machete' | 'crowbar' | 'hammer' | 'katana';
 export type WeaponId = GunId | MeleeId;
 export type LootKind =
   | 'crate'
@@ -285,6 +285,8 @@ export interface ZombieState {
   lostT: number;
   /** Zombi duro con nombre (misiones y eventos). */
   elite?: string;
+  /** Aturdido (martillo): segundos que le quedan sin moverse ni atacar. */
+  stun?: number;
   /** En un asalto: va a por el almacén (roba) en vez de a por ti. */
   thief?: boolean;
   stealT?: number;

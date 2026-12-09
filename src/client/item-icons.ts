@@ -259,7 +259,7 @@ for (const type of ['sport', 'tactical', 'hiker', 'military'] as const) {
     };
   }
 }
-for (const plan of ['plan_axe', 'plan_shotgun', 'plan_rifle'] as const) ICONS[plan] = ICONS.plan_machete;
+for (const plan of ['plan_axe', 'plan_shotgun', 'plan_rifle', 'plan_revolver', 'plan_smg', 'plan_crossbow', 'plan_crowbar', 'plan_hammer', 'plan_katana'] as const) ICONS[plan] = ICONS.plan_machete;
 // Objetos de misión: un paquete con una exclamación rosa.
 const questIcon = (g: G) => {
   px(g, 2, 4, 12, 11, OUTLINE);

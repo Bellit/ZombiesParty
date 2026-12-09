@@ -34,21 +34,22 @@ import { dismantle, type Progress, saveProgress, type Stash, stashAdd, stashTake
 
 const ICON: Record<ItemId, string> = {
   wood: '🪵', metal: '🔩', parts: '🔌', fuel: '⛽', cloth: '🧵', chemicals: '🧪',
-  ammo: '•', shells: '▮', rifleAmmo: '❙',
+  ammo: '•', shells: '▮', rifleAmmo: '❙', bolts: '➶',
   food: '🥫', fruit: '🍎', bandage: '🩹', adrenaline: '💉', grenade: '💣', stew: '🍲', egg: '🥚', feast: '🍗',
   toaster: '🍞', radio: '📻', sheets: '🛏', pipe: '🔧', battery: '🔋', cleaner: '🧴', oldClothes: '👕', tools: '🧰',
   fanny: '👝',
   sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
   hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
+  plan_revolver: '📜', plan_smg: '📜', plan_crossbow: '📜', plan_crowbar: '📜', plan_hammer: '📜', plan_katana: '📜',
   q_insulin: '💊', q_photo: '🖼', q_keys: '🔑', q_diary: '📓', q_tape: '📼', q_ring: '💍', q_cashbox: '💰', q_radio: '📻', q_map: '🗺', q_letter: '✉',
   q_walkie: '📻', q_seeds: '🌱', q_vaccine: '💉', q_logbook: '📒', q_tractorkey: '🔑', q_honey: '🍯', q_toy: '🧸', q_recipe: '📖', q_eggs: '🥚',
   q_truckbattery: '🔋', q_codes: '🔢', q_forkliftkey: '🔑', q_invoice: '🧾', q_manifest: '📋', q_toolbox: '🧰', q_wallet: '👛', q_thermos: '☕',
   q_badge: '⭐', q_evidence: '🛍️', q_cellkeys: '🗝️', q_cctv: '📼', q_ledger: '📒', q_pills: '💊', q_patrolradio: '📻', q_dispatch: '📁',
   q_genkey: '🔑', q_antibiotics: '💊', q_defib: '⚡', q_chart: '📋', q_teddy: '🧸', q_notes: '📓', q_ambradio: '📻', q_bloodbags: '🩸', q_keycard: '💳',
   jacket: '🧥', helmet: '⛑', vest: '🦺',
-  gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫',
-  melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪',
+  gun_pistol: '🔫', gun_shotgun: '🔫', gun_rifle: '🔫', gun_revolver: '🔫', gun_smg: '🔫', gun_crossbow: '🏹',
+  melee_bat: '🏏', melee_axe: '🪓', melee_machete: '🔪', melee_crowbar: '🔧', melee_hammer: '🔨', melee_katana: '🗡',
 };
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;

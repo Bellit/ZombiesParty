@@ -24,6 +24,11 @@ import {
   ASSAULT,
   CHEST_WEAPON_CHANCE,
   GUN_ORDER,
+  AMMO_GUNS,
+  HAMMER_STUN,
+  CROWBAR,
+  BOLT_RECOVER,
+  ammoGun,
   GUNS,
   MELEE,
   canAfford,
@@ -645,7 +650,7 @@ export class World {
       maxHp: PLAYER.hp + mods.hp,
       aimX: s.x + 1,
       aimY: s.y,
-      ammo: { pistol: Math.round(AMMO.pistol.start * mods.startAmmo), shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start },
+      ammo: { pistol: Math.round(AMMO.pistol.start * mods.startAmmo), shotgun: AMMO.shotgun.start, rifle: AMMO.rifle.start, revolver: 0, smg: 0, crossbow: AMMO.crossbow.start },
       inventory: { wood: this.raid ? 0 : 4, metal: 0, parts: 0, fuel: 0, cloth: 0, chemicals: 0 },
       guns: ['pistol'],
       gun: 'pistol',
@@ -680,7 +685,8 @@ export class World {
     if (extra && extra in GUNS) {
       const g = extra as GunId;
       if (!p.guns.includes(g)) p.guns.push(g);
-      p.ammo[g] = Math.min(this.ammoMax(p, g), p.ammo[g] + AMMO[g].withGun * 2);
+      const src = ammoGun(g);
+      p.ammo[src] = Math.min(this.ammoMax(p, src), p.ammo[src] + AMMO[g].withGun * 2);
     } else if (extra) {
       p.melees.push({ weapon: extra as MeleeId, dur: MELEE[extra as MeleeId].durability });
     }
@@ -750,7 +756,7 @@ export class World {
   private settleBag(p: PlayerState): void {
     const bag = p.bag;
     if (!bag) return;
-    for (const g of GUN_ORDER) {
+    for (const g of AMMO_GUNS) {
       const k = AMMO[g].pickup;
       const have = bagCount(bag, k);
       if (p.ammo[g] < have) bagRemove(bag, k, have - p.ammo[g]);
@@ -767,7 +773,7 @@ export class World {
   private syncBag(p: PlayerState): void {
     const bag = p.bag;
     if (!bag) return;
-    for (const g of GUN_ORDER) p.ammo[g] = bagCount(bag, AMMO[g].pickup);
+    for (const g of AMMO_GUNS) p.ammo[g] = bagCount(bag, AMMO[g].pickup);
     for (const r of RESOURCES) p.inventory[r] = bagCount(bag, r);
   }
 
@@ -1587,11 +1593,11 @@ export class World {
     if (input.action) {
       this.applyAction(p, input.action);
     } else if (input.shoot && p.fireCd === 0) {
-      if (p.ammo[p.gun] > 0) {
+      if (p.ammo[ammoGun(p.gun)] > 0) {
         this.shoot(p);
       } else {
         p.fireCd = 0.6;
-        const other = p.guns.some((g) => g !== p.gun && p.ammo[g] > 0);
+        const other = p.guns.some((g) => g !== p.gun && p.ammo[ammoGun(g)] > 0);
         this.events.push({
           type: 'actionFailed',
           playerId: p.id,
@@ -2089,7 +2095,7 @@ export class World {
       if (this.rng.next() < d.chance) add(d.item, this.rng.int(d.min, d.max));
     }
     if (kind === 'chest' && this.rng.next() < CHEST_WEAPON_CHANCE) {
-      const options: WeaponId[] = [...GUN_ORDER.filter((g) => g !== 'pistol' && !p.guns.includes(g)), 'axe', 'machete'];
+      const options: WeaponId[] = [...GUN_ORDER.filter((g) => g !== 'pistol' && !p.guns.includes(g)), 'axe', 'machete', 'crowbar', 'hammer', 'katana'];
       const w = this.rng.pick(options);
       if (w in GUNS) {
         add(gunItem(w as GunId), 1);
@@ -2170,7 +2176,9 @@ export class World {
     if (target === null) return;
     const o = this.objects.get(target)!;
     // Ya rebuscado: se abre al momento.
-    const total = o.searched ? 0.05 : LOOT[o.kind as LootKind].search! / p.mods.search;
+    // Con la palanca en la mano, las cerraduras (cofres, cajas, coches…) se abren antes.
+    const pry = this.heldMelee(p).weapon === 'crowbar' && CROWBAR.kinds.includes(o.kind as LootKind) ? CROWBAR.search : 1;
+    const total = o.searched ? 0.05 : (LOOT[o.kind as LootKind].search! / p.mods.search) * pry;
     p.search = { cell: target, t: 0, total };
   }
 
@@ -2245,7 +2253,7 @@ export class World {
     }
     const gun = GUNS[p.gun];
     p.fireCd = gun.cooldown;
-    p.ammo[p.gun]--;
+    p.ammo[ammoGun(p.gun)]--;
     const base = this.aimDir(p);
     for (let n = 0; n < gun.pellets; n++) this.fireBullet(p, gun, Math.atan2(base.dy, base.dx));
   }
@@ -2307,6 +2315,14 @@ export class World {
       l: p.level,
       hit: struck.length > 0 || objCell >= 0,
     });
+    // El virote de la ballesta se queda en el suelo, donde paró (a veces se rompe).
+    if (p.gun === 'crossbow' && this.rng.next() < BOLT_RECOVER) {
+      const t = Math.max(0.3, endT - 0.4);
+      const bx = ox + dx * t;
+      const by = oy + dy * t;
+      if (this.raid) this.dropItem({ id: 'bolts', n: 1 }, bx, by, p.level);
+      else this.dropPickup('bolts', 1, bx, by, p.level);
+    }
   }
 
   /** Arma cuerpo a cuerpo que lleva en la mano. */
@@ -2330,6 +2346,7 @@ export class World {
       if (d > m.range + hitRadius(z)) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
       this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
+      if (item.weapon === 'hammer' && z.hp > 0) z.stun = z.kind === 'boss' || z.elite ? HAMMER_STUN.boss : HAMMER_STUN.normal;
       hit = true;
     }
     // Golpear lo que haya justo delante (cajas, coches, muebles...).
@@ -2657,6 +2674,13 @@ export class World {
       z.attacking = false;
       const slow = this.applySpikes(z, dt) ? SPIKES.slow : 1;
       if (z.hp <= 0) continue;
+      // Aturdido por el martillo: ni se mueve ni ataca.
+      if ((z.stun ?? 0) > 0) {
+        z.stun! -= dt;
+        z.vx = 0;
+        z.vy = 0;
+        continue;
+      }
       const def = ZOMBIE_KINDS[z.kind];
       z.specialCd = Math.max(0, z.specialCd - dt);
       // Solo ven a quien está en su planta; a los demás los buscan por el campo de distancias.
@@ -3413,7 +3437,8 @@ export class World {
         const g = w as GunId;
         if (!p.guns.includes(g)) {
           p.guns.push(g);
-          p.ammo[g] = Math.min(this.ammoMax(p, g), p.ammo[g] + AMMO[g].withGun);
+          const src = ammoGun(g);
+          p.ammo[src] = Math.min(this.ammoMax(p, src), p.ammo[src] + AMMO[g].withGun);
         }
         p.gun = g;
       } else {

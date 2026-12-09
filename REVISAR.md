@@ -370,9 +370,16 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026)
 - Cocina y granja, garaje con coche/furgoneta/camión, maletero y salida en la entrada, reparar; quitado conducir y la salida en coche dentro de las zonas.
 
+### Decidido
+83. **Maletero:** solo vuelve si sales en el vehículo.
+84. **Siguiente:** más armas.
+85. **Cuáles:** las seis (revólver, subfusil, ballesta, palanca, martillo y katana), con planos.
+
+### Hecho (9-12-2026)
+- Seis armas nuevas con sus planos, recetas, dibujos y sonidos; virotes de ballesta.
+
 ### Dudas nuevas
-83. **Lo del maletero si sales por otra salida:** ahora solo vuelve si sales en el vehículo. ¿Así, o que vuelva siempre (el vehículo vuelve solo a la base)?
-84. **Siguiente contenido:** ¿más armas (nuevas de fuego y cuerpo a cuerpo, con planos para fabricarlas) o una zona nueva (por ejemplo, un centro comercial o una base militar)?
+86. **Siguiente:** ¿una zona nueva (centro comercial o base militar), mejoras de las armas en la armería (mira, cargador más grande, silenciador), o más jefes y zombis especiales?
 
 ## Ideas para más adelante
 

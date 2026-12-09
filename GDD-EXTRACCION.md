@@ -159,6 +159,19 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Armas nuevas (9-12-2026)
+
+| Arma | Cómo es | Munición | Plano (dónde sale) | Se fabrica |
+|---|---|---|---|---|
+| Revólver | 60 de daño, lento, atraviesa 2 | balas de pistola | coches patrulla y furgones (comisaría) | armería 2 |
+| Subfusil | ráfaga: muy rápido, poco preciso, 15 de daño | balas de pistola (gasta mucho) | furgones y cajas metálicas | armería 3 |
+| Ballesta | 90 de daño, lenta, **silenciosa** (casi no atrae zombis); 3 de cada 4 virotes se recogen del suelo | virotes (cofres y cajas de munición; 6 virotes por 3 madera y 1 metal en la armería 2) | cofres y armarios (granja) | armería 2 |
+| Palanca | 28 de daño, aguanta mucho; **en la mano, abre cofres, cajas metálicas, vitrinas y vehículos en la mitad de tiempo** | — | camiones y chatarra (polígono) | armería 1 |
+| Martillo | 50 de daño, lento; **aturde** (casi 1 s sin moverse ni atacar; jefes y élites, 0,3 s) | — | camiones y cofres | armería 1 |
+| Katana | 55 de daño, rápida y con buen arco; se gasta antes (45 golpes) | — | cajas metálicas y cofres | armería 3 |
+
+El revólver y el subfusil comparten las balas de la pistola: la cuenta de balas es la misma.
+
 ## Cocina y granja, y garaje (9-12-2026)
 
 - **Cocina y granja** (parcela de abajo, tercera): nivel 1 (250 madera, 60 metal) cocina **guisos** (2 latas y 1 fruta: curan 70); nivel 2 (450 madera, 150 metal, 60 tela) **gallinero**: 3 huevos cada vez que vuelves (curan 8); nivel 3 (800 madera, 300 metal, 40 electrónica) **banquete** (2 guisos, 4 huevos y 2 frutas) y 5 huevos al volver. Si sales con un banquete en el almacén, te lo comes antes: +30 de vida máxima esa salida.

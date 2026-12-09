@@ -547,6 +547,22 @@ const SFX = {
     a.tone(o, 'sine', 160, 45, t, 0.16, 0.55);
     return 0.42;
   },
+  revolver: (a, t, o) => {
+    a.noise(o, t, 0.16, 0.85, 'bandpass', 1800, 500, 0.7);
+    a.tone(o, 'sine', 140, 45, t, 0.14, 0.5);
+    a.noise(o, t + 0.2, 0.03, 0.12, 'bandpass', 2600, 2600, 4); // tambor
+    return 0.25;
+  },
+  smg: (a, t, o) => {
+    a.noise(o, t, 0.05, 0.4, 'bandpass', 2800, 1400, 0.9);
+    a.tone(o, 'square', 260, 90, t, 0.04, 0.16);
+    return 0.06;
+  },
+  crossbow: (a, t, o) => {
+    a.tone(o, 'triangle', 180, 90, t, 0.08, 0.25);
+    a.noise(o, t, 0.12, 0.18, 'highpass', 3000, 5000, 1);
+    return 0.15;
+  },
   turret: (a, t, o) => {
     a.noise(o, t, 0.06, 0.4, 'bandpass', 3200, 1500, 1);
     a.tone(o, 'square', 420, 120, t, 0.05, 0.14);
