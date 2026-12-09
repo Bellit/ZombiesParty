@@ -49,6 +49,9 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
 /** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
 export const PILE_SPOT: Vec = { x: 15.5, y: 28.5 };
 
+/** Junto al camino, al lado de la puerta: el sitio de entrenar (repartir los puntos de habilidad). */
+export const SKILL_SPOT: Vec = { x: 21.5, y: 28.3 };
+
 /** Dentro del taller: donde se pulsa E para usar la mesa de trabajo. */
 export const BENCH_SPOT: Vec = { x: 5.5, y: 6.4 };
 
@@ -164,6 +167,9 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
     objects.push({ x: 15, y: 27, l: 0, kind: 'scrap' });
     objects.push({ x: 14, y: 28, l: 0, kind: 'crate' });
   }
+
+  // El sitio de entrenar: una caja con el cuaderno de notas encima.
+  objects.push({ x: Math.floor(SKILL_SPOT.x), y: Math.floor(SKILL_SPOT.y) - 1, l: 0, kind: 'crate' });
 
   const home: HomeDef = { spawn: { x: 18, y: 25.5 }, plots, gate: { x: 18, y: H - 1.5 } };
   return {

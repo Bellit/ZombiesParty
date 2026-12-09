@@ -418,6 +418,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 106. **Pixel art a doble resolución, por fases (decidido):** fase 1 hecha: jugador (redibujado a mano: cara con ojos, cejas, nariz, oreja y boca; cuello, tapeta, pliegues, cinturón con hebilla, zapatillas con suela y manos), zombis (cuencas, ceño, oreja, mechones, mangas rotas, zapatos, agujeros, dedos, sangre; brutos con músculos y suturas), armas en la mano (vetas, filos, nudillos) y mochilas (cremallera, costuras). Todo con un acabado automático: filo de luz arriba, sombra abajo, esquinas redondeadas y grano suave. A zoom ×2 (pantallas de 1440 px de alto) se ven píxel a píxel; a ×1,5 y ×3 se suavizan para no comerse píxeles. Siguientes fases: objetos de las zonas, muros y tejados, suelo, vehículos, defensas e iconos.
 
+107. **Entrenar en la base (decidido):** junto al camino, a la derecha de la puerta, hay una caja con el letrero «Entrenar»; con E se abre la pantalla de habilidades (la misma tarjeta que en el menú: subir y repartir de nuevo). El letrero avisa en amarillo si quedan puntos por gastar.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

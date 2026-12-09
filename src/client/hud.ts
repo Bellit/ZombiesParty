@@ -131,6 +131,7 @@ export class Hud {
     $('base-screen').hidden = true;
     $('pile-screen').hidden = true;
     $('zones-screen').hidden = true;
+    $('skills-screen').hidden = true;
     $('menu').hidden = false;
     const opts = validOptions(progress);
     const save = () => {
@@ -773,6 +774,20 @@ export class Hud {
 
 /** Botón que pide confirmación: el primer clic cambia el texto y el segundo ejecuta la acción. */
 /** Lista de lo que hay en el almacén (o de lo traído de una salida). */
+/** Entrenamiento en la base: la tarjeta de habilidades en su propia pantalla. */
+export function showSkills(progress: Progress, onBack: () => void): void {
+  const panel = $('skills-screen');
+  panel.hidden = false;
+  $('menu').hidden = true;
+  $('skills-box').replaceChildren(skillCard(progress));
+  const back = $<HTMLButtonElement>('skills-back');
+  back.onclick = () => {
+    panel.hidden = true;
+    onBack();
+  };
+  back.focus();
+}
+
 /** Tarjeta del menú: nivel, experiencia y habilidades (se compran con los puntos de nivel). */
 function skillCard(progress: Progress): HTMLElement {
   const box = document.createElement('div');

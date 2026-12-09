@@ -19,7 +19,7 @@ import { freeSkillPoints, levelOf } from '../sim/skills';
 import { ICON_URL, showLoadout } from './inventory';
 import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
-import type { Hud } from './hud';
+import { type Hud, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
 import { PROP_H, propLook } from './props';
@@ -34,7 +34,7 @@ import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
-import { BENCH_SPOT, buildHomeMap, PILE_SPOT } from '../sim/home-map';
+import { BENCH_SPOT, buildHomeMap, PILE_SPOT, SKILL_SPOT } from '../sim/home-map';
 import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
 import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
@@ -108,7 +108,7 @@ type Keys = Record<
 >;
 
 /** Lo que se usa con E en la base. */
-type HomeTarget = BuildingId | 'gate' | 'pile' | 'stash' | 'bench';
+type HomeTarget = BuildingId | 'gate' | 'pile' | 'stash' | 'bench' | 'skills';
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -287,6 +287,13 @@ export class GameScene extends Phaser.Scene {
       .text(g.x, g.y - 30, full ? 'Salir a saquear\n(primero vacía la pila)' : 'Salir a saquear', { ...style, color: full ? '#f08a6a' : '#8ff0b0' })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 3);
+    // El sitio de entrenar, con los puntos que quedan por gastar.
+    const free = freeSkillPoints(this.progress.xp, this.progress.skills);
+    const ks = this.scr(SKILL_SPOT.x, SKILL_SPOT.y - 1, 0);
+    this.add
+      .text(ks.x, ks.y - 34, free > 0 ? `Entrenar\n¡${free === 1 ? '1 punto' : `${free} puntos`} de habilidad!` : 'Entrenar\n(habilidades)', { ...style, color: free > 0 ? '#f0d040' : '#c8d0da' })
+      .setOrigin(0.5, 1)
+      .setDepth(FX_DEPTH + 3);
     if (full) {
       const ps = this.scr(PILE_SPOT.x - 1, PILE_SPOT.y - 1, 0);
       this.add.text(ps.x, ps.y - 40, 'Pila: no cabía en el almacén', { ...style, color: '#f08a6a' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
@@ -308,6 +315,7 @@ export class GameScene extends Phaser.Scene {
     if (t === 'pile') showPile(this.progress, back);
     else if (t === 'stash') showPile(this.progress, back, '', 'stash', () => showBase(this.progress, back, 'storage'));
     else if (t === 'bench') showPile(this.progress, back, '', 'bench');
+    else if (t === 'skills') showSkills(this.progress, back);
     else if (t === 'gate') {
       if (this.progress.pile.length > 0) this.openLoadout(validOptions(this.progress), true);
       else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), back);
@@ -2411,6 +2419,7 @@ export class GameScene extends Phaser.Scene {
         else consider(pl.building, pl.front.x, pl.front.y, pl.label);
       }
       if (levelIn(this.progress.base, 'workshop') > 0) consider('bench', BENCH_SPOT.x, BENCH_SPOT.y, 'mesa de trabajo: desmontar');
+      consider('skills', SKILL_SPOT.x, SKILL_SPOT.y, 'entrenar: repartir habilidades');
       consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
       if (this.progress.pile.length > 0) consider('pile', PILE_SPOT.x, PILE_SPOT.y, 'mirar la pila');
       if (best) {
