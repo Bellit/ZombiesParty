@@ -11,6 +11,7 @@ import {
   type PlayerInput,
   type PickupState,
   type InvOp,
+  type Vec,
 } from '../sim/types';
 import { type RaidKit, World } from '../sim/world';
 import { CONSUMABLE, ITEM_COLOR, ITEMS, type ItemId, mergeStacks } from '../sim/items';
@@ -172,7 +173,7 @@ export class GameScene extends Phaser.Scene {
     super('Game');
   }
 
-  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean; home?: boolean; kit?: RaidKit; zone?: ZoneId }): void {
+  create(data?: { baseId?: string; options?: GameOptions; raid?: boolean; home?: boolean; kit?: RaidKit; zone?: ZoneId; at?: Vec }): void {
     if (!this.textures.exists('px')) generateTextures(this);
     if (ICON_URL.size === 0) for (const [id, url] of itemIconUrls(this, Object.keys(ITEMS) as ItemId[])) ICON_URL.set(id, url);
     this.hud = this.registry.get('hud') as Hud;
@@ -205,7 +206,7 @@ export class GameScene extends Phaser.Scene {
     this.hud.drawLook = (look, canvas, scale) => lookPreview(this, look, canvas, scale);
     if (data?.home) {
       sound.setEngine(null, 0);
-      this.startHome();
+      this.startHome(data.at);
       return;
     }
     // Una salida (desde la base o el menú) empieza en el mapa de su zona.
@@ -236,9 +237,15 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** La base principal: paseas entre los edificios; E en una parcela la abre y en la puerta sales. */
-  private startHome(): void {
+  private startHome(at?: Vec): void {
     this.world.startHome();
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
+    // Al volver de una pantalla de la base, sigues donde estabas.
+    const me = this.world.players.get(this.localId);
+    if (me && at) {
+      me.x = at.x;
+      me.y = at.y;
+    }
     this.hud.startHome();
     sound.setMusic('menu');
     sound.setAmbient(true, false);
@@ -278,29 +285,35 @@ export class GameScene extends Phaser.Scene {
     const t = this.homeTarget;
     if (!t) return;
     this.paused = true;
-    const back = () => this.scene.restart({ home: true });
+    const back = () => this.backHome();
     if (t === 'pile') showPile(this.progress, back);
     else if (t === 'stash') showPile(this.progress, back, '', 'stash', () => showBase(this.progress, back, 'storage'));
     else if (t === 'bench') showPile(this.progress, back, '', 'bench');
     else if (t === 'gate') {
       if (this.progress.pile.length > 0) this.openLoadout(validOptions(this.progress), true);
-      else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), () => this.scene.restart({ home: true }));
+      else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), back);
     }
-    else showBase(this.progress, () => this.scene.restart({ home: true }), t);
+    else showBase(this.progress, back, t);
+  }
+
+  /** Vuelve a la base dejando al personaje donde estaba. */
+  private backHome(): void {
+    const me = this.world.players.get(this.localId);
+    this.scene.restart({ home: true, at: me && this.world.map.home ? { x: me.x, y: me.y } : undefined });
   }
 
   /** Antes de salir al pueblo: elegir qué te llevas del almacén. */
   private openLoadout(options: GameOptions, fromHome = false, zone: ZoneId = 'pueblo'): void {
     // Con cosas en la pila de la puerta no se sale: primero hay que guardarlas o tirarlas.
     if (this.progress.pile.length > 0) {
-      showPile(this.progress, () => this.scene.restart(fromHome ? { home: true } : {}), 'No puedes salir hasta vaciar la pila.');
+      showPile(this.progress, () => (fromHome ? this.backHome() : this.scene.restart({})), 'No puedes salir hasta vaciar la pila.');
       return;
     }
     showLoadout(
       this.progress,
       // La salida empieza en el mapa de su zona.
       (kit) => this.scene.restart({ raid: true, options, kit, zone }),
-      () => this.scene.restart(fromHome ? { home: true } : {}),
+      () => (fromHome ? this.backHome() : this.scene.restart({})),
       `a ${ZONES[zone].label.toLowerCase()}`.replace('a el ', 'al '),
     );
   }
