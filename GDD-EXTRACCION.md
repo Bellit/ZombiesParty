@@ -1,4 +1,4 @@
-# ZombiesParty: giro a extracción (borrador, 8-12-2026)
+# Scavenger Z (antes ZombiesParty): giro a extracción (borrador, 8-12-2026)
 
 Este documento recoge el nuevo enfoque del juego. El GDD.md describe el juego de oleadas que existe hoy; lo que sirva se reutiliza aquí.
 
@@ -147,6 +147,12 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Zombis:** brutos ×3 desde el primer minuto, y aquí llevan **chaleco**: 1,6 veces la vida de un bruto normal (se ven azulados). **Botín extra:** munición de pistola, cartuchos y balas de rifle.
 - **Misiones:** 20 propias (la placa del agente y las grabaciones, arriba en los despachos; la bolsa de pruebas y las llaves de las celdas en los calabozos; el libro de cuentas de la tienda; las pastillas de la vecina; la emisora de un patrulla; llegar a la armería, al patio, al garaje o a la primera planta; cazar al sargento, al preso de la tres, a la cajera o al portero; matar 3 brutos o 25 zombis; rebuscar coches patrulla, furgones o cajas de metal). Las misiones de traer algo pueden pedir una planta concreta.
 - **Historia:** 1) llegar a la armería; 2) traer el registro de salidas de los despachos (primera planta); 3) cazar a «El comisario» en los calabozos (bruto con chaleco y nombre). Abre el hospital.
+
+## Nombre, letra y zombi chillón (9-12-2026)
+
+- **Nombre:** el juego pasa a llamarse **Scavenger Z** (el que rebusca entre los restos, con la Z de zombi). El guardado sigue siendo el mismo.
+- **Letra:** los títulos, los avisos grandes y el logo usan **Jersey 15** (pixel grueso con letras claras); los textos y los números, **VT323** (pixel de terminal, números muy legibles), agrandada para que mida como una letra normal.
+- **Zombi chillón:** flaco, pálido, con pelo largo y la boca desencajada. Sale desde el minuto 3 de una salida (oleada 3 en asedio). Cuando te ve se para y **coge aire 1,6 s** (tiembla y parpadea en amarillo, con un sonido de aviso): si lo matas antes, no aúlla. Si no, **aúlla**: hace mucho ruido (los zombis de alrededor van a mirar) y **llama a 4 corredores** que aparecen fuera de tu vista y vienen a la carrera hacia donde aulló. Puede volver a aullar a los 25 s. Tiene poca vida (60 % de un zombi normal), pega flojo y da 8 de experiencia.
 
 ## Equipo
 

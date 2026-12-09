@@ -20,6 +20,7 @@ const LOOK: Record<Exclude<ZombieKind, 'brute' | 'boss'>, Palette> = {
   runner: { skin: 0xb3c2a0, shirt: 0xd9534f, pants: 0x3a4a6a, eye: 0xffe08a },
   spitter: { skin: 0x7fae9a, shirt: 0x4a6a8a, pants: 0x4a3a2a, eye: 0xb8ff5a },
   exploder: { skin: 0xb6c94a, shirt: 0x7a6a4a, pants: 0x4a4a3a, eye: 0xff8a2a },
+  screamer: { skin: 0xc8d0b8, shirt: 0xd8b84a, pants: 0x3a3a4a, eye: 0xf2efe4 },
 };
 
 /** El jefe usa el dibujo del bruto a esta escala. */
@@ -30,6 +31,7 @@ export const ZOMBIE_SCALE: Record<ZombieKind, number> = {
   exploder: 1,
   brute: 1,
   boss: 1.75,
+  screamer: 0.95,
 };
 
 export function zombieKey(kind: ZombieKind, frame: number): string {
@@ -42,6 +44,7 @@ export function generateZombieTextures(scene: Phaser.Scene): void {
     make(scene, zombieKey('runner', f), 26, 42, (g) => drawRunner(g, f));
     make(scene, zombieKey('spitter', f), 26, 42, (g) => drawSpitter(g, f));
     make(scene, zombieKey('exploder', f), 28, 42, (g) => drawExploder(g, f));
+    make(scene, zombieKey('screamer', f), 26, 42, (g) => drawScreamer(g, f));
     make(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
     make(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
   }
@@ -94,6 +97,21 @@ function drawSpitter(g: G, frame: number): void {
   px(g, 12, 15, 2, 3 + frame, 0x9cff4a);
   px(g, 5, 15, 3, 3, 0x9cff4a);
   px(g, 15, 16, 2, 2, 0x7ad83a);
+}
+
+/** Chillón: flaco y pálido, pelo largo revuelto y una boca enorme abierta. */
+function drawScreamer(g: G, frame: number): void {
+  drawBasic(g, frame, LOOK.screamer);
+  // Pelo largo y oscuro cayendo por los lados.
+  px(g, 5, 2, 12, 3, 0x2a2a30);
+  px(g, 4, 4, 3, 11, 0x2a2a30);
+  px(g, 15, 4, 2, 8, 0x2a2a30);
+  // Ojos en blanco y boca desencajada.
+  px(g, 10, 11, 7, 6, OUTLINE);
+  px(g, 11, 12, 5, 4, 0x5a1a1a);
+  px(g, 12, 13, 3, 2, 0x2a0a0a);
+  // Camisa rota.
+  px(g, 6, 24, 3, 2, shade(LOOK.screamer.skin, 0.8));
 }
 
 /** Explosivo: barriga hinchada con pústulas naranjas que brillan. */

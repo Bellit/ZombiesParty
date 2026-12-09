@@ -136,6 +136,7 @@ export const ZOMBIE_KINDS: Record<ZombieKind, ZombieKindDef> = {
   spitter: { label: 'Escupidor', hp: 0.8, speed: 0.85, radius: 0.3, damage: 6, wallDamage: 6, attackCooldown: 1, knockback: 1, fromWave: 5, weight: 0.15 },
   brute: { label: 'Bruto', hp: 4.5, speed: 0.65, radius: 0.44, damage: 22, wallDamage: 45, attackCooldown: 1.3, knockback: 0.2, fromWave: 6, weight: 0.1 },
   // El jefe no sale en el sorteo: aparece una vez en la última oleada.
+  screamer: { label: 'Chillón', hp: 0.6, speed: 0.9, radius: 0.28, damage: 5, wallDamage: 5, attackCooldown: 1, knockback: 1.2, fromWave: 3, weight: 0.1 },
   boss: { label: 'Bruto gigante', hp: 1, speed: 0.6, radius: 0.48, damage: 35, wallDamage: 120, attackCooldown: 1.5, knockback: 0, fromWave: 99, weight: 0 },
 };
 
@@ -144,6 +145,13 @@ export const ZOMBIE_KINDS: Record<ZombieKind, ZombieKindDef> = {
 export const BARREL = { radius: 2.4, playerDamage: 40, objectDamage: 80, zombieDamage: 140 };
 
 export const EXPLODER = { radius: 1.8, playerDamage: 30, objectDamage: 70, zombieDamage: 40, triggerRange: 0.15 };
+
+/**
+ * Chillón: cuando te ve se para, coge aire (windup) y aúlla: hace mucho ruido y
+ * llama a unos corredores que vienen a la carrera hacia donde aulló. Si lo matas
+ * antes, no aúlla. Después espera un rato antes de poder volver a hacerlo.
+ */
+export const SCREAMER = { windup: 1.6, calls: 4, noise: 16, cooldown: 25, firstDelay: 0.6 };
 
 /** Escupidor: se queda a distancia y lanza ácido por encima de los muros. */
 export const SPITTER = { range: 7, keepAway: 4.5, cooldown: 2.8, flight: 0.9, radius: 0.8, damage: 12, objectDamage: 10 };

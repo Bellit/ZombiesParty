@@ -1,4 +1,6 @@
-# ZombiesParty
+# Scavenger Z
+
+(Antes «ZombiesParty»; el repositorio y el guardado conservan ese nombre.)
 
 Juego de navegador cooperativo de supervivencia a oleadas de zombies, con vista isométrica. El diseño está en [GDD.md](GDD.md).
 

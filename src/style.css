@@ -9,7 +9,9 @@
   --danger: #d94c4c;
   --wood: #c89a5c;
   --metal: #a9b2bd;
-  --font: 'Pixelify Sans', system-ui, sans-serif;
+  /* Textos y números: VT323 (pixel de terminal, muy legible). Títulos: Jersey 15. */
+  --font: 'VT323', ui-monospace, monospace;
+  --font-title: 'Jersey 15', 'VT323', sans-serif;
 }
 
 * {
@@ -24,6 +26,17 @@ body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font);
+  /* VT323 es bajita: se agranda para que mida como una fuente normal. Sin negrita falsa. */
+  font-size-adjust: 0.52;
+  font-synthesis: none;
+}
+
+.logo,
+h2,
+h3 {
+  font-family: var(--font-title);
+  font-weight: 400;
+  font-size-adjust: none;
 }
 
 #game {
@@ -469,8 +482,10 @@ kbd {
 }
 
 #banner .big {
+  font-family: var(--font-title);
+  font-size-adjust: none;
   font-size: clamp(2.4rem, 6vw, 4rem);
-  font-weight: 700;
+  font-weight: 400;
   text-shadow: 4px 4px 0 var(--edge);
 }
 

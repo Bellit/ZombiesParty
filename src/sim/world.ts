@@ -29,7 +29,7 @@ import {
   ZOMBIE_KINDS,
   EXPLODER,
   BARREL,
-  SPITTER,
+  SCREAMER, SPITTER,
   BOSS,
   VEHICLES,
   VEHICLE_BLAST,
@@ -1927,7 +1927,7 @@ export class World {
       id: this.nextId++,
       kind,
       r: def.radius,
-      specialCd: kind === 'boss' ? BOSS.stompEvery : this.rng.range(0.5, SPITTER.cooldown),
+      specialCd: kind === 'boss' ? BOSS.stompEvery : kind === 'screamer' ? SCREAMER.firstDelay : this.rng.range(0.5, SPITTER.cooldown),
       x,
       y,
       level,
@@ -2052,6 +2052,25 @@ export class World {
         this.resolveCollision(z, z.r);
         this.takeStairs(z);
         continue;
+      }
+
+      // El chillón: al verte se para, coge aire y aúlla (si no lo matas antes).
+      if (z.kind === 'screamer') {
+        if ((z.scream ?? 0) > 0) {
+          z.vx = 0;
+          z.vy = 0;
+          z.scream = Math.max(0, z.scream! - dt);
+          if (z.scream === 0) this.scream(z);
+          continue;
+        }
+        const spotted = p && (this.raid ? this.sees(z, p, d) : d < 9 && this.lineOfSight(z.level, z.x, z.y, p.x, p.y));
+        if (spotted && z.specialCd === 0) {
+          z.scream = SCREAMER.windup;
+          z.vx = 0;
+          z.vy = 0;
+          this.events.push({ type: 'screamStart', id: z.id, x: z.x, y: z.y, l: z.level });
+          continue;
+        }
       }
 
       // El jefe pisotea cada cierto tiempo si tiene a alguien cerca.
@@ -2280,6 +2299,26 @@ export class World {
         this.damageZombie(o, zombieDmg, ((o.x - x) / d) * 0.4, ((o.y - y) / d) * 0.4, by);
       }
     }
+  }
+
+  /** Aullido del chillón: mucho ruido y corredores que llegan a la carrera hacia él. */
+  private scream(z: ZombieState): void {
+    z.specialCd = SCREAMER.cooldown;
+    this.events.push({ type: 'scream', x: z.x, y: z.y, l: z.level, r: SCREAMER.noise, calls: SCREAMER.calls });
+    this.noise(z.x, z.y, z.level, SCREAMER.noise);
+    const room = this.raid ? Math.max(0, RAID.maxZombies + 10 - this.zombies.filter((o) => o.hp > 0).length) : SCREAMER.calls;
+    for (let i = 0; i < Math.min(SCREAMER.calls, room); i++) {
+      const s = (this.raid ? this.hiddenSpot({ x: z.x, y: z.y }) : null) ?? this.rng.pick(this.raid ? this.map.zombieSpawns : this.waveSpawns());
+      this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), !this.raid, 'runner');
+      const r = this.zombies[this.zombies.length - 1];
+      // Vienen corriendo a donde aulló (y si te ven por el camino, a por ti).
+      r.hunt = true;
+      r.tx = z.x + this.rng.range(-1.5, 1.5);
+      r.ty = z.y + this.rng.range(-1.5, 1.5);
+      r.tl = z.level;
+      r.searchT = 0;
+    }
+    this.huntTimer = Math.min(this.huntTimer, 0.25);
   }
 
   /** Pisotón del jefe: daña defensas y jugadores cercanos y llama a corredores. */

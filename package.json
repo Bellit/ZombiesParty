@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/jersey-15": "^5.3.1",
     "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
     "phaser": "^3.90.0"
   },
   "devDependencies": {

@@ -243,7 +243,7 @@ export class GameScene extends Phaser.Scene {
     sound.setMusic('menu');
     sound.setAmbient(true, false);
     const home = this.world.map.home!;
-    const style = { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '14px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
+    const style = { fontFamily: 'VT323, monospace', fontSize: '19px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
     for (const pl of home.plots) {
       const lv = pl.building ? levelIn(this.progress.base, pl.building) : 0;
       const heap = pl.building === 'storage' && lv === 0;
@@ -620,7 +620,7 @@ export class GameScene extends Phaser.Scene {
       boom: mk([0xffe08a, 0xff8a2a, 0xe0401f, 0x5a5050], { gravityY: 60, speed: { min: 60, max: 260 }, angle: { min: 0, max: 360 }, lifespan: { min: 300, max: 700 }, scale: { start: 4, end: 0 } }),
     };
     this.searchPrompt = this.add
-      .text(0, 0, '', { fontFamily: '"Pixelify Sans", monospace', fontSize: '11px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
+      .text(0, 0, '', { fontFamily: 'VT323, monospace', fontSize: '15px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 1)
       .setResolution(2)
@@ -878,7 +878,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: g, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const label = e.fuel > 0 ? `Salida: coche (${e.fuel} de gasolina)` : `Salida: ${e.label.toLowerCase()}`;
       this.add
-        .text(s.x, s.y - 46, label, { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '14px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
+        .text(s.x, s.y - 46, label, { fontFamily: 'VT323, monospace', fontSize: '19px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
         .setOrigin(0.5, 1)
         .setDepth(FX_DEPTH + 3);
       this.lampLights.push({ x: s.x, y: s.y, r: 110, power: 0.8 });
@@ -1010,6 +1010,17 @@ export class GameScene extends Phaser.Scene {
         const s = this.scr(e.x, e.y, e.l);
         if (this.shown(e.l)) this.emitters.acid.explode(16, s.x, s.y - 4);
         this.addSplat(s.x, s.y, e.l, 0x7ad83a);
+        break;
+      }
+      case 'screamStart':
+        this.sfx('screamIn', e.x, e.y, e.l);
+        break;
+      case 'scream': {
+        this.sfx('scream', e.x, e.y, e.l, 1.4);
+        this.rings.push({ x: e.x, y: e.y, l: e.l, r: 4, ttl: 0.6, max: 0.6, color: 0xffe08a });
+        this.shake(e.x, e.y, 0.015);
+        const p = this.world.players.get(this.localId);
+        if (p && Math.hypot(p.x - e.x, p.y - e.y) < 24) this.hud.notice('¡Un chillón ha aullado!', 'Vienen corredores a la carrera hacia donde estaba.', 4);
         break;
       }
       case 'stomp': {
@@ -1414,8 +1425,8 @@ export class GameScene extends Phaser.Scene {
   private floatText(x: number, y: number, text: string, color: string): void {
     const t = this.add
       .text(x, y, text, {
-        fontFamily: 'Pixelify Sans, sans-serif',
-        fontSize: '13px',
+        fontFamily: 'VT323, monospace',
+        fontSize: '18px',
         color,
         stroke: '#1a1c2c',
         strokeThickness: 3,
@@ -1658,7 +1669,9 @@ export class GameScene extends Phaser.Scene {
       const depth = this.dep(z.x, z.y, z.level);
       const moving = Math.hypot(z.vx, z.vy) > 0.05;
       const frame = moving ? Math.floor(time * 5 + z.id) % 2 : 0;
-      const sway = z.attacking ? Math.sin(time * 18) * 2 : 0;
+      const screaming = (z.scream ?? 0) > 0;
+      // El chillón cogiendo aire: tiembla cada vez más (aviso para matarlo antes).
+      const sway = z.attacking ? Math.sin(time * 18) * 2 : screaming ? Math.sin(time * 40) * (1 + 2 * (1 - z.scream! / 1.6)) : 0;
       v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
       v.body
         .setTexture(zombieKey(z.kind, frame))
@@ -1669,12 +1682,13 @@ export class GameScene extends Phaser.Scene {
       if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
       else if (z.elite) v.body.setTint(0xff8a8a);
       else if (z.armored) v.body.setTint(0x9fb4e8);
+      else if (screaming) v.body.setTint(Math.floor(time * 8) % 2 ? 0xffe08a : 0xffffff);
       else v.body.clearTint();
       if (z.elite) {
         let tag = this.eliteTags.get(z.id);
         if (!tag) {
           tag = this.add
-            .text(0, 0, z.elite, { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '13px', color: '#ff9a9a', stroke: '#1a1c2c', strokeThickness: 4 })
+            .text(0, 0, z.elite, { fontFamily: 'VT323, monospace', fontSize: '18px', color: '#ff9a9a', stroke: '#1a1c2c', strokeThickness: 4 })
             .setOrigin(0.5, 1);
           this.eliteTags.set(z.id, tag);
         }
@@ -1709,7 +1723,7 @@ export class GameScene extends Phaser.Scene {
       if (this.missionMarks.has(id)) continue;
       const s = this.scr(at.x, at.y, 0);
       const t = this.add
-        .text(s.x, s.y - 90, '!', { fontFamily: 'Pixelify Sans, sans-serif', fontSize: '30px', color: id === '_drop' ? '#f0a060' : '#f0a8e0', stroke: '#1a1c2c', strokeThickness: 6 })
+        .text(s.x, s.y - 90, '!', { fontFamily: '"Jersey 15", sans-serif', fontSize: '34px', color: id === '_drop' ? '#f0a060' : '#f0a8e0', stroke: '#1a1c2c', strokeThickness: 6 })
         .setOrigin(0.5, 1)
         .setDepth(FX_DEPTH + 3);
       this.tweens.add({ targets: t, y: s.y - 100, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

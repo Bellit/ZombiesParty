@@ -1,5 +1,5 @@
-import '@fontsource/pixelify-sans/400.css';
-import '@fontsource/pixelify-sans/700.css';
+import '@fontsource/jersey-15/400.css';
+import '@fontsource/vt323/400.css';
 import './style.css';
 import Phaser from 'phaser';
 import { GameScene } from './client/GameScene';
@@ -8,7 +8,7 @@ import { Hud } from './client/hud';
 async function boot(): Promise<void> {
   // Esperar a la fuente para que los textos de Phaser no salgan con la de reserva.
   await Promise.race([
-    Promise.all([document.fonts.load('400 16px "Pixelify Sans"'), document.fonts.load('700 16px "Pixelify Sans"')]),
+    Promise.all([document.fonts.load('400 16px "VT323"'), document.fonts.load('400 16px "Jersey 15"')]),
     new Promise((r) => setTimeout(r, 1500)),
   ]);
 

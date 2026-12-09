@@ -187,7 +187,7 @@ export interface VehicleState {
 }
 
 /** walker = el normal; boss = el bruto gigante de la última oleada. */
-export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss';
+export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss' | 'screamer';
 
 export interface ZombieState {
   id: number;
@@ -224,6 +224,8 @@ export interface ZombieState {
   elite?: string;
   /** Con chaleco antibalas (brutos de la comisaría): más vida. */
   armored?: boolean;
+  /** Chillón: segundos que le quedan cogiendo aire antes de aullar (0 = no está aullando). */
+  scream?: number;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
@@ -344,6 +346,9 @@ export type GameEvent =
   | { type: 'explosion'; x: number; y: number; l: number; r: number }
   | { type: 'acid'; x: number; y: number; l: number; r: number }
   | { type: 'stomp'; x: number; y: number; l: number; r: number }
+  /** Chillón: empieza a coger aire (aviso) y aúlla (llama a más zombis). */
+  | { type: 'screamStart'; id: number; x: number; y: number; l: number }
+  | { type: 'scream'; x: number; y: number; l: number; r: number; calls: number }
   | { type: 'bossSpawned' }
   | { type: 'objectHit'; cx: number; cy: number; l: number; kind: ObjectKind }
   | { type: 'objectBroken'; cx: number; cy: number; l: number; kind: ObjectKind }

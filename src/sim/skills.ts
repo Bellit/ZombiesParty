@@ -35,7 +35,7 @@ export type Skills = Partial<Record<SkillId, number>>;
 
 /** Experiencia que da cada cosa en una salida. */
 export const XP = {
-  kill: { walker: 4, runner: 5, exploder: 6, spitter: 7, brute: 20, boss: 80 } as Record<ZombieKind, number>,
+  kill: { walker: 4, runner: 5, exploder: 6, spitter: 7, brute: 20, boss: 80, screamer: 8 } as Record<ZombieKind, number>,
   /** Rebuscar algo por primera vez. */
   search: 2,
   /** Forzar una caja de metal. */

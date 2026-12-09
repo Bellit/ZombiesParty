@@ -320,6 +320,10 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - El almacén se puede ordenar desde el principio (E delante de su parcela: tirar, desmontar y, desde ahí, construirlo o ampliarlo). Sin construir, las cosas se ven en cajas amontonadas en la parcela.
 - Mesa de trabajo dentro del taller: con E salen los trastos que se pueden desmontar, lo que da cada uno, y «desmontar todos».
 
+### Hecho (9-12-2026, a petición del jugador)
+- Nombre nuevo: **Scavenger Z**. Letra nueva: Jersey 15 en títulos y VT323 en textos y números.
+- Zombi chillón: al verte coge aire y aúlla; llama a 4 corredores que vienen a la carrera. Si lo matas antes, no aúlla.
+
 ### Dudas nuevas (E2, cuarta parte: el hospital)
 67. **Plantas del hospital:** ¿abajo urgencias y farmacia, en medio habitaciones, y arriba quirófanos con el jefe? ¿O prefieres otro reparto?
 68. **El jefe del hospital:** ¿el jefe grande que ya existe con otro nombre («El doctor») y escupidores alrededor, o uno nuevo que haga algo distinto (por ejemplo, que llame a zombis)?

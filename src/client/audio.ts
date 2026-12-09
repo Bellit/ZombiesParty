@@ -600,6 +600,18 @@ const SFX = {
     a.noise(o, t, 0.12, 0.3, 'bandpass', 600, 2200, 3);
     return 0.13;
   },
+  screamIn: (a, t, o) => {
+    a.noise(o, t, 1.2, 0.35, 'bandpass', 400, 1400, 2);
+    a.tone(o, 'sine', 90, 140, t, 1.2, 0.25);
+    return 1.25;
+  },
+  scream: (a, t, o) => {
+    a.tone(o, 'sawtooth', 520, 1100, t, 0.35, 0.5);
+    a.tone(o, 'sawtooth', 1100, 700, t + 0.35, 1.1, 0.45);
+    a.tone(o, 'square', 780, 1500, t, 0.6, 0.2);
+    a.noise(o, t, 1.5, 0.5, 'bandpass', 2600, 1500, 1.2);
+    return 1.5;
+  },
   stomp: (a, t, o) => {
     a.tone(o, 'sine', 70, 25, t, 0.7, 1);
     a.noise(o, t, 0.6, 0.7, 'lowpass', 400, 60, 0.8);
