@@ -3798,7 +3798,7 @@ export class World {
     const t = this.vehicleTarget(p);
     if (!t) return;
     if (!this.options.canDrive) {
-      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Conducir se abre al superar la oleada 8 (en normal o difícil)' });
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Todavía no puedes conducir' });
       return;
     }
     let v = t.vehicle;

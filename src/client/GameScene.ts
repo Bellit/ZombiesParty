@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, FINAL_WAVE, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
 import { buildTownMap, WallStyle } from '../sim/map';
 import {
   Tile,
@@ -185,8 +185,6 @@ export class GameScene extends Phaser.Scene {
   /** Progreso guardado entre partidas y lo de esta partida para los récords. */
   private progress!: Progress;
   private unlockedBefore = new Set<string>();
-  private recordBefore = 0;
-  private runBest = 0;
   private runSaved = false;
   /** Líneas de experiencia para la pantalla final de la salida. */
   private xpLines: string[] = [];
@@ -239,23 +237,16 @@ export class GameScene extends Phaser.Scene {
     }
     const bases = this.world.map.bases;
     const last = bases.find((b) => b.id === this.progress.lastBase) ?? bases[0];
-    this.focusBase(data?.baseId ?? last.id, false);
-    // «Reiniciar» desde la pausa vuelve a empezar en la misma base sin pasar por el menú.
+    this.focusBase(last.id, false);
     sound.setEngine(null, 0);
-    if (data?.baseId) this.startGame(data.baseId, data.options ?? validOptions(this.progress));
-    else {
-      sound.setListener(null);
-      sound.setMusic('menu');
-      sound.setAmbient(false, false);
-      this.hud.showMenu(
-        bases,
-        this.progress,
-        (id) => this.focusBase(id, true),
-        (id, options) => this.startGame(id, options),
-        (options) => showZones(this.progress, (z) => this.openLoadout(options, false, z), () => this.scene.restart({})),
-        () => this.scene.restart({ home: true }),
-      );
-    }
+    sound.setListener(null);
+    sound.setMusic('menu');
+    sound.setAmbient(false, false);
+    this.hud.showMenu(
+      this.progress,
+      (options) => showZones(this.progress, (z) => this.openLoadout(options, false, z), () => this.scene.restart({})),
+      () => this.scene.restart({ home: true }),
+    );
   }
 
   /** La base principal: paseas entre los edificios; E en una parcela la abre y en la puerta sales. */
@@ -379,7 +370,6 @@ export class GameScene extends Phaser.Scene {
     this.buildKind = 'barricade';
     this.pendingAction = null;
     this.ended = false;
-    this.runBest = 0;
     this.runSaved = false;
     this.inputs.clear();
   }
@@ -808,13 +798,8 @@ export class GameScene extends Phaser.Scene {
       this.hud.hidePause();
       return;
     }
-    const baseId = this.world.base?.id;
     this.hud.showPause({
       resume: () => this.setPaused(false),
-      restart: () => {
-        this.finishRun(false);
-        this.scene.restart(baseId ? { baseId, options: this.world.options } : {});
-      },
       menu: () => {
         this.finishRun(false);
         this.scene.restart({});
@@ -967,6 +952,7 @@ export class GameScene extends Phaser.Scene {
 
   private beginAssault(): void {
     const pr = this.progress;
+    this.unlockedBefore = unlockedKeys(pr);
     this.world.startAssault(pr.assault.done, pr.survivors, pr.stash.blueprints);
     const me = this.world.players.get(this.localId);
     if (me) {
@@ -1100,6 +1086,9 @@ export class GameScene extends Phaser.Scene {
     if (pr.defenses.length > 0) lines.push(`Defensas en pie: ${pr.defenses.length} (se quedan; repáralas en la próxima preparación).`);
     pr.assault.left = ASSAULT.every;
     lines.push(`Siguiente asalto: dentro de ${ASSAULT.every} salidas.`);
+    pr.kills += this.world.kills;
+    const after = unlockedKeys(pr);
+    for (const u of UNLOCKS) if (after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)) lines.push(`¡Desbloqueado! ${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}`);
     saveProgress(pr);
     sound.setMusic('off');
     sound.play(won ? 'win' : 'lose');
@@ -1164,23 +1153,6 @@ export class GameScene extends Phaser.Scene {
       views.push(t);
       this.lampLights.push({ x: s.x, y: s.y, r: 110, power: 0.8 });
     }
-  }
-
-  private startGame(baseId: string, options: GameOptions): void {
-    this.world.start(baseId, options);
-    this.unlockedBefore = unlockedKeys(this.progress);
-    this.recordBefore =
-      (options.challenges.length > 0 ? this.progress.bestChallenge : options.endless ? this.progress.bestEndless : this.progress.bestWave)[baseId] ?? 0;
-    this.world.addPlayer(this.localId, loadoutOf(this.progress));
-    for (const [bid, layer] of this.zoneLayers) layer.setVisible(bid === baseId).setAlpha(0.25);
-    this.hud.startGame();
-    sound.setMusic('tense');
-    sound.setAmbient(true, options.challenges.includes('night'));
-    this.minimap = new Minimap(document.getElementById('minimap') as HTMLCanvasElement, this.world);
-    this.syncViews(0, 0);
-    const view = this.players.get(this.localId)!;
-    this.cameras.main.startFollow(view.body, true, 0.12, 0.12, 0, 20);
-    this.handleEvents();
   }
 
   update(time: number, delta: number): void {
@@ -1563,7 +1535,6 @@ export class GameScene extends Phaser.Scene {
           this.hud.banner(ZONES[this.world.raid!.zone as ZoneId].label, `Saquea y llega a una salida antes de ${this.world.raid!.duration / 60} minutos. El ruido los atrae`);
           break;
         }
-        if (e.wave > 0) this.recordWave(e.wave);
         if (e.wave > 0) sound.play('waveClear');
         sound.setMusic('tense');
         sound.setAmbient(true, this.world.options.challenges.includes('night'));
@@ -1584,44 +1555,8 @@ export class GameScene extends Phaser.Scene {
     if (this.ended) return;
     this.ended = true;
     this.buildMode = false;
-    if (this.world.raiding) {
-      this.endRaid(won);
-      return;
-    }
-    if (won) this.recordWave(FINAL_WAVE);
-    this.finishRun(won);
-    sound.setMusic('off');
-    sound.setEngine(null, 0);
-    sound.play(won ? 'win' : 'lose');
-    const after = unlockedKeys(this.progress);
-    const fresh = UNLOCKS.filter((u) => after.has(`${u.kind}:${u.target}`) && !this.unlockedBefore.has(`${u.kind}:${u.target}`)).map(
-      (u) => `${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}`,
-    );
-    if (fresh.length > 0) this.time.delayedCall(2600, () => sound.play('unlock'));
-    const best = Math.max(this.recordBefore, this.runBest);
-    this.time.delayedCall(1200, () =>
-      this.hud.showEnd(won, this.world.wave, this.world.kills, this.world.options.endless, best, this.runBest > this.recordBefore, fresh, () =>
-        this.scene.restart({}),
-      ),
-    );
-  }
-
-  /** Oleada superada: se guarda enseguida, para no perderla si se cierra la pestaña. */
-  private recordWave(wave: number): void {
-    const id = this.world.base!.id;
-    const endless = this.world.options.endless;
-    const challenges = this.world.options.challenges;
-    const table = challenges.length > 0 ? this.progress.bestChallenge : endless ? this.progress.bestEndless : this.progress.bestWave;
-    this.runBest = Math.max(this.runBest, wave);
-    if (wave > (table[id] ?? 0)) table[id] = wave;
-    // Para los logros solo cuentan normal y difícil.
-    if (this.ranked) {
-      const p = this.progress;
-      p.rankedWave = Math.max(p.rankedWave, wave);
-      if (endless) p.rankedEndless = Math.max(p.rankedEndless, wave);
-      for (const c of challenges) p.challengeWaves[c] = Math.max(p.challengeWaves[c] ?? 0, wave);
-    }
-    saveProgress(this.progress);
+    // Solo hay salidas: el asalto a la base acaba por su lado (endAssault).
+    if (this.world.raiding) this.endRaid(won);
   }
 
   /** Fin de la salida: si has vuelto, el botín va al almacén; si no, se pierde. */
@@ -1661,7 +1596,7 @@ export class GameScene extends Phaser.Scene {
     return counts(this.world.options.difficulty);
   }
 
-  /** Al acabar (o abandonar) la partida: bajas y victorias, una sola vez. */
+  /** Al acabar (o abandonar) una salida: bajas, botín y experiencia, una sola vez. */
   private finishRun(won: boolean): Haul | null {
     if (this.runSaved) return null;
     if (this.world.raiding) {
@@ -1761,15 +1696,6 @@ export class GameScene extends Phaser.Scene {
       saveProgress(this.progress);
       return haul;
     }
-    if (!this.world.base) return null;
-    this.runSaved = true;
-    if (this.ranked) this.progress.kills += this.world.kills;
-    if (won) {
-      const d = this.world.options.difficulty;
-      this.progress.wins[d] = (this.progress.wins[d] ?? 0) + 1;
-      if (this.ranked && this.world.options.challenges.length === 4) this.progress.allChallengesWon = true;
-    }
-    saveProgress(this.progress);
     return null;
   }
 

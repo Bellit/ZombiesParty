@@ -1,9 +1,9 @@
 import type { SurvivorId } from '../sim/survivors';
 import type { OwnVehicleId } from '../sim/garage';
-import type { ZoneId } from '../sim/zones';
+import { type ZoneId, ZONE_ORDER, ZONES } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
-import type { Skills } from '../sim/skills';
-import { ASSAULT, AMMO, CHALLENGE_ORDER, CHALLENGES, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, GUNS, type GunUps, MELEE } from '../sim/constants';
+import { levelOf, type Skills } from '../sim/skills';
+import { ASSAULT, AMMO, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, type GunUps, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem, type PlanId } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, SavedDefense, WeaponId } from '../sim/types';
 import {
@@ -84,8 +84,6 @@ export interface Progress {
   mapSeen: ZoneId[];
   /** Mejoras de las armas de fuego hechas en la armería. */
   gunUps: GunUps;
-  /** Modo elegido en el menú: salida (extracción) o asedio (oleadas). */
-  mode: 'raid' | 'siege';
   /** Lo último elegido en el menú. */
   options: GameOptions;
   /** Última base elegida. */
@@ -386,7 +384,6 @@ function empty(): Progress {
     assault: { left: ASSAULT.every, done: 0 },
     defenses: [],
     garage: { wrecked: [], pick: null },
-    mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };
 }
@@ -406,6 +403,8 @@ export function loadProgress(): Progress {
     p.upgrades = { ...DEFAULT_LOADOUT.upgrades, ...p.upgrades };
     // Antes, la historia era solo la del pueblo.
     if (typeof (saved.story as unknown) === 'number') p.story = { pueblo: saved.story as unknown as number };
+    // El selector salida/asedio ya no existe.
+    delete (p as Partial<Progress> & { mode?: string }).mode;
     p.stash = migrateStash(saved.stash as unknown as Record<string, unknown> | undefined);
     return p;
   } catch {
@@ -440,6 +439,10 @@ const maxWave = (p: Progress) => p.rankedWave;
 const wins = (p: Progress) => (p.wins.normal ?? 0) + (p.wins.hard ?? 0);
 const always = () => true;
 const maxEndless = (p: Progress) => p.rankedEndless;
+// Las metas de ahora son de las salidas; lo ganado antes en el asedio (ya quitado) se respeta.
+const back = (p: Progress) => p.raids.extracted;
+const assaults = (p: Progress) => p.assault.done;
+const storyDone = (p: Progress, z: ZoneId) => (p.story[z] ?? 0) >= ZONES[z].story.length;
 
 /** ¿Cuenta esta partida para logros y puntos? En fácil no. */
 export function counts(difficulty: Difficulty): boolean {
@@ -447,46 +450,26 @@ export function counts(difficulty: Difficulty): boolean {
 }
 
 export const UNLOCKS: Unlock[] = [
-  { kind: 'base', target: 'gasolinera', label: 'Gasolinera', how: '', done: always },
-  { kind: 'base', target: 'comisaria', label: 'Comisaría', how: 'Supera la oleada 5', done: (p) => maxWave(p) >= 5 },
-  { kind: 'base', target: 'bloque', label: 'Bloque de pisos', how: 'Supera la oleada 10', done: (p) => maxWave(p) >= 10 },
   { kind: 'difficulty', target: 'easy', label: 'Fácil', how: '', done: always },
   { kind: 'difficulty', target: 'normal', label: 'Normal', how: '', done: always },
-  { kind: 'difficulty', target: 'hard', label: 'Difícil', how: 'Gana una partida en normal', done: (p) => (p.wins.normal ?? 0) + (p.wins.hard ?? 0) > 0 },
-  { kind: 'mode', target: 'normal', label: 'Normal', how: '', done: always },
-  { kind: 'mode', target: 'endless', label: 'Infinito', how: 'Gana una partida en normal o difícil', done: (p) => wins(p) > 0 },
-  ...(['shotgun', 'rifle', 'axe', 'machete'] as WeaponId[]).map((w) => ({
-    kind: 'weapon' as const,
-    target: w,
-    label: w in GUNS ? GUNS[w as keyof typeof GUNS].label : MELEE[w as keyof typeof MELEE].label,
-    how: 'Encuéntrala en una partida',
-    done: (p: Progress) => p.weapons.includes(w),
-  })),
+  { kind: 'difficulty', target: 'hard', label: 'Difícil', how: 'Aguanta un asalto a tu base', done: (p) => assaults(p) >= 1 || wins(p) > 0 },
   { kind: 'character', target: 'survivor', label: CHARACTERS.survivor.label, how: '', done: always },
   { kind: 'character', target: 'police', label: CHARACTERS.police.label, how: 'Elimina 500 zombies en total', done: (p) => p.kills >= 500 },
   { kind: 'character', target: 'carpenter', label: CHARACTERS.carpenter.label, how: 'Construye 100 defensas', done: (p) => p.built >= 100 },
   { kind: 'character', target: 'mechanic', label: CHARACTERS.mechanic.label, how: 'Tus torretas y trampas eliminan 300 zombies', done: (p) => p.deviceKills >= 300 },
-  { kind: 'character', target: 'athlete', label: CHARACTERS.athlete.label, how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
-  { kind: 'character', target: 'medic', label: CHARACTERS.medic.label, how: 'Gana una partida en normal o difícil', done: (p) => wins(p) > 0 },
-  { kind: 'look', target: 'shirt:gold', label: 'Camiseta dorada', how: 'Gana en difícil', done: (p) => (p.wins.hard ?? 0) > 0 },
-  { kind: 'look', target: 'shirt:camo', label: 'Camiseta de camuflaje', how: 'Supera la oleada 30 en el modo infinito', done: (p) => maxEndless(p) >= 30 },
+  { kind: 'character', target: 'athlete', label: CHARACTERS.athlete.label, how: 'Vuelve con vida de 15 salidas', done: (p) => back(p) >= 15 || maxWave(p) >= 15 },
+  { kind: 'character', target: 'medic', label: CHARACTERS.medic.label, how: 'Rescata a un superviviente', done: (p) => p.survivors.length >= 1 || wins(p) > 0 },
+  { kind: 'look', target: 'face:sunglasses', label: 'Gafas de sol', how: 'Vuelve con vida de 10 salidas', done: (p) => back(p) >= 10 || maxWave(p) >= 15 },
+  { kind: 'look', target: 'shirt:camo', label: 'Camiseta de camuflaje', how: 'Vuelve con vida de 30 salidas', done: (p) => back(p) >= 30 || maxEndless(p) >= 30 },
   { kind: 'look', target: 'shirt:neon', label: 'Camiseta neón', how: 'Elimina 1000 zombies en total', done: (p) => p.kills >= 1000 },
-  { kind: 'look', target: 'hat:helmet', label: 'Casco militar', how: 'Tus torretas y trampas eliminan 100 zombies', done: (p) => p.deviceKills >= 100 },
   { kind: 'look', target: 'hat:crown', label: 'Corona', how: 'Elimina 2500 zombies en total', done: (p) => p.kills >= 2500 },
-  { kind: 'look', target: 'face:sunglasses', label: 'Gafas de sol', how: 'Supera la oleada 15', done: (p) => maxWave(p) >= 15 },
-  { kind: 'feature', target: 'drive', label: 'Conducir coches y motos', how: 'Supera la oleada 8', done: (p) => maxWave(p) >= 8 },
-  ...CHALLENGE_ORDER.map((c) => ({
-    kind: 'challenge' as const,
-    target: c,
-    label: CHALLENGES[c].label,
-    how: 'Gana una partida en normal o difícil',
-    done: (p: Progress) => wins(p) > 0,
-  })),
-  { kind: 'look', target: 'hat:viking', label: 'Casco vikingo', how: 'Supera la oleada 10 con «Solo cuerpo a cuerpo»', done: (p) => (p.challengeWaves.melee ?? 0) >= 10 },
-  { kind: 'look', target: 'face:eyepatch', label: 'Parche', how: 'Supera la oleada 10 con «Sin torretas ni trampas»', done: (p) => (p.challengeWaves.noDevices ?? 0) >= 10 },
-  { kind: 'look', target: 'hat:miner', label: 'Casco de minero', how: 'Supera la oleada 10 con «Noche permanente»', done: (p) => (p.challengeWaves.night ?? 0) >= 10 },
-  { kind: 'look', target: 'shirt:patched', label: 'Camiseta remendada', how: 'Supera la oleada 10 con «Recursos escasos»', done: (p) => (p.challengeWaves.scarce ?? 0) >= 10 },
-  { kind: 'look', target: 'hat:skull', label: 'Corona de calavera', how: 'Gana con los cuatro desafíos a la vez', done: (p) => p.allChallengesWon },
+  { kind: 'look', target: 'hat:helmet', label: 'Casco militar', how: 'Tus torretas y trampas eliminan 100 zombies', done: (p) => p.deviceKills >= 100 },
+  { kind: 'look', target: 'shirt:patched', label: 'Camiseta remendada', how: 'Aguanta 3 asaltos a tu base', done: (p) => assaults(p) >= 3 || (p.challengeWaves.scarce ?? 0) >= 10 },
+  { kind: 'look', target: 'shirt:gold', label: 'Camiseta dorada', how: 'Aguanta 5 asaltos a tu base', done: (p) => assaults(p) >= 5 || (p.wins.hard ?? 0) > 0 },
+  { kind: 'look', target: 'face:eyepatch', label: 'Parche', how: 'Rescata a 3 supervivientes', done: (p) => p.survivors.length >= 3 || (p.challengeWaves.noDevices ?? 0) >= 10 },
+  { kind: 'look', target: 'hat:viking', label: 'Casco vikingo', how: 'Llega al nivel 10 de experiencia', done: (p) => levelOf(p.xp).level >= 10 || (p.challengeWaves.melee ?? 0) >= 10 },
+  { kind: 'look', target: 'hat:miner', label: 'Casco de minero', how: 'Termina la historia del pueblo', done: (p) => storyDone(p, 'pueblo') || (p.challengeWaves.night ?? 0) >= 10 },
+  { kind: 'look', target: 'hat:skull', label: 'Corona de calavera', how: 'Termina la historia de todas las zonas', done: (p) => ZONE_ORDER.every((z) => ZONES[z].story.length === 0 || storyDone(p, z)) || p.allChallengesWon },
 ];
 
 /** Nombre del tipo de cosa que abre un logro. */
@@ -550,9 +533,11 @@ export function achievements(): Unlock[] {
 export function validOptions(p: Progress): GameOptions {
   const o = { ...p.options };
   if (!isUnlocked(p, 'difficulty', o.difficulty)) o.difficulty = 'normal';
-  if (o.endless && !isUnlocked(p, 'mode', 'endless')) o.endless = false;
-  if (o.extraWeapon && !isUnlocked(p, 'weapon', o.extraWeapon)) o.extraWeapon = null;
-  o.challenges = (o.challenges ?? []).filter((c) => isUnlocked(p, 'challenge', c));
-  o.canDrive = isUnlocked(p, 'feature', 'drive');
+  // Infinito, arma extra y desafíos eran del asedio (ya quitado).
+  o.endless = false;
+  o.extraWeapon = null;
+  o.challenges = [];
+  // Solo se conducía en el asedio: en las zonas no se conduce (tu vehículo espera en la entrada).
+  o.canDrive = true;
   return o;
 }

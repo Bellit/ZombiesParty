@@ -1,13 +1,13 @@
 import { ammoGun, VEHICLES } from '../sim/constants';
 import { type Bus, sound } from './audio';
-import { CHALLENGE_ORDER, CHALLENGES, RAID } from '../sim/constants';
+import { RAID } from '../sim/constants';
 import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
-import { type BaseDef, PLACE_LABEL } from '../sim/map';
+import { PLACE_LABEL } from '../sim/map';
 import { bagCount } from '../sim/items';
 import { RAID_EVENTS } from '../sim/missions';
 import { storyLine, storyZone } from './zones-ui';
 import { ZONES } from '../sim/zones';
-import { type BuildKind, type MeleeItem, type PlayerState, type Supply, SUPPLY_ORDER, type WeaponId } from '../sim/types';
+import { type BuildKind, type MeleeItem, type PlayerState, type Supply, SUPPLY_ORDER } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
 import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
 import { showBase, storageCap } from './base-ui';
@@ -121,20 +121,9 @@ export class Hud {
     if (controls) $('pause-hint').before(controls.cloneNode(true));
   }
 
-  /**
-   * Menú principal: dificultad, modo y arma extra arriba; las bases debajo (las cerradas
-   * dicen cómo se abren); y los logros con los récords.
-   */
-  showMenu(
-    bases: BaseDef[],
-    progress: Progress,
-    onFocus: (id: string) => void,
-    onChoose: (id: string, options: GameOptions) => void,
-    onRaid: (options: GameOptions) => void,
-    onHome?: () => void,
-  ): void {
-    const again = () => this.showMenu(bases, progress, onFocus, onChoose, onRaid, onHome);
-    const raid = progress.mode === 'raid';
+  /** Menú principal: dificultad y personaje arriba; salir a saquear, la base y el almacén debajo; y los logros. */
+  showMenu(progress: Progress, onRaid: (options: GameOptions) => void, onHome?: () => void): void {
+    const again = () => this.showMenu(progress, onRaid, onHome);
     $('end').hidden = true;
     $('pause').hidden = true;
     $('hud').hidden = true;
@@ -150,45 +139,13 @@ export class Hud {
     };
     const tagline = () => {
       const easy = opts.difficulty === 'easy' ? ' En fácil no se ganan logros ni puntos de mejora.' : '';
-      if (raid) {
-        $('menu-tagline').textContent = `Sal a saquear y vuelve con vida. Tienes ${RAID.duration / 60} minutos antes de que llegue la horda: llega a una salida a tiempo o perderás todo lo que lleves.${easy}`;
-        return;
-      }
-      $('menu-tagline').textContent = `Elige dónde montar la base. Tendrás ${DIFFICULTY[opts.difficulty].prepTime} segundos entre oleadas para saquear el pueblo y fortificarte.${easy}`;
+      $('menu-tagline').textContent = `Sal a saquear y vuelve con vida. Tienes ${RAID.duration / 60} minutos antes de que llegue la horda: llega a una salida a tiempo o perderás todo lo que lleves.${easy}`;
     };
     tagline();
 
     // Opciones: grupos de botones; lo cerrado sale con candado y dice cómo se abre.
     const box = $('menu-opts');
     box.replaceChildren();
-    // Juego: salida (extracción) o asedio (las oleadas de siempre).
-    const modeRow = document.createElement('div');
-    modeRow.className = 'opt-group';
-    modeRow.setAttribute('role', 'group');
-    modeRow.setAttribute('aria-label', 'Juego');
-    const mt = document.createElement('span');
-    mt.className = 'opt-title';
-    mt.textContent = 'Juego';
-    modeRow.append(mt);
-    for (const [value, label] of [
-      ['raid', 'Salida'],
-      ['siege', 'Asedio'],
-    ] as const) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'opt';
-      b.textContent = label;
-      b.setAttribute('aria-pressed', String(progress.mode === value));
-      b.addEventListener('click', () => {
-        if (progress.mode === value) return;
-        progress.mode = value;
-        saveProgress(progress);
-        again();
-        box.querySelector<HTMLButtonElement>(`[aria-label="Juego"] button:nth-of-type(${value === 'raid' ? 1 : 2})`)?.focus();
-      });
-      modeRow.append(b);
-    }
-    box.append(modeRow);
     const group = <T extends string>(
       title: string,
       kind: UnlockKind,
@@ -238,16 +195,6 @@ export class Hud {
       () => opts.difficulty,
       (v) => (opts.difficulty = v),
     );
-    if (!raid) group<'normal' | 'endless'>(
-      'Modo',
-      'mode',
-      [
-        { value: 'normal', label: `${FINAL_WAVE} oleadas` },
-        { value: 'endless', label: 'Infinito' },
-      ],
-      () => (opts.endless ? 'endless' : 'normal'),
-      (v) => (opts.endless = v === 'endless'),
-    );
     // Personaje elegido, con su figura; «Cambiar» abre la pantalla de personaje.
     const charRow = document.createElement('div');
     charRow.className = 'opt-group char-row';
@@ -273,48 +220,9 @@ export class Hud {
     charRow.append(ct, mini, cinfo, change);
     box.append(charRow);
 
-    const weapons: WeaponId[] = ['shotgun', 'rifle', 'axe', 'machete'];
-    if (!raid) group<WeaponId | 'none'>(
-      'Arma extra',
-      'weapon',
-      [{ value: 'none', label: 'Ninguna' }, ...weapons.map((w) => ({ value: w, label: unlockOf('weapon', w)!.label }))],
-      () => opts.extraWeapon ?? 'none',
-      (v) => (opts.extraWeapon = v === 'none' ? null : v),
-    );
-
-    // Desafíos: se encienden y apagan uno a uno (se pueden combinar).
-    const chRow = document.createElement('div');
-    chRow.className = 'opt-group';
-    chRow.setAttribute('role', 'group');
-    chRow.setAttribute('aria-label', 'Desafíos');
-    const cht = document.createElement('span');
-    cht.className = 'opt-title';
-    cht.textContent = 'Desafíos';
-    chRow.append(cht);
-    for (const c of CHALLENGE_ORDER) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'opt';
-      const open = isUnlocked(progress, 'challenge', c);
-      b.textContent = open ? CHALLENGES[c].label : `🔒 ${CHALLENGES[c].label}`;
-      b.title = open ? CHALLENGES[c].desc : (unlockOf('challenge', c)?.how ?? '');
-      b.setAttribute('aria-pressed', String(opts.challenges.includes(c)));
-      if (!open) {
-        b.disabled = true;
-        b.setAttribute('aria-label', `${CHALLENGES[c].label}: bloqueado. ${b.title}`);
-      }
-      b.addEventListener('click', () => {
-        opts.challenges = opts.challenges.includes(c) ? opts.challenges.filter((x) => x !== c) : [...opts.challenges, c];
-        b.setAttribute('aria-pressed', String(opts.challenges.includes(c)));
-        save();
-      });
-      chRow.append(b);
-    }
-    if (!raid) box.append(chRow);
-
     const list = $('base-list');
     list.replaceChildren();
-    if (raid) {
+    {
       // Zonas (por ahora, el pueblo) y el almacén de la base.
       const card = document.createElement('button');
       card.type = 'button';
@@ -374,44 +282,7 @@ export class Hud {
       });
       list.append(card, base, stash, skillCard(progress));
     }
-    for (const b of raid ? [] : bases) {
-      const open = isUnlocked(progress, 'base', b.id);
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'base-card';
-      const h = document.createElement('h2');
-      h.textContent = open ? b.name : `🔒 ${b.name}`;
-      const ul = document.createElement('ul');
-      for (const p of b.pros) ul.append(li(p, 'pro'));
-      for (const c of b.cons) ul.append(li(c, 'con'));
-      const best = progress.bestWave[b.id] ?? 0;
-      const endless = progress.bestEndless[b.id] ?? 0;
-      const challenge = progress.bestChallenge[b.id] ?? 0;
-      const rec = document.createElement('p');
-      rec.className = 'record';
-      const parts = [best ? `oleada ${best}` : '', endless ? `infinito, oleada ${endless}` : '', challenge ? `con desafíos, oleada ${challenge}` : ''].filter(Boolean);
-      rec.textContent = parts.length ? `Récord: ${parts.join(' · ')}` : 'Sin récord todavía';
-      const go = document.createElement('span');
-      go.className = 'go';
-      go.textContent = open ? 'Montar la base aquí ▸' : (unlockOf('base', b.id)?.how ?? 'Bloqueada');
-      card.append(h, ul, rec, go);
-      card.addEventListener('mouseenter', () => onFocus(b.id));
-      card.addEventListener('focus', () => onFocus(b.id));
-      if (open) {
-        card.addEventListener('click', () => {
-          card.blur();
-          progress.lastBase = b.id;
-          save();
-          onChoose(b.id, { ...opts });
-        });
-      } else {
-        card.classList.add('locked');
-        card.setAttribute('aria-disabled', 'true');
-      }
-      list.append(card);
-    }
-
-    // Logros y récords.
+    // Logros.
     const ach = $('ach-list');
     ach.replaceChildren();
     const done = achievements().filter((u) => u.done(progress)).length;
@@ -423,8 +294,7 @@ export class Hud {
       ul.append(item);
     }
     const tot = document.createElement('p');
-    const wins = Object.values(progress.wins).reduce((a, b) => a + (b ?? 0), 0);
-    tot.textContent = `Zombies eliminados en total: ${progress.kills} · Partidas ganadas: ${wins}`;
+    tot.textContent = `Zombies eliminados en total: ${progress.kills} · Salidas de las que has vuelto: ${progress.raids.extracted} · Asaltos aguantados: ${progress.assault.done}`;
     ach.append(ul, tot);
   }
 
@@ -639,34 +509,17 @@ export class Hud {
     btn.focus();
   }
 
-  /** Menú de pausa. Reiniciar y salir piden un segundo clic para no perder la partida sin querer. */
-  showPause(actions: { resume: () => void; restart: () => void; menu: () => void }): void {
+  /** Menú de pausa. Salir pide un segundo clic para no perder la partida sin querer. */
+  showPause(actions: { resume: () => void; menu: () => void }): void {
     $('pause').hidden = false;
     $('banner').classList.remove('show');
     $<HTMLButtonElement>('pause-resume').onclick = actions.resume;
-    confirmButton($<HTMLButtonElement>('pause-restart'), 'Reiniciar partida', actions.restart);
     confirmButton($<HTMLButtonElement>('pause-menu'), 'Salir al menú', actions.menu);
     $('pause-resume').focus();
   }
 
   hidePause(): void {
     $('pause').hidden = true;
-  }
-
-  /** Fin de la partida: resultado, récord de la base y lo que se acaba de desbloquear. */
-  showEnd(won: boolean, wave: number, kills: number, endless: boolean, record: number, newRecord: boolean, unlocked: string[], onRestart: () => void): void {
-    $('end-title').textContent = won ? '¡Habéis sobrevivido!' : 'Te han devorado';
-    const rec = newRecord ? ' ¡Nuevo récord!' : ` Récord: ${record}.`;
-    $('end-text').textContent = won
-      ? `Llegó el rescate tras ${FINAL_WAVE} oleadas. Zombies eliminados: ${kills}.`
-      : `Aguantaste hasta la oleada ${wave}${endless ? ' (infinito)' : ''}. Zombies eliminados: ${kills}.${rec}`;
-    const ul = $('end-unlocks');
-    ul.replaceChildren(...unlocked.map((u) => li(`¡Desbloqueado! ${u}`, 'unlock')));
-    ul.hidden = unlocked.length === 0;
-    $('end').hidden = false;
-    const btn = $<HTMLButtonElement>('restart');
-    btn.onclick = () => onRestart();
-    btn.focus();
   }
 
   /** Fin de una salida: si has vuelto, lo que traes; si no, lo que has perdido. */

@@ -414,6 +414,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 90. **Soldados de la base militar:** ahora son zombis normales con chaleco (se ven azulados). ¿Les dibujo casco y uniforme?
 91. **Después de la historia:** al acabar la base militar, ¿qué? ¿Un final con créditos, un modo «infinito» con zonas más duras, o seguir con contenido (mejoras de armas, jefes)?
 
+105. **Fuera el modo asedio (decidido):** el menú ya no tiene «Juego: Salida / Asedio»; solo se sale a saquear. Sus desbloqueos pasan a metas de las salidas: difícil (aguanta un asalto), atleta (vuelve de 15 salidas), médica (rescata a un superviviente), gafas (10 salidas), camuflaje (30 salidas), camiseta remendada (3 asaltos), dorada (5 asaltos), parche (3 rescatados), casco vikingo (nivel 10), casco de minero (historia del pueblo) y corona de calavera (historia de todas las zonas). Lo ya ganado en el asedio se respeta. Se quitan las bases del asedio, el modo infinito, el arma extra, los desafíos, «Conducir» (solo se conducía en el asedio) y «Reiniciar partida» de la pausa. El asalto a la base ahora suma sus bajas y avisa de lo desbloqueado. El motor de oleadas sigue dentro porque las pruebas lo usan como campo de pruebas.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

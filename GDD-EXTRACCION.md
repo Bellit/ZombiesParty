@@ -27,7 +27,7 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 
 ## Fase A: cómo quedó
 
-- **Menú:** «Juego: Salida / Asedio». El asedio es el juego de oleadas de antes, hasta que lo sustituyan los asaltos (fase F). En «Salida» se elige zona (el pueblo) y se ve el almacén de la base.
+- **Menú:** dificultad, personaje, salir a saquear (se elige zona en el mapa), la base y el almacén. El asedio (las oleadas de antes) se quitó: lo sustituyen los asaltos a la base (ver REVISAR 105).
 - **Duración:** 7 minutos hasta la horda. Anochece en el último minuto.
 - **Entrada:** por una de las cuatro carreteras, al azar.
 - **Salidas:** las dos de los bordes más lejanas de la entrada, y un coche cerca del cruce que sale con 2 de gasolina. Para salir, 5 segundos dentro del círculo verde. Salen en el minimapa y abajo se dice cuál queda más cerca.
