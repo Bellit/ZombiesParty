@@ -25,3 +25,108 @@ export function make(scene: Phaser.Scene, key: string, w: number, h: number, dra
   g.generateTexture(key, w, h);
   g.destroy();
 }
+
+/**
+ * Doble resolución: los personajes, zombis, armas en la mano y mochilas se dibujan al doble
+ * de píxeles y se muestran a la mitad de tamaño (setScale(1 / HI)), así caben más detalles
+ * en pantallas grandes sin cambiar lo que ocupan en el mundo.
+ */
+export const HI = 2;
+
+/** Texturas a doble resolución (para elegir su filtro según el zoom). */
+const HI_KEYS = new Set<string>();
+
+/**
+ * Dibuja una textura a doble resolución. Con legacy, el dibujo usa las coordenadas de
+ * siempre (se amplía ×2; los detalles finos van en medios píxeles: dot). Sin legacy, el
+ * dibujo ya viene en coordenadas dobles. w y h son el tamaño de siempre.
+ */
+export function makeHi(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void, legacy = true): void {
+  const g = scene.add.graphics();
+  if (legacy) g.setScale(HI);
+  draw(g);
+  g.generateTexture(key, w * HI, h * HI);
+  g.destroy();
+  const tex = scene.textures.get(key) as Phaser.Textures.CanvasTexture;
+  if (tex.getContext) {
+    refine(tex.getContext(), w * HI, h * HI);
+    tex.refresh();
+  }
+  markHi(scene, key);
+}
+
+/** Un píxel fino (medio píxel de los de siempre) para los detalles. */
+export function dot(g: G, x: number, y: number, color: number, w = 0.5, h = 0.5): void {
+  px(g, x, y, w, h, color);
+}
+
+export function markHi(scene: Phaser.Scene, key: string): void {
+  HI_KEYS.add(key);
+  applyFilter(scene, key);
+}
+
+let hiZoom = 2;
+
+function applyFilter(scene: Phaser.Scene, key: string): void {
+  // A escala entera (zoom 2 o 4) se ven nítidas; si no, suavizadas para que no se coman píxeles.
+  const eff = hiZoom / HI;
+  const crisp = Math.abs(eff - Math.round(eff)) < 0.01 && eff >= 1;
+  scene.textures.get(key).setFilter(crisp ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
+}
+
+/** Al cambiar el zoom de la cámara. */
+export function hiFilter(scene: Phaser.Scene, zoom: number): void {
+  hiZoom = zoom;
+  for (const k of HI_KEYS) if (scene.textures.exists(k)) applyFilter(scene, k);
+}
+
+/**
+ * Acabado a doble resolución: esquinas del contorno redondeadas, un filo de luz arriba y a la
+ * izquierda de cada zona de color, sombra abajo y a la derecha, y un grano muy suave de tela.
+ */
+export function refine(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const src = new Uint8ClampedArray(d);
+  const OR = (OUTLINE >> 16) & 255;
+  const OG = (OUTLINE >> 8) & 255;
+  const OB = OUTLINE & 255;
+  const at = (x: number, y: number) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : (y * w + x) * 4);
+  const empty = (x: number, y: number) => {
+    const i = at(x, y);
+    return i < 0 || src[i + 3] < 8;
+  };
+  const out = (x: number, y: number) => {
+    const i = at(x, y);
+    return i >= 0 && src[i + 3] >= 8 && src[i] === OR && src[i + 1] === OG && src[i + 2] === OB;
+  };
+  const edge = (x: number, y: number) => empty(x, y) || out(x, y);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (src[i + 3] < 8) continue;
+      if (out(x, y)) {
+        // Esquina exterior: fuera el píxel de la punta.
+        const corner =
+          (empty(x - 1, y) && empty(x, y - 1) && empty(x - 1, y - 1)) ||
+          (empty(x + 1, y) && empty(x, y - 1) && empty(x + 1, y - 1)) ||
+          (empty(x - 1, y) && empty(x, y + 1) && empty(x - 1, y + 1)) ||
+          (empty(x + 1, y) && empty(x, y + 1) && empty(x + 1, y + 1));
+        if (corner) d[i + 3] = 0;
+        continue;
+      }
+      let f = 1;
+      if (edge(x, y - 1)) f *= 1.14;
+      else if (edge(x - 1, y)) f *= 1.06;
+      if (edge(x, y + 1)) f *= 0.84;
+      else if (edge(x + 1, y)) f *= 0.93;
+      // Grano: un patrón fijo (no cambia entre fotogramas), apenas visible.
+      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      f *= 1 + ((n % 5) - 2) * 0.012;
+      d[i] = Math.min(255, src[i] * f);
+      d[i + 1] = Math.min(255, src[i + 1] * f);
+      d[i + 2] = Math.min(255, src[i + 2] * f);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}

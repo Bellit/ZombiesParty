@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { ZombieKind } from '../sim/types';
-import { type G, make, OUTLINE, px, shade } from './pixel';
+import { dot, type G, makeHi, OUTLINE, px, shade } from './pixel';
 
 /**
  * Dibujos de los zombies: el normal, el corredor y el escupidor comparten
@@ -46,19 +46,19 @@ const CAMO = { base: 0x5a6b3a, dark: 0x3f4a28, light: 0x7a8550, pants: 0x4a5530,
 
 export function generateZombieTextures(scene: Phaser.Scene): void {
   for (let f = 0; f < 2; f++) {
-    make(scene, zombieKey('walker', f), 26, 42, (g) => drawBasic(g, f, LOOK.walker));
-    make(scene, zombieKey('runner', f), 26, 42, (g) => drawRunner(g, f));
-    make(scene, zombieKey('spitter', f), 26, 42, (g) => drawSpitter(g, f));
-    make(scene, zombieKey('exploder', f), 28, 42, (g) => drawExploder(g, f));
-    make(scene, zombieKey('screamer', f), 26, 42, (g) => drawScreamer(g, f));
-    make(scene, zombieKey('doctor', f), 38, 52, (g) => drawDoctor(g, f));
-    make(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
-    make(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
+    makeHi(scene, zombieKey('walker', f), 26, 42, (g) => drawBasic(g, f, LOOK.walker));
+    makeHi(scene, zombieKey('runner', f), 26, 42, (g) => drawRunner(g, f));
+    makeHi(scene, zombieKey('spitter', f), 26, 42, (g) => drawSpitter(g, f));
+    makeHi(scene, zombieKey('exploder', f), 28, 42, (g) => drawExploder(g, f));
+    makeHi(scene, zombieKey('screamer', f), 26, 42, (g) => drawScreamer(g, f));
+    makeHi(scene, zombieKey('doctor', f), 38, 52, (g) => drawDoctor(g, f));
+    makeHi(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
+    makeHi(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
     // Soldados de la base militar.
-    make(scene, zombieKey('walker', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.walker.skin, LOOK.walker.eye));
-    make(scene, zombieKey('runner', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.runner.skin, LOOK.runner.eye));
-    make(scene, zombieKey('brute', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0x6f9a52, false));
-    make(scene, zombieKey('boss', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0xa87a5a, true));
+    makeHi(scene, zombieKey('walker', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.walker.skin, LOOK.walker.eye));
+    makeHi(scene, zombieKey('runner', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.runner.skin, LOOK.runner.eye));
+    makeHi(scene, zombieKey('brute', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0x6f9a52, false));
+    makeHi(scene, zombieKey('boss', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0xa87a5a, true));
   }
 }
 
@@ -129,12 +129,65 @@ function drawBasic(g: G, frame: number, c: Palette): void {
   px(g, 18, 20, 7, 2, skinDark);
   px(g, 6, 4, 10, 13, c.skin);
   px(g, 6, 4, 10, 2, skinDark);
+  // Cuencas hundidas y ceño (a medio píxel), luego los ojos.
+  const skinDeep = shade(c.skin, 0.58);
+  dot(g, 10.5, 8.5, skinDeep, 3, 3);
+  dot(g, 13.5, 8.5, skinDeep, 3, 3);
+  dot(g, 10, 7.5, shade(c.skin, 0.5), 6.5, 0.5);
   px(g, 11, 9, 2, 2, c.eye);
   px(g, 14, 9, 2, 2, c.eye);
   px(g, 10, 13, 6, 2, OUTLINE);
   px(g, 11, 13, 1, 1, 0xf2efe4);
   px(g, 14, 13, 1, 1, 0xf2efe4);
   px(g, 7, 6, 2, 3, skinDark);
+  // Oreja, nariz, mejilla hundida, mandíbula y mechones sueltos.
+  dot(g, 7.5, 9.5, skinDark, 1.5, 3);
+  dot(g, 8, 10, c.skin, 0.5, 2);
+  dot(g, 16, 11, skinDeep, 0.5, 1);
+  dot(g, 14, 11.5, skinDark, 1.5, 1);
+  dot(g, 10, 15, shade(c.skin, 0.7), 6, 0.5);
+  for (const [hx, hy, hw] of [[6.5, 3.5, 1.5], [9, 3, 1], [12.5, 3.5, 2], [15, 3, 0.5]] as const) dot(g, hx, hy, 0x3a3028, hw, 1);
+  // Cuello de la camisa y mangas rotas en los brazos estirados.
+  dot(g, 8, 17, shirtDark, 6, 0.5);
+  dot(g, 10, 17, c.skin, 2, 1);
+  px(g, 18, 18, 2.5, 4, c.shirt);
+  dot(g, 18, 21.5, shirtDark, 2.5, 0.5);
+  dot(g, 20.5, 18.5, c.shirt, 0.5, 1);
+  dot(g, 20.5, 20.5, c.shirt, 0.5, 0.5);
+  // Pliegues.
+  dot(g, 7, 21, shirtDark, 0.5, 3);
+  dot(g, 15.5, 19, shirtDark, 0.5, 4);
+  // Zapatos y agujeros en el pantalón.
+  for (const [lx, L] of [[6, legA], [13, legB]] as const) {
+    px(g, lx, 38 - L, 3, 1, 0x3a2e26);
+    dot(g, lx + 3, 38.5 - L, 0x3a2e26, 0.5, 0.5);
+    dot(g, lx, 38 - L, 0x5a4a3e, 1.5, 0.5);
+  }
+  dot(g, 6.5, 33 - legA / 2, c.skin, 1.5, 1);
+  dot(g, 14, 34.5 - legB / 2, skinDark, 1, 0.5);
+  // Detalles finos (a doble resolución): pupilas y brillo, dientes, manchas, dedos, roturas y sangre.
+  const eyeDark = shade(c.eye, 0.5);
+  for (const ex of [11, 14]) {
+    dot(g, ex + 0.5, 9.5, eyeDark, 1, 1);
+    dot(g, ex, 9, 0xffffff);
+  }
+  dot(g, 12.5, 13, 0xd8d4c4);
+  dot(g, 15, 13.5, 0xb8b4a4);
+  dot(g, 10.5, 14, 0x5a1a1a, 4, 0.5);
+  dot(g, 7.5, 10.5, skinDark, 1, 1);
+  dot(g, 14.5, 6, skinDark, 1.5, 0.5);
+  dot(g, 9, 15.5, shade(c.skin, 0.65), 1, 0.5);
+  dot(g, 12, 5, shade(c.skin, 1.15), 3, 0.5);
+  // Dedos de las manos estiradas.
+  dot(g, 23, 19.5, skinDark, 2, 0.5);
+  dot(g, 23.5, 20.5, shade(c.skin, 0.6), 1.5, 0.5);
+  dot(g, 18, 18, shade(c.skin, 1.15), 5, 0.5);
+  // Camisa: bajo deshilachado, costura y sangre.
+  for (const x of [4.5, 7, 10.5, 13, 16.5]) dot(g, x, 29.5, x % 2 ? skinDark : OUTLINE, 1, 0.5);
+  dot(g, 10.5, 17, shirtDark, 0.5, 9);
+  dot(g, 15, 18, 0x8a2a2a, 0.5, 2);
+  dot(g, 14.5, 20, 0x8a2a2a, 1, 0.5);
+  dot(g, 6, 20.5, shade(c.shirt, 1.18), 2, 0.5);
 }
 
 /** Corredor: camiseta de deporte con raya y pelo de punta. */
@@ -243,4 +296,21 @@ function drawBrute(g: G, frame: number, skin: number, pants: number): void {
   px(g, 15, 10, 7, 2, OUTLINE);
   px(g, 16, 10, 1, 1, 0xf2efe4);
   px(g, 20, 10, 1, 1, 0xf2efe4);
+  // Detalles finos: brillo en los ojos, dientes, músculos, venas y puntos de sutura.
+  dot(g, 15, 7, 0xffd0c0);
+  dot(g, 20, 7, 0xffd0c0);
+  dot(g, 18, 10.5, 0xd8d4c4, 1, 0.5);
+  dot(g, 10, 17.5, shade(skin, 1.18), 6, 0.5);
+  dot(g, 19, 17.5, shade(skin, 1.18), 6, 0.5);
+  dot(g, 13, 23, dark, 0.5, 4);
+  dot(g, 22.5, 23, dark, 0.5, 4);
+  dot(g, 2, 17, shade(skin, 1.15), 0.5, 12);
+  dot(g, 32, 17, shade(skin, 1.15), 0.5, 12);
+  dot(g, 3.5, 22, shade(skin, 0.6), 0.5, 3);
+  dot(g, 34, 20, shade(skin, 0.6), 0.5, 4);
+  for (let k = 0; k < 4; k++) dot(g, 7.5 + k, 25.5, OUTLINE, 0.5, 0.5);
+  dot(g, 7.5, 25, OUTLINE, 3.5, 0.5);
+  for (const x of [1.5, 3, 4.5]) dot(g, x, 33.5, shade(skin, 0.7), 0.5, 0.5);
+  for (const x of [31.5, 33, 34.5, 36]) dot(g, x, 33.5, shade(skin, 0.7), 0.5, 0.5);
+  dot(g, 24, 29.5, 0xc9a64a, 2, 1);
 }

@@ -29,6 +29,7 @@ import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
+import { HI, hiFilter } from './pixel';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
@@ -695,8 +696,10 @@ export class GameScene extends Phaser.Scene {
     const pad = 160;
     cam.setBounds(-H * (TILE_W / 2) - pad, -pad, (W + H) * (TILE_W / 2) + pad * 2, (W + H) * (TILE_H / 2) + pad * 2);
     cam.setZoom(this.zoomFor());
+    hiFilter(this, cam.zoom);
     const onResize = () => {
       cam.setZoom(this.zoomFor());
+      hiFilter(this, cam.zoom);
     };
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => this.scale.off('resize', onResize));
@@ -1901,8 +1904,9 @@ export class GameScene extends Phaser.Scene {
   private makeActor(texture: string, withGun: boolean): ActorView {
     return {
       shadow: this.add.image(0, 0, 'shadow'),
-      body: this.add.image(0, 0, texture).setOrigin(0.5, 1),
-      gun: withGun ? this.add.image(0, 0, 'gun').setOrigin(0.15, 0.5) : undefined,
+      // Cuerpos y lo que llevan en la mano van a doble resolución: se muestran a la mitad.
+      body: this.add.image(0, 0, texture).setOrigin(0.5, 1).setScale(1 / HI),
+      gun: withGun ? this.add.image(0, 0, 'gun').setOrigin(0.15, 0.5).setScale(1 / HI) : undefined,
     };
   }
 
@@ -1913,7 +1917,7 @@ export class GameScene extends Phaser.Scene {
         const keys = playerTextures(this, p.look);
         v = this.makeActor(keys.walk[0], true);
         v.keys = keys;
-        v.bag = this.add.image(0, 0, '__DEFAULT').setVisible(false);
+        v.bag = this.add.image(0, 0, '__DEFAULT').setVisible(false).setScale(1 / HI);
         this.players.set(p.id, v);
       }
       const s = this.scr(p.x, p.y, p.level);
@@ -2120,7 +2124,7 @@ export class GameScene extends Phaser.Scene {
       if (!v) {
         v = this.makeActor(zombieKey(z.kind, 0, mil), false);
         const scale = ZOMBIE_SCALE[z.kind];
-        v.body.setScale(scale);
+        v.body.setScale(scale / HI);
         v.shadow.setScale((z.r / 0.3) * Math.max(1, scale * 0.8));
         this.zombieViews.set(z.id, v);
       }
