@@ -1,3 +1,4 @@
+import type { SurvivorId } from '../sim/survivors';
 import type { ZoneId } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
 import type { Skills } from '../sim/skills';
@@ -56,6 +57,8 @@ export interface Progress {
   /** Experiencia total de las salidas y habilidades compradas con ella. */
   xp: number;
   skills: Skills;
+  /** Supervivientes rescatados (viven en los barracones). */
+  survivors: SurvivorId[];
   /** Nivel de cada edificio de la base. */
   base: BaseLevels;
   /** Lo aportado para el siguiente nivel de cada edificio. */
@@ -313,7 +316,14 @@ function migrateStash(old: Record<string, unknown> | undefined): Stash {
       if (items[from]) items[to] = (items[to] ?? 0) + items[from];
       delete items[from];
     }
-    return { items: items as Stash['items'], gear: [...(o.gear ?? [])], blueprints: [...(o.blueprints ?? [])], plans: [...(o.plans ?? [])] };
+    return {
+      items: items as Stash['items'],
+      gear: [...(o.gear ?? [])],
+      blueprints: [...(o.blueprints ?? [])],
+      plans: [...(o.plans ?? [])],
+      // Cómo lo tenía colocado el jugador (se ajusta solo a lo que hay).
+      ...(o.grid ? { grid: o.grid.map((c) => (c ? { ...c } : null)) } : {}),
+    };
   }
   const res = (old.res ?? {}) as Partial<Record<Resource, number>>;
   for (const [r, n] of Object.entries(res) as [Resource, number][]) stashAdd(s, { id: r, n });
@@ -356,6 +366,7 @@ function empty(): Progress {
     pile: [],
     story: {},
     zones: [],
+    survivors: [],
     mode: 'raid',
     options: { ...DEFAULT_OPTIONS },
   };

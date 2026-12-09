@@ -10,14 +10,16 @@
  * - hunt: un zombi más duro de lo normal ronda un sitio; cuenta al matarlo.
  * - kills: matar N zombis (de un tipo o de cualquiera).
  * - searches: rebuscar N cosas de un tipo.
+ * - rescue: llegar hasta un superviviente encerrado, que te siga (E) y sacarlo por una salida.
  *
  * El premio (experiencia al momento y objetos al volver) solo cuenta si vuelves con vida.
  */
 import type { ItemStack, QuestId } from './items';
 import type { PlaceId } from './map';
+import type { SurvivorId } from './survivors';
 import type { LootKind, ZombieKind } from './types';
 
-export type MissionKind = 'fetch' | 'reach' | 'hunt' | 'kills' | 'searches';
+export type MissionKind = 'fetch' | 'reach' | 'hunt' | 'kills' | 'searches' | 'rescue';
 
 export interface MissionDef {
   id: string;
@@ -36,6 +38,8 @@ export interface MissionDef {
   /** kills: tipo de zombi ('any' = cualquiera). searches: qué rebuscar. */
   target?: ZombieKind | 'any' | LootKind;
   n?: number;
+  /** rescue: a quién hay que sacar de la zona. */
+  survivor?: SurvivorId;
   reward: { xp: number; items: ItemStack[] };
   /** Historia: lo que se descubre al cumplirla. */
   after?: string;

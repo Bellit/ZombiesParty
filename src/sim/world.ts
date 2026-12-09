@@ -20,6 +20,7 @@ import {
   STARTING_BUILDS,
   FIRE_TRAP,
   SEARCH_REACH,
+  ESCORT,
   CHEST_WEAPON_CHANCE,
   GUN_ORDER,
   GUNS,
@@ -42,6 +43,7 @@ import {
 } from './constants';
 import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId } from './missions';
 import { type ZoneDef, type ZoneId, ZONES } from './zones';
+import { rescueMission, SURVIVORS, type SurvivorId } from './survivors';
 import {
   ARMOR,
   CONSUMABLE,
@@ -94,6 +96,7 @@ import {
   type SpitState,
   type ZombieKind,
   type ZombieState,
+  type EscortState,
   type KillSource,
   type VehicleKind,
   type VehicleState,
@@ -185,6 +188,8 @@ export class World {
   private huntTimer = 0;
   /** Misiones de esta salida (la de la historia, la primera si la hay). */
   missions: MissionState[] = [];
+  /** Supervivientes de la salida (encerrados, siguiéndote o ya a salvo). */
+  escorts: EscortState[] = [];
   /** Zona de la salida en curso. */
   zone: ZoneDef = ZONES.pueblo;
   /** Evento al azar de esta salida, y dónde marcarlo (la caja del avión). */
@@ -220,7 +225,7 @@ export class World {
    * Empieza una salida al pueblo: entras por una carretera al azar, hay dos salidas en
    * bordes lejanos y un coche que sale con gasolina. Zombies sueltos por el mapa.
    */
-  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo'): void {
+  startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo', rescue: SurvivorId | null = null): void {
     this.zone = ZONES[zone];
     this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
     const r = this.map.raid;
@@ -261,14 +266,15 @@ export class World {
       this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), false);
     }
     this.events.push({ type: 'prepStarted', wave: 0 });
-    this.setupMissions(storyStep, entry);
+    this.setupMissions(storyStep, entry, rescue);
     this.setupEvent(entry);
   }
 
   // ---------------------------------------------------------------- misiones
 
-  private setupMissions(storyStep: number, entry: Vec): void {
+  private setupMissions(storyStep: number, entry: Vec, rescue: SurvivorId | null = null): void {
     this.missions = [];
+    this.escorts = [];
     const used = new Set<number>();
     const story = this.zone.story[storyStep];
     if (story) {
@@ -291,6 +297,16 @@ export class World {
       const [cell] = pick[Math.floor(this.rng.next() * pick.length)];
       used.add(cell);
       this.missions.push(this.newMission(def, false, cell));
+    }
+    // Un superviviente encerrado en algún sitio: su pista, como las demás, en algo que se rebusca.
+    if (rescue) {
+      const def = rescueMission(rescue);
+      const free = spots.filter(([i]) => !used.has(i) && !this.inPlace(i, def));
+      if (free.length > 0) {
+        const [cell] = free[Math.floor(this.rng.next() * free.length)];
+        used.add(cell);
+        this.missions.push(this.newMission(def, false, cell));
+      }
     }
   }
 
@@ -334,6 +350,7 @@ export class World {
         if (own) ms.mark = { x: (own.r.x0 + own.r.x1 + 1) / 2, y: (own.r.y0 + own.r.y1 + 1) / 2 };
       }
     }
+    if (def.kind === 'rescue' && def.survivor && place) this.spawnEscort(def.survivor, place.r, def.level ?? 0);
     if (def.guard && place) {
       // En su planta (los de arriba, en la planta de la misión) y en un sitio libre.
       const l = def.level ?? 0;
@@ -349,6 +366,114 @@ export class World {
       ms.guardId = this.spawnElite(s.x + 0.5, s.y + 0.5, def.guard, def.guardName ?? 'Zombi duro', free.length > 0 ? l : 0);
     }
     this.events.push({ type: 'missionFound', id: def.id, title: def.title, text: def.clue, story: ms.story });
+  }
+
+  /** El superviviente, encerrado en un sitio libre del rectángulo (lejos de las paredes si se puede). */
+  private spawnEscort(id: SurvivorId, r: { x0: number; y0: number; x1: number; y1: number }, l: number): void {
+    const free: Vec[] = [];
+    for (let y = r.y0 + 1; y < r.y1; y++) {
+      for (let x = r.x0 + 1; x < r.x1; x++) {
+        if (this.tileAt(x, y, l) === Tile.Floor && !this.blocks(x, y, l, 'zombie') && !this.objects.has(this.idx(x, y, l))) free.push({ x, y });
+      }
+    }
+    const s = free.length > 0 ? free[Math.floor(this.rng.next() * free.length)] : { x: Math.floor((r.x0 + r.x1) / 2), y: r.y1 + 1 };
+    this.escorts.push({
+      id: this.nextId++,
+      survivor: id,
+      x: s.x + 0.5,
+      y: s.y + 0.5,
+      level: free.length > 0 ? l : 0,
+      hp: ESCORT.hp,
+      maxHp: ESCORT.hp,
+      state: 'waiting',
+      leader: null,
+      trail: [],
+      moving: false,
+      hurtTimer: 0,
+      riding: false,
+    });
+  }
+
+  /** Superviviente que espera junto a ti (para que te siga con E). */
+  escortNear(p: PlayerState): EscortState | null {
+    return this.escorts.find((e) => e.state === 'waiting' && e.level === p.level && Math.hypot(e.x - p.x, e.y - p.y) < ESCORT.reach) ?? null;
+  }
+
+  /** Los que te siguen van por donde has pasado; si te subes a un coche, suben contigo. */
+  private updateEscorts(dt: number): void {
+    for (const e of this.escorts) {
+      e.hurtTimer = Math.max(0, e.hurtTimer - dt);
+      e.moving = false;
+      if (e.state !== 'following') continue;
+      const p = e.leader ? this.players.get(e.leader) : undefined;
+      if (!p || !p.alive) {
+        // Si muere quien lo llevaba, se queda quieto donde está.
+        e.state = 'waiting';
+        e.leader = null;
+        e.trail = [];
+        e.riding = false;
+        continue;
+      }
+      if (p.vehicle !== null) {
+        e.riding = true;
+        e.x = p.x;
+        e.y = p.y;
+        e.level = p.level;
+        e.trail = [];
+        continue;
+      }
+      if (e.riding) {
+        e.riding = false;
+        e.x = p.x;
+        e.y = p.y;
+        e.level = p.level;
+      }
+      const last = e.trail[e.trail.length - 1] ?? { x: e.x, y: e.y, l: e.level };
+      if (Math.hypot(p.x - last.x, p.y - last.y) > 0.45 || p.level !== last.l) e.trail.push({ x: p.x, y: p.y, l: p.level });
+      if (e.trail.length > 400) e.trail.splice(0, e.trail.length - 400);
+      if (p.level === e.level && Math.hypot(p.x - e.x, p.y - e.y) < ESCORT.keep) continue;
+      while (e.trail.length > 0 && Math.hypot(e.trail[0].x - e.x, e.trail[0].y - e.y) < 0.3) {
+        e.level = e.trail[0].l;
+        e.trail.shift();
+      }
+      const t = e.trail[0];
+      if (!t) continue;
+      const dx = t.x - e.x;
+      const dy = t.y - e.y;
+      const m = Math.hypot(dx, dy) || 1;
+      // Si se queda atrás, corre un poco más.
+      const speed = ESCORT.speed * (e.trail.length > 8 ? 1.25 : 1);
+      const step = Math.min(m, speed * dt);
+      e.x += (dx / m) * step;
+      e.y += (dy / m) * step;
+      e.moving = true;
+      if (m - step < 0.3) {
+        e.level = t.l;
+      }
+    }
+  }
+
+  private hurtEscort(e: EscortState, dmg: number): void {
+    if (e.state !== 'waiting' && e.state !== 'following') return;
+    e.hp -= dmg;
+    e.hurtTimer = 0.2;
+    this.events.push({ type: 'escortHurt', x: e.x, y: e.y, l: e.level });
+    if (e.hp <= 0) {
+      e.hp = 0;
+      e.state = 'dead';
+      this.events.push({ type: 'escortDied', name: SURVIVORS[e.survivor as SurvivorId].name, x: e.x, y: e.y, l: e.level });
+    }
+  }
+
+  /** El superviviente más cercano a un zombi en su planta. */
+  private nearestEscort(z: ZombieState): { e: EscortState; d: number } | null {
+    let best: { e: EscortState; d: number } | null = null;
+    for (const e of this.escorts) {
+      if ((e.state !== 'waiting' && e.state !== 'following') || e.riding || e.level !== z.level) continue;
+      const d = Math.hypot(e.x - z.x, e.y - z.y);
+      if (!best || d < best.d) best = { e, d };
+    }
+    return best;
   }
 
   private spawnElite(x: number, y: number, kind: ZombieState['kind'], name: string, level = 0): number {
@@ -675,6 +800,7 @@ export class World {
       }
     }
 
+    if (this.raid) this.updateEscorts(dt);
     this.updateZombies(dt);
     this.updateSpits(dt);
     this.updateGrenades(dt);
@@ -870,6 +996,15 @@ export class World {
         if (exit.fuel > 0) p.inventory.fuel -= exit.fuel;
         if (p.vehicle !== null) this.leaveVehicle(p);
         this.missionExtract(p);
+        // Los que te siguen y están cerca (o van en el coche) se salvan contigo.
+        for (const e of this.escorts) {
+          if (e.state !== 'following' || e.leader !== p.id) continue;
+          if (!e.riding && (e.level !== p.level || Math.hypot(e.x - p.x, e.y - p.y) > ESCORT.saveRange)) continue;
+          e.state = 'saved';
+          this.events.push({ type: 'rescued', survivor: e.survivor, name: SURVIVORS[e.survivor as SurvivorId].name });
+          const ms = this.missions.find((m) => m.def.kind === 'rescue' && m.def.survivor === e.survivor);
+          if (ms) this.completeMission(ms, p);
+        }
         this.gainXp(p, XP.extract);
         p.extracted = true;
         p.alive = false;
@@ -1650,6 +1785,16 @@ export class World {
       }
       return;
     }
+    // Un superviviente esperando a tu lado: te sigue.
+    const esc = this.raid ? this.escortNear(p) : null;
+    if (esc) {
+      esc.state = 'following';
+      esc.leader = p.id;
+      esc.trail = [];
+      p.searchLatch = true;
+      this.events.push({ type: 'escortJoin', name: SURVIVORS[esc.survivor as SurvivorId].name });
+      return;
+    }
     const target = this.searchTarget(p);
     if (target === null) return;
     const o = this.objects.get(target)!;
@@ -2164,6 +2309,15 @@ export class World {
             this.huntTimer = Math.min(this.huntTimer, 0.25);
           }
         }
+        // Un superviviente a la vista (encerrado o siguiéndote) también los atrae.
+        if (this.escorts.length > 0) {
+          const ne = this.nearestEscort(z);
+          if (ne && ne.d < ESCORT.seen && this.lineOfSight(z.level, z.x, z.y, ne.e.x, ne.e.y)) {
+            z.aggro = true;
+            z.lostT = 0;
+            z.hunt = false;
+          }
+        }
         if (!z.aggro && z.hunt) {
           this.huntMove(z, dt, slow);
           continue;
@@ -2229,6 +2383,35 @@ export class World {
           continue;
         }
         keepAway = true;
+      }
+
+      // Los supervivientes también son presa: si hay uno más cerca que tú, van a por él.
+      const near = this.raid && this.escorts.length > 0 ? this.nearestEscort(z) : null;
+      if (near && !keepAway && near.d < (p ? d : Infinity) && (z.aggro || z.hunt || near.d < 3)) {
+        const e = near.e;
+        if (near.d <= ZOMBIE.attackRange + ESCORT.radius + (z.r - 0.3)) {
+          z.vx = 0;
+          z.vy = 0;
+          z.attacking = true;
+          if (z.kind === 'exploder') {
+            this.explode(z);
+            continue;
+          }
+          if (z.attackCd === 0) {
+            z.attackCd = def.attackCooldown;
+            this.hurtEscort(e, def.damage);
+          }
+          continue;
+        }
+        if (near.d < 6 && this.lineOfSight(z.level, z.x, z.y, e.x, e.y)) {
+          const m = near.d || 1;
+          z.vx = ((e.x - z.x) / m) * z.speed * slow;
+          z.vy = ((e.y - z.y) / m) * z.speed * slow;
+          z.x += z.vx * dt;
+          z.y += z.vy * dt;
+          this.resolveCollision(z, z.r);
+          continue;
+        }
       }
 
       if (p && !keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3)) {

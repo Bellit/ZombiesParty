@@ -20,6 +20,7 @@ import { MELEE } from '../sim/constants';
 import { BAG_IDS, type BagId, bagInfo, bagNext, fullDur, ITEMS } from '../sim/items';
 import type { MeleeId, Resource } from '../sim/types';
 import { type Progress, saveProgress, stashAdd, stashRoom, stashTake, stashUsed } from './progress';
+import { BARRACKS_BEDS, SURVIVORS } from '../sim/survivors';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -143,6 +144,19 @@ export function showBase(progress: Progress, onBack: () => void, focus?: Buildin
       c.append(btn);
     } else {
       c.append(el('p', 'plot-next', 'Al máximo'));
+    }
+    // Barracones: quién vive aquí y qué hace por ti.
+    if (id === 'barracks') {
+      const beds = BARRACKS_BEDS[lv];
+      const folk = progress.survivors;
+      c.append(el('p', 'plot-next', `Camas: ${folk.length} / ${beds}${folk.length >= beds ? ' (llenos: amplíalos para rescatar a más)' : ''}`));
+      if (folk.length > 0) {
+        const ul = el('ul', 'plot-now');
+        for (const s of folk) ul.append(el('li', 'pro', `${SURVIVORS[s].name} (${SURVIVORS[s].job.toLowerCase()}): ${SURVIVORS[s].perk.toLowerCase()}`));
+        c.append(ul);
+      } else {
+        c.append(el('p', 'plot-about', (progress.story.hospital ?? 0) >= 3 ? 'Busca supervivientes en las zonas: sus pistas salen al rebuscar.' : 'Los rescates empiezan al terminar la historia del hospital.'));
+      }
     }
     // Taller de nivel 3: reparar armas cuerpo a cuerpo del almacén.
     if (id === 'workshop' && lv >= 3) {

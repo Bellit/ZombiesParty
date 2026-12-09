@@ -159,6 +159,14 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Supervivientes y barracones, cómo quedó (9-12-2026)
+
+- **Cuándo:** al terminar la historia del hospital, la doctora **Lucía Ferrer** se viene a la base y empiezan los rescates en todas las zonas.
+- **Rescatar:** en cada salida, si queda una cama libre y la zona tiene a alguien sin rescatar, una de las pistas escondidas es la suya («Unos golpes en la puerta de la iglesia…»). Al encontrarla, su sitio sale en el mapa. Está encerrado haciendo señas («¡ayuda!»); con <kbd>E</kbd> a su lado **te sigue**: va por donde has pasado (escaleras incluidas) y, si conduces, sube al coche. **Los zombis también van a por él** si lo ven (80 de vida, la lista de misiones la enseña). Si llega contigo a una salida (a menos de 8 casillas, o en el coche), se salva y se queda en la base; si muere, se pierde (puede volver a salir en otra salida). Si mueres tú, no se salva.
+- **Quiénes (8):** Lucía (médica, por la historia), Tomás (carpintero, iglesia del pueblo), Pablo (explorador, pisos del pueblo), Carmen (cocinera, casona de la granja), Ramón (mecánico, taller de camiones del polígono), el agente Ruiz (policía, calabozos), Andrés (armero, garaje de la policía) y Nuria (química, farmacia del hospital).
+- **Qué hacen (ayuda fija por oficio), cada vez que vuelves de una salida:** Lucía, 3 vendas; Tomás, 15 de madera; Pablo, 2 de gasolina y 6 de tela; Carmen, 2 latas y 2 frutas; Ramón, 4 de electrónica y 6 de metal; Ruiz, 30 balas; Nuria, 6 de químicos; Andrés repara un 25 % las armas cuerpo a cuerpo del almacén. Sale en el resumen al volver.
+- **Barracones:** edificio nuevo en la parcela de abajo junto al huerto. Sin construir, dos **tiendas de campaña** (2 camas); nivel 1 (250 madera, 80 tela) 4 camas; nivel 2 (500 madera, 100 metal, 150 tela) 6; nivel 3 (900 madera, 300 metal, 250 tela) 8. Con los barracones llenos no salen más rescates. Su tarjeta dice quién vive y qué hace. Los rescatados **pasean por el camino de la base** con su nombre y oficio encima.
+
 ## Nombre, letra y zombi chillón (9-12-2026)
 
 - **Nombre:** el juego pasa a llamarse **Scavenger Z** (el que rebusca entre los restos, con la Z de zombi). El guardado sigue siendo el mismo.
@@ -209,7 +217,7 @@ Cada uno en su parcela, con niveles 1–3:
 - **Experiencia y habilidades (hecha, 8-12-2026).** Subir de nivel y ganar habilidades: desmontar durante la salida (con ruido y menos material), abrir cajas haciendo menos ruido…
 - **C. Base principal (primera parte hecha, 8-12-2026: pantalla de la base con taller, zona médica y huerto).** Mapa de la base con parcelas, el taller y el almacén; guardar entre partidas.
 - **D. Fabricar (primera parte hecha, 8-12-2026: recetas del taller).** Recetas en el taller, la armería y la zona médica; huerto, cocina y granja.
-- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 hecha: mapa de zonas, granja, polígono, comisaría central y hospital).** Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después, fase aparte: supervivientes rescatados y barracones.
+- **E. Más zonas (E1 hecha, 9-12-2026: misiones, historia y eventos en el pueblo; E2 hecha: mapa de zonas, granja, polígono, comisaría central y hospital).** Antes: granja, polígono, comisaría y hospital, cada una con su mapa, sus zombis, su botín, su duración, sus misiones y su parte de la historia. Después: supervivientes rescatados y barracones (hecho, 9-12-2026).
 - **F. Asaltos a la base.** Horda cada pocas salidas, con las defensas de ahora.
 - **G. Multijugador.** Salas por código, base compartida.
 

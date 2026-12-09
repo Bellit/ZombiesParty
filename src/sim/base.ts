@@ -6,8 +6,8 @@
 import type { ItemId, PlanId } from './items';
 import type { Resource } from './types';
 
-export type BuildingId = 'workshop' | 'medbay' | 'garden' | 'armory' | 'storage';
-export const BUILDING_ORDER: BuildingId[] = ['workshop', 'storage', 'medbay', 'garden', 'armory'];
+export type BuildingId = 'workshop' | 'medbay' | 'garden' | 'armory' | 'storage' | 'barracks';
+export const BUILDING_ORDER: BuildingId[] = ['workshop', 'storage', 'medbay', 'garden', 'armory', 'barracks'];
 export const BUILDING_MAX = 3;
 
 export type Cost = Partial<Record<Resource, number>>;
@@ -68,6 +68,15 @@ export const BUILDINGS: Record<BuildingId, { label: string; about: string; level
       },
     ],
   },
+  barracks: {
+    label: 'Barracones',
+    about: 'Camas para los supervivientes que rescates. Sin construir caben 2, en tiendas de campaña.',
+    levels: [
+      { cost: { wood: 250, cloth: 80 }, text: '4 camas para supervivientes' },
+      { cost: { wood: 500, metal: 100, cloth: 150 }, text: '6 camas para supervivientes' },
+      { cost: { wood: 900, metal: 300, cloth: 250 }, text: '8 camas para supervivientes' },
+    ],
+  },
   armory: {
     label: 'Armería',
     about: 'Munición, granadas, ropa de protección y armas de los planos que encuentres.',
@@ -83,7 +92,6 @@ export const BUILDINGS: Record<BuildingId, { label: string; about: string; level
 export const BUILDINGS_LATER: { label: string; when: string }[] = [
   { label: 'Cocina y granja', when: 'más comida y materiales' },
   { label: 'Garaje', when: 'vehículos para zonas lejanas' },
-  { label: 'Defensas', when: 'muros y torretas para los asaltos' },
 ];
 
 export type BaseLevels = Partial<Record<BuildingId, number>>;

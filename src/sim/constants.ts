@@ -666,6 +666,11 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
     label: 'mesa de trabajo',
     drops: [],
   },
+  tent: {
+    hp: 500,
+    label: 'tienda de campaña',
+    drops: [],
+  },
   barrel: {
     hp: 8,
     label: 'bidón',
@@ -710,6 +715,9 @@ export const LOOT_RESPAWN = {
 
 /** Distancia (al borde de la casilla) desde la que se puede rebuscar. */
 export const SEARCH_REACH = 0.6;
+
+/** Supervivientes a los que escoltas: vida, a qué distancia se pulsa E, cuánto se acercan, velocidad y a qué distancia de la salida se salvan contigo. */
+export const ESCORT = { hp: 80, reach: 1.6, keep: 1.3, speed: 4.2, radius: 0.3, saveRange: 8, seen: 5 };
 
 export const RESOURCE_LABEL: Record<PickupKind, string> = {
   wood: 'madera',

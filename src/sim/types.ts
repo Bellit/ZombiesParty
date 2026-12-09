@@ -77,7 +77,9 @@ export type LootKind =
   | 'medCabinet'
   | 'ambulance'
   /** Mesa de trabajo del taller de la base (se usa con E para desmontar). */
-  | 'bench';
+  | 'bench'
+  /** Tienda de campaña (barracones sin construir). */
+  | 'tent';
 export type BuildKind = 'barricade' | 'metalWall' | 'door' | 'spikes' | 'turret' | 'fireTrap' | 'workbench';
 export type ObjectKind = LootKind | BuildKind;
 
@@ -192,6 +194,26 @@ export interface VehicleState {
 
 /** walker = el normal; boss = el bruto gigante de la última oleada. */
 export type ZombieKind = 'walker' | 'runner' | 'exploder' | 'spitter' | 'brute' | 'boss' | 'screamer' | 'doctor';
+
+/** Superviviente en una salida: espera encerrado; con E te sigue y, si llega contigo a una salida, se salva. */
+export interface EscortState {
+  id: number;
+  survivor: string;
+  x: number;
+  y: number;
+  level: number;
+  hp: number;
+  maxHp: number;
+  state: 'waiting' | 'following' | 'saved' | 'dead';
+  /** A quién sigue. */
+  leader: string | null;
+  /** Por dónde ha pasado el que sigue (lo recorre igual, escaleras incluidas). */
+  trail: { x: number; y: number; l: number }[];
+  moving: boolean;
+  hurtTimer: number;
+  /** En el coche con el que sigue. */
+  riding: boolean;
+}
 
 export interface ZombieState {
   id: number;
@@ -394,6 +416,10 @@ export type GameEvent =
   /** Misiones: pista encontrada, misión cumplida y evento de la salida. */
   | { type: 'missionFound'; id: string; title: string; text: string; story: boolean }
   | { type: 'missionDone'; id: string; title: string; after?: string }
+  | { type: 'escortJoin'; name: string }
+  | { type: 'escortHurt'; x: number; y: number; l: number }
+  | { type: 'escortDied'; name: string; x: number; y: number; l: number }
+  | { type: 'rescued'; survivor: string; name: string }
   | { type: 'raidEvent'; text: string }
   | { type: 'gameOver'; won: boolean };
 

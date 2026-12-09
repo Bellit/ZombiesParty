@@ -30,6 +30,7 @@ const PROPS: Partial<Record<BuildingId, LootKind[]>> = {
   storage: ['crate', 'crate', 'chest'],
   medbay: ['crate', 'chest', 'crate'],
   armory: ['ammoBox', 'crate', 'metalCrate'],
+  barracks: ['crate', 'furniture', 'chest'],
 };
 
 const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
@@ -37,6 +38,7 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
   storage: WallStyle.Brick,
   medbay: WallStyle.Market,
   armory: WallStyle.Stone,
+  barracks: WallStyle.Cream,
 };
 
 /** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
@@ -90,9 +92,9 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
 
   const xs = [2, 10, 19, 27];
   const row1: (BuildingId | null)[] = ['workshop', 'storage', 'medbay', 'armory'];
-  const row2: (BuildingId | null)[] = ['garden', null, null, null];
-  const later = ['Cocina y granja', 'Garaje', 'Defensas'];
-  const labels: Record<BuildingId, string> = { workshop: 'Taller', storage: 'Almacén', medbay: 'Zona médica', armory: 'Armería', garden: 'Huerto' };
+  const row2: (BuildingId | null)[] = ['garden', 'barracks', null, null];
+  const later = ['Cocina y granja', 'Garaje'];
+  const labels: Record<BuildingId, string> = { workshop: 'Taller', storage: 'Almacén', medbay: 'Zona médica', armory: 'Armería', garden: 'Huerto', barracks: 'Barracones' };
   const plots: HomePlot[] = [];
   let laterK = 0;
 
@@ -106,6 +108,11 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
     if (b === 'storage' && lv === 0) {
       const n = Math.max(2, Math.min(HEAP.length, Math.ceil(fill * HEAP.length)));
       for (const [x, y, kind] of HEAP.slice(0, n)) objects.push({ x, y, l: 0, kind });
+    }
+    // Barracones sin construir: dos tiendas de campaña.
+    if (b === 'barracks' && lv === 0) {
+      objects.push({ x: x0 + 2, y: y0 + 3, l: 0, kind: 'tent' });
+      objects.push({ x: x0 + 4, y: y0 + 3, l: 0, kind: 'tent' });
     }
     if (!b || lv === 0) return;
     if (b === 'garden') {

@@ -338,10 +338,19 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026)
 - El hospital: mapa con tres plantas, sótano a oscuras y aparcamiento de ambulancias; camillas, vitrinas de medicinas y ambulancias; el doctor; 20 misiones y la historia en tres pasos.
 
-### Dudas nuevas (fase de supervivientes)
-70. **Rescatar supervivientes:** ¿cómo se rescata a alguien en una salida? Por ejemplo: aparece encerrado en un sitio del mapa, hay que llegar hasta él y acompañarlo (te sigue, los zombis lo atacan) hasta una salida.
-71. **Qué hacen en la base:** ¿cada superviviente da una ayuda fija (la doctora cura entre salidas, un mecánico abarata el taller…), o se les manda a hacer cosas (buscar materiales mientras sales, vigilar)?
-72. **Barracones:** ¿un edificio nuevo en una de las parcelas libres, con niveles que dan más camas (más supervivientes)?
+### Decidido (supervivientes)
+70. **Rescatar:** escoltarlo. Está encerrado en un sitio (sale por una pista); con E te sigue, los zombis lo atacan y se salva si llega contigo a una salida.
+71. **Qué hacen en la base:** ayuda fija por oficio (casi todos traen algo al volver; el armero repara armas).
+72. **Barracones:** edificio con camas: 2 (tiendas) / 4 / 6 / 8. Los rescatados pasean por la base.
+
+### Hecho (9-12-2026)
+- Supervivientes: 8 con nombre y oficio, misión de rescate en cada zona, escolta (te sigue por escaleras y en coche, los zombis lo atacan), barracones con tiendas y camas, ayuda al volver y paseando por la base.
+- Arreglado: la colocación del almacén por casillas no se guardaba al recargar la página.
+
+### Dudas nuevas (fase F: asaltos a la base)
+73. **Cuándo llegan los asaltos:** ¿cada cierto número de salidas (por ejemplo, cada 4), avisando una salida antes, o al azar al volver?
+74. **Qué defienden:** ¿los zombis van a por los edificios (y si rompen uno pierde nivel o materiales), o solo a por ti y los supervivientes?
+75. **Los supervivientes en el asalto:** ¿ayudan a defender (el policía dispara, el carpintero repara barricadas…), o se esconden y hay que protegerlos?
 
 ## Ideas para más adelante
 

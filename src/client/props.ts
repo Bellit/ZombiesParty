@@ -37,6 +37,7 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   hospitalBed: 18,
   medCabinet: 30,
   ambulance: 32,
+  tent: 22,
 };
 
 const CAR_COLORS = [0xc8463c, 0x3a6fb0, 0xe8e4da, 0x4e8a4a, 0xd9a23a, 0x5a5f6b];
@@ -238,6 +239,24 @@ function drawAmbulance(g: G, alongU: boolean): void {
     P.east(0.8, 0.95, 1.2, 12, 19, GLASS.right);
     P.south(1.25, 0.28, 0.72, 11, 19, GLASS.left);
   }
+}
+
+/** Tienda de campaña canadiense: lona verde con la puerta abierta. */
+function drawTent(g: G): void {
+  const P = propPainter(g, PROP_H.tent!);
+  P.shadow(0.06, 0.12, 0.96, 0.92, 0.22);
+  const canvas = 0x5a7a4a;
+  // Dos faldones inclinados (de la cumbrera a cada lado), en capas.
+  for (let k = 0; k <= 10; k++) {
+    const t = k / 10;
+    const z = 18 * (1 - t);
+    P.prism(0.1, 0.5 - 0.4 * t, 0.9, 0.5 - 0.4 * t + 0.02, 1, tones(shade(canvas, 1.08)), z, false);
+    P.prism(0.1, 0.5 + 0.4 * t - 0.02, 0.9, 0.5 + 0.4 * t, 1, tones(shade(canvas, 0.86)), z, false);
+  }
+  P.line([0.1, 0.5, 19], [0.9, 0.5, 19], shade(canvas, 0.6), 2);
+  // Puerta abierta en el frente (este).
+  P.east(0.9, 0.38, 0.62, 0, 10, 0x2a2e24);
+  P.line([0.9, 0.5, 0], [0.9, 0.5, 19], 0x8a6a4a);
 }
 
 /** Camilla de hospital: patas de metal, colchón blanco con sábana azul y almohada. */
@@ -621,6 +640,7 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'metalCrate':
     case 'hospitalBed':
     case 'medCabinet':
+    case 'tent':
       return look(kind, `prop_${kind}`);
     case 'machine':
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
@@ -663,6 +683,7 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('shelf', 'prop_shelf', drawShelf);
   sized('metalCrate', 'prop_metalCrate', drawMetalCrate);
   sized('hospitalBed', 'prop_hospitalBed', drawHospitalBed);
+  sized('tent', 'prop_tent', drawTent);
   sized('medCabinet', 'prop_medCabinet', drawMedCabinet);
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));

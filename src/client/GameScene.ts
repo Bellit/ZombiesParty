@@ -38,6 +38,9 @@ import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
 import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
 import { showBase, storageCap } from './base-ui';
+import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../sim/survivors';
+import { MELEE as MELEE_DEFS } from '../sim/constants';
+import type { MeleeId } from '../sim/types';
 
 /** Altura (px) a la que se dibujan el arma y los disparos respecto a los pies. */
 const GUN_HEIGHT = 18;
@@ -105,6 +108,9 @@ export class GameScene extends Phaser.Scene {
   private zombieViews = new Map<number, ActorView>();
   /** Nombre encima de los zombis duros de las misiones. */
   private eliteTags = new Map<number, Phaser.GameObjects.Text>();
+  /** Supervivientes: los de la salida (por id) y los que pasean por la base. */
+  private escortViews = new Map<number, { actor: ActorView; keys: PlayerKeys; tag: Phaser.GameObjects.Text }>();
+  private homeFolk: { id: SurvivorId; x: number; y: number; path: { x: number; y: number }[]; wait: number; actor: ActorView; keys: PlayerKeys; tag: Phaser.GameObjects.Text }[] = [];
   /** Marcas de las misiones descubiertas en el mapa («!» rosa), por misión. */
   private missionMarks = new Map<string, Phaser.GameObjects.Text>();
   private pickupViews = new Map<number, Phaser.GameObjects.Image>();
@@ -260,6 +266,8 @@ export class GameScene extends Phaser.Scene {
           ? `${pl.label} · nivel ${lv}`
           : heap
             ? `${pl.label} sin construir\n(cajas amontonadas)`
+            : pl.building === 'barracks'
+              ? `${pl.label} sin construir\n(tiendas: 2 camas)`
             : `${pl.label}\nsin construir`;
       const s = this.scr((pl.r.x0 + pl.r.x1 + 1) / 2, (pl.r.y0 + pl.r.y1 + 1) / 2, 0);
       this.add.text(s.x, s.y - (lv > 0 ? (pl.building === 'garden' ? 62 : 70) : heap ? 56 : 20), text, style).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
@@ -322,6 +330,8 @@ export class GameScene extends Phaser.Scene {
     this.players = new Map();
     this.zombieViews = new Map();
     this.eliteTags = new Map();
+    this.escortViews = new Map();
+    this.homeFolk = [];
     this.missionMarks = new Map();
     this.pickupViews = new Map();
     this.vehicleViews = new Map();
@@ -863,9 +873,21 @@ export class GameScene extends Phaser.Scene {
     else cam.centerOn(s.x, s.y + 60);
   }
 
+  /** Superviviente que se puede rescatar en la zona: tras la historia del hospital, si queda sitio en los barracones. */
+  private rescueFor(zone: ZoneId): SurvivorId | null {
+    const p = this.progress;
+    if ((p.story.hospital ?? 0) < ZONES.hospital.story.length) return null;
+    if (p.survivors.length >= this.beds()) return null;
+    return SURVIVOR_ORDER.find((id) => SURVIVORS[id].zone === zone && !p.survivors.includes(id)) ?? null;
+  }
+
+  private beds(): number {
+    return BARRACKS_BEDS[levelIn(this.progress.base, 'barracks')];
+  }
+
   /** Salida al pueblo (modo extracción). */
   private startRaid(options: GameOptions, kit?: RaidKit, zone: ZoneId = 'pueblo'): void {
-    this.world.startRaid(options, this.progress.story[zone] ?? 0, zone);
+    this.world.startRaid(options, this.progress.story[zone] ?? 0, zone, this.rescueFor(zone));
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
     if (kit) this.world.equipRaid(p, kit);
@@ -1085,6 +1107,22 @@ export class GameScene extends Phaser.Scene {
         this.hud.notice(e.story ? e.title : `Pista: ${e.title}`, e.text, e.story ? 6 : 5.5);
         break;
       }
+      case 'escortJoin':
+        sound.play('unlock');
+        this.hud.notice(`${e.name} te sigue`, 'Llévalo a una salida. Los zombis también van a por él: protégelo.', 4);
+        break;
+      case 'escortHurt':
+        this.sfx('hurt', e.x, e.y, e.l);
+        break;
+      case 'escortDied': {
+        this.hud.notice(`${e.name} ha muerto`, 'No ha podido ser. Puede que otra vez encuentres a alguien.', 5);
+        const s = this.scr(e.x, e.y, e.l);
+        this.addSplat(s.x, s.y, e.l, 0x8a1f1f);
+        break;
+      }
+      case 'rescued':
+        this.hud.notice(`¡${e.name} a salvo!`, 'Se queda a vivir en tu base.', 5);
+        break;
       case 'missionDone': {
         sound.play('unlock');
         this.hud.notice(`¡Misión cumplida!`, `${e.title}${e.after ? ` · ${e.after}` : ''} · el premio, al volver con vida`, 5);
@@ -1359,6 +1397,23 @@ export class GameScene extends Phaser.Scene {
           lost.push(...addHaul(st, { items: [{ id: m.id, n: m.n }], blueprints: [] }, cap));
           made.push(`${BUILDINGS[m.from].label}: ${ITEMS[m.id].label} ×${m.n}`);
         }
+        // Lo que traen o hacen los supervivientes de la base.
+        for (const id of this.progress.survivors) {
+          const s = SURVIVORS[id];
+          for (const it of s.gives) lost.push(...addHaul(st, { items: [it], blueprints: [] }, cap));
+          if (s.gives.length > 0) made.push(`${s.name}: ${s.gives.map((g) => `${ITEMS[g.id].label.toLowerCase()} ×${g.n}`).join(', ')}`);
+          if (s.repairs) {
+            let k = 0;
+            for (const g of st.gear) {
+              if (!g.id.startsWith('melee_') || g.dur === undefined) continue;
+              const max = MELEE_DEFS[g.id.slice(6) as MeleeId].durability;
+              if (g.dur >= max) continue;
+              g.dur = Math.min(max, g.dur + Math.ceil(max * s.repairs));
+              k++;
+            }
+            if (k > 0) made.push(`${s.name}: ${k === 1 ? 'repara un arma' : `repara ${k} armas`} del almacén`);
+          }
+        }
       }
       // Misiones: el premio solo si vuelves; la historia avanza un paso.
       const done = this.world.missions.filter((ms) => ms.done);
@@ -1366,11 +1421,21 @@ export class GameScene extends Phaser.Scene {
         for (const ms of done) {
           const r = ms.def.reward.items;
           for (const it of r) lost.push(...addHaul(st, { items: [it], blueprints: [] }, cap));
-          made.push(`Misión cumplida: ${ms.def.title} (${r.map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')})`);
+          made.push(`Misión cumplida: ${ms.def.title}${r.length > 0 ? ` (${r.map((s) => `${ITEMS[s.id].label.toLowerCase()} ×${s.n}`).join(', ')})` : ''}`);
+          // Rescatado: se queda a vivir en la base.
+          if (ms.def.kind === 'rescue' && ms.def.survivor && !this.progress.survivors.includes(ms.def.survivor)) {
+            this.progress.survivors.push(ms.def.survivor);
+            if (ms.def.after) made.push(ms.def.after);
+          }
           if (ms.story) {
             const z = this.world.raid!.zone as ZoneId;
             this.progress.story[z] = (this.progress.story[z] ?? 0) + 1;
             if (ms.def.after) made.push(ms.def.after);
+            // Al acabar el hospital, la doctora se viene a la base y empiezan los rescates.
+            if (z === 'hospital' && this.progress.story[z]! >= ZONES[z].story.length && !this.progress.survivors.includes('lucia')) {
+              this.progress.survivors.push('lucia');
+              made.push(`${SURVIVORS.lucia.name} se queda en tu base (${SURVIVORS.lucia.perk.toLowerCase()}). Desde ahora puedes rescatar supervivientes en todas las zonas: busca sus pistas al rebuscar.`);
+            }
             const next = nextZone(z);
             if (next && this.progress.story[z]! >= ZONES[z].story.length && !this.progress.zones.includes(next)) {
               this.progress.zones.push(next);
@@ -1464,6 +1529,8 @@ export class GameScene extends Phaser.Scene {
     this.syncObjects(dt);
     this.syncPlayers(time);
     this.syncZombies(time);
+    this.syncEscorts(time);
+    this.syncHomeFolk(time, dt);
     this.syncPickups(time);
     this.syncVehicles();
     this.drawFx(dt);
@@ -1665,6 +1732,106 @@ export class GameScene extends Phaser.Scene {
           .setFlipY(sdx < 0)
           .setDepth(depth + (sdy < 0 ? -0.5 : 0.5));
       }
+    }
+  }
+
+  /** Etiqueta con el nombre de un superviviente (verde, sobre la cabeza). */
+  private folkTag(name: string): Phaser.GameObjects.Text {
+    return this.add
+      .text(0, 0, name, { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '12px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
+      .setOrigin(0.5, 1)
+      .setResolution(2);
+  }
+
+  /** Supervivientes de la salida: encerrados, siguiéndote o muertos. */
+  private syncEscorts(time: number): void {
+    const seen = new Set<number>();
+    for (const e of this.world.escorts) {
+      seen.add(e.id);
+      let v = this.escortViews.get(e.id);
+      const def = SURVIVORS[e.survivor as SurvivorId];
+      if (!v) {
+        const keys = playerTextures(this, def.look);
+        v = { actor: this.makeActor(keys.walk[0], false), keys, tag: this.folkTag(def.name) };
+        this.escortViews.set(e.id, v);
+      }
+      const vis = this.shown(e.level) && !e.riding && e.state !== 'saved';
+      v.actor.shadow.setVisible(vis);
+      v.actor.body.setVisible(vis);
+      v.tag.setVisible(vis && e.state !== 'dead');
+      if (!vis) continue;
+      const s = this.scr(e.x, e.y, e.level);
+      const depth = this.dep(e.x, e.y, e.level);
+      v.actor.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
+      if (e.state === 'dead') {
+        v.actor.body.setTexture(v.keys.dead).setOrigin(0.5, 0.7).setPosition(s.x, s.y).setDepth(depth).clearTint();
+        continue;
+      }
+      const frame = e.moving ? Math.floor(time * 8 + e.id) % 2 : 0;
+      // Encerrado: hace señas (se balancea) para que lo veas.
+      const wave = e.state === 'waiting' ? Math.sin(time * 6) * 1.5 : 0;
+      const bob = e.moving ? Math.abs(Math.sin(time * 16)) * -1.5 : 0;
+      v.actor.body.setTexture(v.keys.walk[frame]).setOrigin(0.5, 1).setPosition(s.x + wave, s.y + bob).setDepth(depth);
+      if (e.hurtTimer > 0) v.actor.body.setTintFill(0xff6060);
+      else v.actor.body.clearTint();
+      const hp = e.hp < e.maxHp ? ` · ${Math.ceil((e.hp / e.maxHp) * 100)} %` : '';
+      v.tag.setText(`${def.name}${e.state === 'waiting' ? ' · ¡ayuda!' : hp}`).setPosition(s.x, s.y - 44).setDepth(FX_DEPTH + 2);
+    }
+    for (const [id, v] of this.escortViews) {
+      if (seen.has(id)) continue;
+      v.actor.shadow.destroy();
+      v.actor.body.destroy();
+      v.tag.destroy();
+      this.escortViews.delete(id);
+    }
+  }
+
+  /** En la base, los supervivientes rescatados pasean por el camino. */
+  private syncHomeFolk(time: number, dt: number): void {
+    if (!this.world.map.home) return;
+    if (this.homeFolk.length === 0 && this.progress.survivors.length > 0) {
+      this.progress.survivors.forEach((id, k) => {
+        const keys = playerTextures(this, SURVIVORS[id].look);
+        const x = 4 + ((k * 4.3) % 28);
+        this.homeFolk.push({ id, x, y: 12.5, path: [], wait: Math.random() * 3, actor: this.makeActor(keys.walk[0], false), keys, tag: this.folkTag(`${SURVIVORS[id].name} · ${SURVIVORS[id].job.toLowerCase()}`) });
+      });
+    }
+    const road = (x: number) => Math.abs(x - 17.9) < 0.6;
+    for (const f of this.homeFolk) {
+      let moving = false;
+      if (f.wait > 0) f.wait -= dt;
+      else if (f.path.length === 0) {
+        // Otro sitio del camino: el de arriba (de lado a lado) o el que baja a la puerta, pasando por el cruce.
+        const down = Math.random() < 0.35;
+        const to = down ? { x: 17.9, y: 15 + Math.random() * 12 } : { x: 3 + Math.random() * 29, y: 11.6 + Math.random() * 1.8 };
+        const onDown = road(f.x) && f.y > 13.6;
+        if (down !== onDown || (!down && onDown)) f.path.push({ x: 17.9, y: 12.5 });
+        f.path.push(to);
+      } else {
+        const t = f.path[0];
+        const dx = t.x - f.x;
+        const dy = t.y - f.y;
+        const m = Math.hypot(dx, dy);
+        const step = 1.3 * dt;
+        if (m <= step) {
+          f.x = t.x;
+          f.y = t.y;
+          f.path.shift();
+          if (f.path.length === 0) f.wait = 2 + Math.random() * 5;
+        } else {
+          f.x += (dx / m) * step;
+          f.y += (dy / m) * step;
+          moving = true;
+          const sdx = dx - dy;
+          if (Math.abs(sdx) > 0.05) f.actor.body.setFlipX(sdx < 0);
+        }
+      }
+      const s = this.scr(f.x, f.y, 0);
+      const depth = this.dep(f.x, f.y, 0);
+      const frame = moving ? Math.floor(time * 6) % 2 : 0;
+      f.actor.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
+      f.actor.body.setTexture(f.keys.walk[frame]).setPosition(s.x, s.y).setDepth(depth);
+      f.tag.setPosition(s.x, s.y - 44).setDepth(FX_DEPTH + 2);
     }
   }
 
@@ -1984,6 +2151,12 @@ export class GameScene extends Phaser.Scene {
       bar(s.x, s.y - 52, 34, p.using.t / p.using.total, 0xe6a04a);
     }
     if (p.vehicle !== null) return;
+    const esc = this.world.raiding ? this.world.escortNear(p) : null;
+    if (esc) {
+      const s = this.scr(esc.x, esc.y, esc.level);
+      this.searchPrompt.setText(`E  liberar a ${SURVIVORS[esc.survivor as SurvivorId].name}`).setPosition(s.x, s.y - 58).setVisible(true);
+      return;
+    }
     const target = this.world.searchTarget(p);
     const ride = this.world.options.canDrive ? this.world.vehicleTarget(p) : null;
     if (target === null && !ride) return;

@@ -775,8 +775,12 @@ export class Hud {
       let status = '';
       if (ms.done) status = 'cumplida';
       else if (d.kind === 'fetch') status = p.bag && d.item && bagCount(p.bag, d.item) > 0 ? 'llévalo a una salida' : `en ${PLACE_LABEL[d.place!]}`;
-      else if (d.kind === 'reach') status = `ve ${PLACE_LABEL[d.place!].startsWith('el ') ? `al ${PLACE_LABEL[d.place!].slice(3)}` : `a ${PLACE_LABEL[d.place!]}`}${d.level ? ' (último piso)' : ''}`;
+      else if (d.kind === 'reach') status = `ve ${PLACE_LABEL[d.place!].startsWith('el ') ? `al ${PLACE_LABEL[d.place!].slice(3)}` : `a ${PLACE_LABEL[d.place!]}`}${d.level === 1 ? ' (primera planta)' : d.level === 2 ? ' (segunda planta)' : ''}`;
       else if (d.kind === 'hunt') status = `${d.guardName} · ${PLACE_LABEL[d.place!]}`;
+      else if (d.kind === 'rescue') {
+        const e = world.escorts.find((x) => x.survivor === d.survivor);
+        status = !e ? `en ${PLACE_LABEL[d.place!]}` : e.state === 'dead' ? 'ha muerto' : e.state === 'following' ? `te sigue (${Math.ceil(e.hp)} de vida): llévalo a una salida` : `en ${PLACE_LABEL[d.place!]}: pulsa E a su lado`;
+      }
       else status = `${ms.count} / ${d.n}`;
       rows.push({ cls: ms.done ? 'done' : ms.story ? 'story' : '', text: `${ms.done ? '✓' : ms.story ? '★' : '!'} ${d.title} — ${status}` });
     }
