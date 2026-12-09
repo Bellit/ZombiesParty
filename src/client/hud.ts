@@ -478,6 +478,7 @@ export class Hud {
       [
         ['E', 'en una parcela: construir, aportar y fabricar'],
         ['E', 'en la puerta de abajo: salir a saquear'],
+        ['B', 'construir defensas'],
         ['Esc', 'menú'],
       ],
       next,
@@ -631,6 +632,8 @@ export class Hud {
 
     $('build-bar').hidden = !buildMode;
     $('help-hint').hidden = buildMode;
+    // En la base, al construir se ven los materiales del almacén.
+    $('hud').classList.toggle('building', buildMode);
     for (const btn of document.querySelectorAll<HTMLButtonElement>('.build-opt')) {
       const kind = btn.dataset.kind as BuildKind;
       btn.setAttribute('aria-pressed', String(kind === buildKind));

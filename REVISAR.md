@@ -420,6 +420,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 107. **Entrenar en la base (decidido):** junto al camino, a la derecha de la puerta, hay una caja con el letrero «Entrenar»; con E se abre la pantalla de habilidades (la misma tarjeta que en el menú: subir y repartir de nuevo). El letrero avisa en amarillo si quedan puntos por gastar.
 
+108. **Construir en la base sin asalto (decidido):** en la base, B abre el modo construir con los materiales del almacén y los planos aprendidos; vale todo el patio. Cada defensa construida, reparada o derribada se guarda al momento y lo gastado (o devuelto) se apunta en el almacén. Las defensas se quedan para el siguiente asalto (cuentan para las 6 gratis). Con los números se elige la defensa.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

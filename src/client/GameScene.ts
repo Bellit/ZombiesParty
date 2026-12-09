@@ -254,7 +254,16 @@ export class GameScene extends Phaser.Scene {
   private startHome(at?: Vec): void {
     this.world.startHome();
     this.world.placeDefenses(this.progress.defenses);
+    this.world.enableHomeBuild(this.progress.stash.blueprints);
     this.world.addPlayer(this.localId, loadoutOf(this.progress));
+    // Para construir fuera de los asaltos: los materiales del almacén.
+    {
+      const me0 = this.world.players.get(this.localId);
+      if (me0) for (const r of Object.keys(me0.inventory) as Resource[]) me0.inventory[r] = this.progress.stash.items[r] ?? 0;
+      this.homeRes = me0 ? { ...me0.inventory } : null;
+    }
+    this.createAssaultZone();
+    this.zoneLayers.get('home')?.setAlpha(0);
     // Al volver de una pantalla de la base, sigues donde estabas.
     const me = this.world.players.get(this.localId);
     if (me && at) {
@@ -777,7 +786,7 @@ export class GameScene extends Phaser.Scene {
         } else if (this.fighting && !this.buildMode && n < SUPPLY_ORDER.length) {
           // Asalto, sin construir: 1 venda, 2 comida, 3 fruta, 4 adrenalina (del almacén).
           if (this.playing) this.pendingSupply = SUPPLY_ORDER[n];
-        } else if (this.world.phase !== 'home' || this.fighting) this.selectBuild(kind);
+        } else this.selectBuild(kind);
       }),
     );
 
@@ -819,7 +828,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private toggleBuild(on = !this.buildMode): void {
-    if (!this.playing || (this.world.phase === 'home' && !this.fighting)) return;
+    if (!this.playing) return;
     if (this.world.raiding && on) {
       this.hud.toast('En una salida no se construye: se construye en la base');
       return;
@@ -957,11 +966,42 @@ export class GameScene extends Phaser.Scene {
     return [left > 0 ? `Asalto a la base: dentro de ${left} ${left === 1 ? 'salida' : 'salidas'}` : '¡Al volver, los zombis asaltan la base!'];
   }
 
+  /** Materiales al construir en la base fuera de un asalto (para pasar al almacén lo gastado). */
+  private homeRes: Record<Resource, number> | null = null;
+
+  /**
+   * Construir en la base sin asalto: lo gastado (o lo devuelto al derribar) se apunta en el
+   * almacén y las defensas se guardan enseguida, para no perder nada si se cierra la pestaña.
+   */
+  private syncHomeBuild(): void {
+    if (!this.homeRes || this.world.assault || this.world.phase !== 'home') return;
+    const me = this.world.players.get(this.localId);
+    if (!me) return;
+    let changed = false;
+    const st = this.progress.stash;
+    for (const r of Object.keys(this.homeRes) as Resource[]) {
+      const d = me.inventory[r] - this.homeRes[r];
+      if (d === 0) continue;
+      changed = true;
+      if (d < 0) stashTake(st, r, -d);
+      else st.items[r] = (st.items[r] ?? 0) + d;
+      this.homeRes[r] = me.inventory[r];
+    }
+    const n = this.world.builtDefenses().length;
+    if (!changed && n === this.progress.defenses.length) return;
+    this.progress.defenses = this.world.builtDefenses();
+    saveProgress(this.progress);
+  }
+
   /** Materiales del almacén al empezar el asalto (lo que falte al acabar se gastó en defensas). */
   private assaultRes: Partial<Record<Resource, number>> = {};
   private lastStolenNote = -99;
 
   private beginAssault(): void {
+    // Lo construido antes en la base, ya apuntado; desde aquí manda el asalto.
+    this.syncHomeBuild();
+    this.homeRes = null;
+    this.buildMode = false;
     const pr = this.progress;
     this.unlockedBefore = unlockedKeys(pr);
     this.world.startAssault(pr.assault.done, pr.survivors, pr.stash.blueprints);
@@ -1177,6 +1217,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     this.handleEvents();
+    this.syncHomeBuild();
     this.updateAudio(dt);
     this.syncViews(time / 1000, dt);
     if (this.world.phase !== 'menu') {
@@ -2546,7 +2587,8 @@ export class GameScene extends Phaser.Scene {
       fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade' || v.kind === 'door', v.l);
       v.head?.setAlpha(v.img.alpha).setVisible(v.img.visible);
     }
-    if (!this.buildMode) this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(0.25);
+    // Fuera de un asalto, la zona solo se ve al construir.
+    if (!this.buildMode) this.zoneLayers.get(this.world.base?.id ?? '')?.setAlpha(this.world.assault ? 0.25 : 0);
   }
 }
 

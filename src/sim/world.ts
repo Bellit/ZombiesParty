@@ -872,6 +872,17 @@ export class World {
   }
 
   /**
+   * Construir en la base fuera de los asaltos: todo el patio vale (sin abrir huecos en la
+   * valla) y se pueden usar los planos aprendidos.
+   */
+  enableHomeBuild(plans: BuildKind[]): void {
+    const home = this.map.home;
+    if (!home) return;
+    this.base = { id: 'home', name: 'Tu base', pros: [], cons: [], zone: { x0: 1, y0: 1, x1: this.width - 2, y1: this.height - 2 }, spawn: home.spawn };
+    for (const k of plans) this.unlocked.add(k);
+  }
+
+  /**
    * Asalto a la base: un rato para construir defensas (con lo del almacén) y luego oleadas
    * que entran por la puerta y por dos huecos de la valla. Unos van a por ti y otros al
    * almacén a robar. Los supervivientes disparan desde el camino.

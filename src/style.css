@@ -1577,7 +1577,7 @@ button.loot-row:focus-visible {
 }
 
 /* En la base principal el HUD solo enseña la vida y la ayuda. */
-#hud.home .res,
+#hud.home:not(.building) .res,
 #hud.home .bar.timer,
 #hud.home .hud-right {
   display: none;
