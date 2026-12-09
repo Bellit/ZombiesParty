@@ -6,6 +6,7 @@
 import { levelIn } from '../sim/base';
 import { type ItemId, type ItemStack, ITEMS, mergeStacks } from '../sim/items';
 import { storageCap } from './base-ui';
+import { itemText } from './inventory';
 import { dismantle, type Progress, saveProgress, stashAdd, stashRoom, stashTake, stashUsed } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -17,7 +18,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
   return e;
 }
 
-const name = (s: ItemStack) => `${ITEMS[s.id].label}${s.n > 1 ? ` ×${s.n}` : ''}${s.dur !== undefined ? ` (${Math.round(s.dur)})` : ''}`;
+/** «Hacha 72 %» (lo que le queda antes de romperse), como en la mochila. */
+const name = (s: ItemStack) => itemText(s);
 
 function button(text: string, disabled: boolean, onClick: () => void, cls = 'opt'): HTMLButtonElement {
   const b = el('button', cls, text);

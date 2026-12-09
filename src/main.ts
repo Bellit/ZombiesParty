@@ -1,5 +1,7 @@
 import '@fontsource/jersey-15/400.css';
-import '@fontsource/vt323/400.css';
+import '@fontsource/chakra-petch/400.css';
+import '@fontsource/chakra-petch/600.css';
+import '@fontsource/chakra-petch/700.css';
 import './style.css';
 import Phaser from 'phaser';
 import { GameScene } from './client/GameScene';
@@ -8,7 +10,7 @@ import { Hud } from './client/hud';
 async function boot(): Promise<void> {
   // Esperar a la fuente para que los textos de Phaser no salgan con la de reserva.
   await Promise.race([
-    Promise.all([document.fonts.load('400 16px "VT323"'), document.fonts.load('400 16px "Jersey 15"')]),
+    Promise.all([document.fonts.load('400 16px "Chakra Petch"'), document.fonts.load('700 16px "Chakra Petch"'), document.fonts.load('400 16px "Jersey 15"')]),
     new Promise((r) => setTimeout(r, 1500)),
   ]);
 

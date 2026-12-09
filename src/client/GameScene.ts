@@ -250,7 +250,7 @@ export class GameScene extends Phaser.Scene {
     sound.setMusic('menu');
     sound.setAmbient(true, false);
     const home = this.world.map.home!;
-    const style = { fontFamily: 'VT323, monospace', fontSize: '19px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
+    const style = { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#f0d040', stroke: '#1a1c2c', strokeThickness: 4, align: 'center' };
     for (const pl of home.plots) {
       const lv = pl.building ? levelIn(this.progress.base, pl.building) : 0;
       const heap = pl.building === 'storage' && lv === 0;
@@ -633,7 +633,7 @@ export class GameScene extends Phaser.Scene {
       boom: mk([0xffe08a, 0xff8a2a, 0xe0401f, 0x5a5050], { gravityY: 60, speed: { min: 60, max: 260 }, angle: { min: 0, max: 360 }, lifespan: { min: 300, max: 700 }, scale: { start: 4, end: 0 } }),
     };
     this.searchPrompt = this.add
-      .text(0, 0, '', { fontFamily: 'VT323, monospace', fontSize: '15px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
+      .text(0, 0, '', { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '12px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 1)
       .setResolution(2)
@@ -892,7 +892,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: g, alpha: 0.45, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       const label = e.fuel > 0 ? `Salida: coche (${e.fuel} de gasolina)` : `Salida: ${e.label.toLowerCase()}`;
       this.add
-        .text(s.x, s.y - 46, label, { fontFamily: 'VT323, monospace', fontSize: '19px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
+        .text(s.x, s.y - 46, label, { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '14px', color: '#8ff0b0', stroke: '#1a1c2c', strokeThickness: 4 })
         .setOrigin(0.5, 1)
         .setDepth(FX_DEPTH + 3);
       this.lampLights.push({ x: s.x, y: s.y, r: 110, power: 0.8 });
@@ -1439,8 +1439,9 @@ export class GameScene extends Phaser.Scene {
   private floatText(x: number, y: number, text: string, color: string): void {
     const t = this.add
       .text(x, y, text, {
-        fontFamily: 'VT323, monospace',
-        fontSize: '18px',
+        fontFamily: '"Chakra Petch", sans-serif',
+        fontStyle: 'bold',
+        fontSize: '13px',
         color,
         stroke: '#1a1c2c',
         strokeThickness: 3,
@@ -1702,7 +1703,7 @@ export class GameScene extends Phaser.Scene {
         let tag = this.eliteTags.get(z.id);
         if (!tag) {
           tag = this.add
-            .text(0, 0, z.elite, { fontFamily: 'VT323, monospace', fontSize: '18px', color: '#ff9a9a', stroke: '#1a1c2c', strokeThickness: 4 })
+            .text(0, 0, z.elite, { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '13px', color: '#ff9a9a', stroke: '#1a1c2c', strokeThickness: 4 })
             .setOrigin(0.5, 1);
           this.eliteTags.set(z.id, tag);
         }

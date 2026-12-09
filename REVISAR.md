@@ -321,7 +321,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Mesa de trabajo dentro del taller: con E salen los trastos que se pueden desmontar, lo que da cada uno, y «desmontar todos».
 
 ### Hecho (9-12-2026, a petición del jugador)
-- Nombre nuevo: **Scavenger Z**. Letra nueva: Jersey 15 en títulos y VT323 en textos y números.
+- Nombre nuevo: **Scavenger Z**. Letra nueva: Jersey 15 en los títulos y Chakra Petch en textos, menús y números (VT323 se leía mal).
+- El desgaste en el almacén sale en porcentaje («Hacha 72 %»), como en la mochila.
 - Zombi chillón: al verte coge aire y aúlla; llama a 4 corredores que vienen a la carrera. Si lo matas antes, no aúlla.
 
 ### Hecho (9-12-2026, a petición del jugador)

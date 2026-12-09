@@ -153,7 +153,8 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 ## Nombre, letra y zombi chillón (9-12-2026)
 
 - **Nombre:** el juego pasa a llamarse **Scavenger Z** (el que rebusca entre los restos, con la Z de zombi). El guardado sigue siendo el mismo.
-- **Letra:** los títulos, los avisos grandes y el logo usan **Jersey 15** (pixel grueso con letras claras); los textos y los números, **VT323** (pixel de terminal, números muy legibles), agrandada para que mida como una letra normal.
+- **Letra:** el título del juego y los de cada pantalla usan **Jersey 15** (pixel grueso con letras claras); todo lo demás (textos, menús, avisos y números), **Chakra Petch** (moderna, con esquinas cortadas, muy legible). Primero se probó VT323 para los textos, pero se leía peor.
+- **Desgaste:** en todas partes sale en porcentaje de lo que le queda («Hacha 72 %»), también en el almacén.
 - **Zombi chillón:** flaco, pálido, con pelo largo y la boca desencajada. Sale desde el minuto 3 de una salida (oleada 3 en asedio). Cuando te ve se para y **coge aire 1,6 s** (tiembla y parpadea en amarillo, con un sonido de aviso): si lo matas antes, no aúlla. Si no, **aúlla**: hace mucho ruido (los zombis de alrededor van a mirar) y **llama a 4 corredores** que aparecen fuera de tu vista y vienen a la carrera hacia donde aulló. Puede volver a aullar a los 25 s. Tiene poca vida (60 % de un zombi normal), pega flojo y da 8 de experiencia.
 
 ## Equipo
