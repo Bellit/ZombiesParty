@@ -6,8 +6,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "preview": "npm run build && wrangler dev",
+    "typecheck": "tsc --noEmit",
+    "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^5.3.1",
@@ -16,7 +17,9 @@
     "phaser": "^3.90.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "wrangler": "^4.172.1"
   }
 }
