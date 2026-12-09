@@ -68,6 +68,12 @@ function weaponLabel(p: PlayerState, held: MeleeItem): string {
   return `${melee ? '' : '▸ '}${gun} · ${melee ? '▸ ' : ''}${m.label}${wear}${more}`;
 }
 
+/** Ayuda de abajo: una etiqueta por acción («tecla + qué hace»); la última, opcional, como aviso. */
+function hintChips(items: [string, string][], note = ''): string {
+  const chip = ([key, text]: [string, string]) => `<span class="hint-chip${key ? '' : ' plain'}">${key ? `<kbd>${key}</kbd>` : ''}${text}</span>`;
+  return items.map(chip).join('') + (note ? `<span class="hint-chip note">${note}</span>` : '');
+}
+
 /** Interfaz en HTML por encima del lienzo: más nítida y accesible que dibujarla en Phaser. */
 export class Hud {
   private last = new Map<string, string>();
@@ -596,8 +602,15 @@ export class Hud {
     this.startGame();
     $('hud').classList.add('home');
     $('hud').classList.remove('assault');
-    const next = assaultIn > 0 ? ` · próximo asalto: dentro de ${assaultIn} ${assaultIn === 1 ? 'salida' : 'salidas'}` : '';
-    $('help-hint').innerHTML = `<kbd>E</kbd> delante de una parcela: construir, aportar y fabricar · <kbd>E</kbd> en la puerta de abajo: salir a saquear · <kbd>Esc</kbd> menú${next}`;
+    const next = assaultIn > 0 ? `Próximo asalto: dentro de ${assaultIn} ${assaultIn === 1 ? 'salida' : 'salidas'}` : '';
+    $('help-hint').innerHTML = hintChips(
+      [
+        ['E', 'en una parcela: construir, aportar y fabricar'],
+        ['E', 'en la puerta de abajo: salir a saquear'],
+        ['Esc', 'menú'],
+      ],
+      next,
+    );
     this.last.delete('help-hint');
   }
 
@@ -605,7 +618,7 @@ export class Hud {
   startAssault(): void {
     $('hud').classList.remove('home');
     $('hud').classList.add('assault');
-    $('help-hint').innerHTML = '<kbd>B</kbd> construir defensas con lo del almacén · los que van a robar se paran en la puerta del almacén: no los dejes';
+    $('help-hint').innerHTML = hintChips([['B', 'construir defensas con lo del almacén']], 'Los que roban se paran en la puerta del almacén: no los dejes');
     this.last.delete('help-hint');
   }
 
@@ -750,7 +763,7 @@ export class Hud {
       }
       const near = world.exitInfo(p);
       const hint = near ? `Salida más cerca: ${near.exit.label.toLowerCase()}, a ${Math.round(near.d)} m${near.exit.fuel ? ` (necesita ${near.exit.fuel} de gasolina)` : ''} · en verde en el minimapa` : '';
-      this.set('help-hint', hint);
+      this.setHtml('help-hint', hint ? hintChips([['', hint]]) : '');
     } else if (world.phase === 'prep') {
       const next = world.wave + 1;
       this.set('phase-label', `Oleada ${next} en ${Math.ceil(world.timer)} s`);
@@ -871,6 +884,12 @@ export class Hud {
     if (this[key] <= 0) return;
     this[key] -= dt;
     if (this[key] <= 0) $(id).classList.remove('show');
+  }
+
+  private setHtml(id: string, html: string): void {
+    if (this.last.get(id) === html) return;
+    this.last.set(id, html);
+    $(id).innerHTML = html;
   }
 
   private set(id: string, text: string): void {

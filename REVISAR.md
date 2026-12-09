@@ -398,6 +398,7 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 92. **Siguiente:** pulir lo que hay. 94. **Por dónde:** equilibrio. Aplicado: menos planos en el polígono, más botín en la base militar, más zombis en las zonas duras, katana más lenta y menos comida en el centro comercial (detalle en el GDD).
 95. **Polígono:** es «la zona de los planos»; su ficha lo dice («Metal, electrónica y planos de armas»).
 96. **Siguiente al pulir:** lo que notes al jugar. Primero: personajes y controles (arma en las manos, mochila que abulta, rueda fuego ↔ cuerpo a cuerpo, Q/F para elegir arma, clic derecho granada).
+99. **Arreglos tras jugar:** ayuda de abajo en etiquetas, construir en el asalto (cuadrícula y teclas 1–7) y desguace con menos montones y la batería en los camiones. Hecho.
 97. **Duda:** con el arma de fuego en la mano, ¿el espacio sigue dando un golpe rápido (como ahora) o lo quitamos y solo se golpea con el cuerpo a cuerpo en la mano?
 98. **Duda:** al quedarte sin munición, ¿pasar solo al cuerpo a cuerpo o seguir avisando como ahora?
 93. **Más cosas en el corcho:** sí: polaroid de la zona elegida, pósits (historia y asalto), recorte de periódico y rescatados. Hecho.

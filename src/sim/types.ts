@@ -68,6 +68,8 @@ export type LootKind =
   /** Polígono: bidón que explota al romperse, y coches aplastados apilados (desguace). */
   | 'barrel'
   | 'wreck'
+  /** Desguace: coches aplastados que solo hacen de pared (no se rebuscan; casi no se rompen). */
+  | 'carStack'
   /** Camión (polígono), coche patrulla y furgón policial (comisaría). */
   | 'truck'
   | 'patrol'

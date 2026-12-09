@@ -363,6 +363,7 @@ export class World {
       // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
       const options = [...this.objects.entries()].filter(
         ([i, o]) => !used.has(i) && !o.built && !o.searched && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def) &&
+          (!def.in || def.in.includes(o.kind as LootKind)) &&
           (def.level === undefined || this.cellOf(i)[2] === def.level),
       );
       if (options.length > 0) {

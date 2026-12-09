@@ -463,9 +463,47 @@ kbd {
 
 #help-hint {
   position: absolute;
-  bottom: 16px;
+  bottom: 12px;
   left: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 8px;
+  padding: 0 16px;
+  box-sizing: border-box;
   color: var(--ink-dim);
+}
+
+#help-hint[hidden] {
+  display: none;
+}
+
+/* Una etiqueta por acción: tecla + qué hace, sobre fondo oscuro para leerse encima del mapa. */
+.hint-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  background: rgba(20, 22, 32, 0.78);
+  border: 2px solid var(--edge);
+  color: var(--ink);
+  font-size: 0.85rem;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.hint-chip.plain,
+.hint-chip.note {
+  padding-left: 10px;
+}
+
+.hint-chip.note {
+  color: var(--accent);
+}
+
+/* La tecla dibujada no lleva la sombra del texto del HUD (se veía como letras dobles). */
+kbd {
+  text-shadow: none;
 }
 
 #banner {

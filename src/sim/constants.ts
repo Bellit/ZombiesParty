@@ -721,6 +721,11 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'fuel', min: 1, max: 1, chance: 0.3 },
     ],
   },
+  carStack: {
+    hp: 2000,
+    label: 'coches aplastados',
+    drops: [{ kind: 'metal', min: 2, max: 3, chance: 1 }],
+  },
   metalCrate: {
     hp: 200,
     search: 5,

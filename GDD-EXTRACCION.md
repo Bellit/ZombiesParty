@@ -159,6 +159,12 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Arreglos tras jugar (9-12-2026)
+
+- **Ayuda de abajo:** una etiqueta por acción (tecla + qué hace) sobre fondo oscuro, que salta de línea si no cabe. Las teclas ya no llevan la sombra del texto (se veían como letras dobles).
+- **Asalto a la base:** la cuadrícula amarilla marca el suelo libre donde se puede construir, las teclas 1–7 eligen defensa y de entrada se elige la primera que puedas pagar.
+- **Desguace del polígono:** solo uno de cada ocho montones de coches se rebusca (34 en vez de 308); los demás son pared («coches aplastados»), se ven apagados y casi no se rompen. Hay 5 camiones viejos y la batería de la historia está siempre en uno de ellos.
+
 ## Personajes y controles (9-12-2026)
 
 - **Arma en las manos:** el personaje sujeta el arma con el brazo (las de dos manos, escopeta, rifle, subfusil y ballesta, con los dos), con la manga del color de su camiseta.

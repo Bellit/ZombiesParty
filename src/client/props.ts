@@ -33,6 +33,7 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   metalCrate: 20,
   barrel: 22,
   wreck: 30,
+  carStack: 30,
   truck: 40,
   bench: 20,
   patrol: 24,
@@ -663,6 +664,7 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'bench':
       return look(kind, 'prop_bench');
     case 'wreck':
+    case 'carStack':
       return look(kind, `prop_wreck_${h % 3}`);
     default:
       return null;

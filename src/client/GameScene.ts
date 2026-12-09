@@ -489,6 +489,25 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+/** Asalto: la cuadrícula amarilla marca el suelo libre de la base donde se puede construir. */
+  private createAssaultZone(): void {
+    const b = this.world.base;
+    if (!b) return;
+    this.zoneLayers.get(b.id)?.destroy();
+    const c = this.add.container(0, 0).setDepth(-900).setAlpha(0.25);
+    const w = this.world;
+    for (let y = b.zone.y0; y <= b.zone.y1; y++) {
+      for (let x = b.zone.x0; x <= b.zone.x1; x++) {
+        const i = w.idx(x, y, 0);
+        const t = w.tiles[i];
+        if (w.objects.has(i) || t === Tile.Wall || t === Tile.Void || t === Tile.Stairs || t === Tile.StairUp || t === Tile.StairDown) continue;
+        const s = toScreen(x, y);
+        c.add(this.add.image(s.x, s.y, 'tile_zone').setOrigin(0.5, 0).setTint(0xe6c84a));
+      }
+    }
+    this.zoneLayers.set(b.id, c);
+  }
+
   private createLamps(): void {
     this.lampGlows = [];
     this.lampLights = [];
@@ -750,7 +769,7 @@ export class GameScene extends Phaser.Scene {
         // En una salida, los números usan las casillas de uso rápido.
         if (this.world.raiding) {
           if (this.playing) this.pendingUse = n;
-        } else if (this.world.phase !== 'home') this.selectBuild(kind);
+        } else if (this.world.phase !== 'home' || this.fighting) this.selectBuild(kind);
       }),
     );
 
@@ -940,6 +959,12 @@ export class GameScene extends Phaser.Scene {
         me.inventory[r] = pr.stash.items[r] ?? 0;
         this.assaultRes[r] = me.inventory[r];
       }
+    }
+    this.createAssaultZone();
+    // De entrada, la primera defensa que se pueda pagar (si no, todo el suelo saldría en rojo).
+    if (me) {
+      const can = BUILD_ORDER.find((k) => this.world.unlocked.has(k) && (Object.entries(this.world.costFor(me, k)) as [Resource, number][]).every(([r, n]) => me.inventory[r] >= n));
+      if (can) this.buildKind = can;
     }
     this.hud.startAssault();
     sound.setMusic('tense');
@@ -1660,7 +1685,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'ownCar' || kind === 'ownVan' || kind === 'ownTruck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'carStack' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'ownCar' || kind === 'ownVan' || kind === 'ownTruck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -1763,7 +1788,8 @@ export class GameScene extends Phaser.Scene {
         const f = 0.55 + 0.45 * (o.hp / o.maxHp);
         const c = Math.round(255 * f);
         v.img.setTint((c << 16) | (c << 8) | c);
-      } else if (o.searched) {
+      } else if (o.searched || o.kind === 'carStack') {
+        // Lo rebuscado y los coches que solo hacen de pared, apagados: lo que se puede rebuscar destaca.
         v.img.setTint(0x7a7a80);
       } else {
         v.img.clearTint();

@@ -38,6 +38,8 @@ export interface MissionDef {
   /** kills: tipo de zombi ('any' = cualquiera). searches: qué rebuscar. */
   target?: ZombieKind | 'any' | LootKind;
   n?: number;
+  /** fetch: solo dentro de estas cosas (si no, en cualquiera que se rebusque del sitio). */
+  in?: LootKind[];
   /** rescue: a quién hay que sacar de la zona. */
   survivor?: SurvivorId;
   reward: { xp: number; items: ItemStack[] };
@@ -443,8 +445,8 @@ export const INDUSTRIAL_STORY: MissionDef[] = [
     reward: { xp: 70, items: [{ id: 'parts', n: 6 }] },
   },
   {
-    id: 'istory2', title: 'Historia: la batería del desguace', kind: 'fetch', place: 'desguace', item: 'q_truckbattery',
-    clue: 'Hace falta una batería de camión para la radio. En el desguace tiene que haber alguna.',
+    id: 'istory2', title: 'Historia: la batería del desguace', kind: 'fetch', place: 'desguace', item: 'q_truckbattery', in: ['truck'],
+    clue: 'Hace falta una batería de camión para la radio. Rebusca en los camiones viejos del desguace.',
     after: 'Con la batería, la radio del taller habla: «La comisaría central tiene armas, pero está cerrada con un código».',
     reward: { xp: 90, items: [{ id: 'metal', n: 30 }, { id: 'fuel', n: 6 }] },
   },

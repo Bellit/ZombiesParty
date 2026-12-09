@@ -170,17 +170,21 @@ export function buildIndustrialMap(): MapDef {
     if (x > 0 && y > 0 && x < cw * 2 && y < ch * 2 && rng.next() < 0.12) wallAt.delete(k);
   }
   for (const k of ['11,0', '12,0', '13,0', `${cw * 2},11`, `${cw * 2},12`, `${cw * 2},13`]) wallAt.delete(k);
+  // Solo uno de cada ocho montones se puede rebuscar; los demás son pared.
   for (const k of wallAt) {
     const [x, y] = k.split(',').map(Number);
-    place(mx0 + x, my0 + y, 'wreck');
+    place(mx0 + x, my0 + y, rng.next() < 0.12 ? 'wreck' : 'carStack');
   }
+  // Camiones viejos (la batería de la historia está en uno): dos en la explanada de la entrada.
+  place(f.x0 + 4, f.y0 + 1, 'truck');
+  place(f.x0 + 24, f.y0 + 1, 'truck');
   // En los callejones sin salida: chatarra, bidones y alguna caja.
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
       const gx = mx0 + x * 2 + 1;
       const gy = my0 + y * 2 + 1;
       const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => !wallAt.has(`${x * 2 + 1 + dx},${y * 2 + 1 + dy}`)).length;
-      if (open === 1) place(gx, gy, rng.pick<LootKind>(['scrap', 'scrap', 'barrel', 'crate', 'car']));
+      if (open === 1) place(gx, gy, rng.pick<LootKind>(['scrap', 'scrap', 'barrel', 'crate', 'car', 'truck']));
     }
   }
   // Una grúa (máquina) junto a la entrada.
