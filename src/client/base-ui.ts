@@ -46,7 +46,8 @@ function pay(p: Progress, cost: ItemCost): void {
 }
 
 /** Casillas del almacén con el nivel actual del edificio. */
-export const storageCap = (p: Progress) => STORAGE_SLOTS[levelIn(p.base, 'storage')];
+/** Casillas del almacén: las de su nivel y las que suma Sara. */
+export const storageCap = (p: Progress) => STORAGE_SLOTS[levelIn(p.base, 'storage')] + p.survivors.reduce((n, s) => n + (SURVIVORS[s].storage ?? 0), 0);
 
 /** Coste de subir una mochila al siguiente nivel. */
 export const BAG_UPGRADE: Record<2 | 3, { cost: Cost; workshop: number }> = {

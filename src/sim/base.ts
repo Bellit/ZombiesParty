@@ -78,8 +78,8 @@ export const BUILDINGS: Record<BuildingId, { label: string; about: string; level
     about: 'Camas para los supervivientes que rescates. Sin construir caben 2, en tiendas de campaña.',
     levels: [
       { cost: { wood: 250, cloth: 80 }, text: '4 camas para supervivientes' },
-      { cost: { wood: 500, metal: 100, cloth: 150 }, text: '6 camas para supervivientes' },
-      { cost: { wood: 900, metal: 300, cloth: 250 }, text: '8 camas para supervivientes' },
+      { cost: { wood: 500, metal: 100, cloth: 150 }, text: '7 camas para supervivientes' },
+      { cost: { wood: 900, metal: 300, cloth: 250 }, text: '10 camas para supervivientes' },
     ],
   },
   kitchen: {

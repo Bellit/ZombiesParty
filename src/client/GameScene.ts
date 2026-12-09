@@ -1995,11 +1995,13 @@ export class GameScene extends Phaser.Scene {
 
   private syncZombies(time: number): void {
     const seen = new Set<number>();
+    // En la base militar van de uniforme (y se les ve sin el tinte del chaleco).
+    const mil = this.world.raid?.zone === 'militar';
     for (const z of this.world.zombies) {
       seen.add(z.id);
       let v = this.zombieViews.get(z.id);
       if (!v) {
-        v = this.makeActor(zombieKey(z.kind, 0), false);
+        v = this.makeActor(zombieKey(z.kind, 0, mil), false);
         const scale = ZOMBIE_SCALE[z.kind];
         v.body.setScale(scale);
         v.shadow.setScale((z.r / 0.3) * Math.max(1, scale * 0.8));
@@ -2018,15 +2020,15 @@ export class GameScene extends Phaser.Scene {
       const sway = z.attacking ? Math.sin(time * 18) * 2 : screaming ? Math.sin(time * 40) * (1 + 2 * (1 - z.scream! / 1.6)) : 0;
       v.shadow.setPosition(s.x, s.y).setDepth(depth - 1);
       v.body
-        .setTexture(zombieKey(z.kind, frame))
+        .setTexture(zombieKey(z.kind, frame, mil))
         .setPosition(s.x + sway, s.y)
         .setDepth(depth);
       const sdx = z.vx - z.vy;
       if (Math.abs(sdx) > 0.05) v.body.setFlipX(sdx < 0);
       if (z.hurtTimer > 0) v.body.setTintFill(0xffffff);
       else if (screaming && z.kind === 'doctor') v.body.setTint(Math.floor(time * 8) % 2 ? 0xffe08a : 0xffffff);
-      else if (z.elite && z.kind !== 'doctor') v.body.setTint(0xff8a8a);
-      else if (z.armored) v.body.setTint(0x9fb4e8);
+      else if (z.elite && z.kind !== 'doctor' && !(mil && z.kind === 'boss')) v.body.setTint(0xff8a8a);
+      else if (z.armored && !mil) v.body.setTint(0x9fb4e8);
       else if (screaming) v.body.setTint(Math.floor(time * 8) % 2 ? 0xffe08a : 0xffffff);
       else v.body.clearTint();
       if (z.elite) {

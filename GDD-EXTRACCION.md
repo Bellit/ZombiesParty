@@ -159,6 +159,19 @@ Desde una base principal sales a zonas peligrosas a por materiales y equipo. Tie
 - **Misiones:** 20 propias (antibióticos de la farmacia, el desfibrilador de urgencias, el historial y el osito en las habitaciones, las notas del cirujano en los quirófanos, la emisora de una ambulancia, las bolsas de sangre del sótano, la tarjeta de acceso de recepción; llegar a la farmacia, al sótano, a la primera o a la segunda planta; cazar a la enfermera jefa, al celador, al paciente cero o al conductor; matar 4 escupidores o 30 zombis; rebuscar vitrinas o ambulancias). Los zombis duros de una misión en una planta salen en esa planta.
 - **Historia:** 1) llegar a urgencias; 2) traer la llave del generador del sótano (a oscuras); 3) cazar a «El doctor» en los quirófanos. Al terminar aparece la primera superviviente, la doctora Lucía Ferrer, y se anuncia la siguiente fase: **rescatar supervivientes** (con barracones en la base). Las zonas siguen abiertas para saquear.
 
+## Supervivientes de las zonas nuevas y soldados (9-12-2026)
+
+- **Sara** (dependienta), arriba en la tienda de deportes del centro comercial: 10 casillas más en el almacén.
+- **Soldado Iván**, en los cuarteles de la base militar: en los asaltos aguanta el doble y dispara el doble de fuerte; trae 15 balas cada vez que vuelves.
+- Barracones: 2 / 4 / 7 / 10 camas (caben los diez).
+- En la base militar los zombis van de uniforme de camuflaje con casco; el coronel, con boina roja, galones y medallas.
+
+## Ideas para fases futuras (tras la historia de la comarca)
+
+- **Historias nuevas** que te hagan volver a zonas anteriores, cada una con un número variable de misiones: buscar una cura, el arma definitiva…
+- **Bases especializadas** además de la de supervivencia: un centro médico donde se investiga la cura y al que hay que llevar materiales; una base tecnológica que crea infraestructuras o herramientas para ayudar a otras comunidades…
+- Están por valorar.
+
 ## Mapa de zonas en el corcho y dos zonas nuevas (9-12-2026)
 
 **Mapa de zonas:** un mapa de papel dibujado (río, lago, bosques, carreteras y un boceto de cada sitio) clavado en un corcho con chinchetas. Cada zona es una chincheta con su etiqueta de papel; las abiertas, iluminadas y con chincheta roja (amarilla la de la historia); las cerradas, en sombra, con chincheta gris y candado. Un hilo rojo une tu base y las zonas por las que ya ha pasado la historia. La elegida sale rodeada a rotulador.

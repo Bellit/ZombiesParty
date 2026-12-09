@@ -897,7 +897,8 @@ export class World {
     // Los supervivientes, repartidos por el camino de arriba.
     survivors.forEach((id, k) => {
       const x = 6 + ((k * 7 + 3) % 25);
-      this.escorts.push({ id: this.nextId++, survivor: id, x: x + 0.5, y: 12.2 + (k % 2) * 0.8, level: 0, hp: ASSAULT.guardHp, maxHp: ASSAULT.guardHp, state: 'guard', leader: null, trail: [], moving: false, hurtTimer: 0, riding: false, cd: k * 0.2, face: 1 });
+      const hp = ASSAULT.guardHp * (SURVIVORS[id].guard?.hp ?? 1);
+      this.escorts.push({ id: this.nextId++, survivor: id, x: x + 0.5, y: 12.2 + (k % 2) * 0.8, level: 0, hp, maxHp: hp, state: 'guard', leader: null, trail: [], moving: false, hurtTimer: 0, riding: false, cd: k * 0.2, face: 1 });
     });
   }
 
@@ -1008,7 +1009,7 @@ export class World {
       const dy = (best.y - e.y) / (bd || 1);
       e.face = dx - dy;
       this.events.push({ type: 'shot', playerId: 'guard', x0: e.x, y0: e.y, x1: best.x, y1: best.y, l: e.level, hit: true });
-      this.damageZombie(best, ASSAULT.guardDamage, dx * 0.3, dy * 0.3, 'other');
+      this.damageZombie(best, ASSAULT.guardDamage * (SURVIVORS[e.survivor as SurvivorId].guard?.damage ?? 1), dx * 0.3, dy * 0.3, 'other');
     }
   }
 

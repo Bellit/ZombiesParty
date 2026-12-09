@@ -11,7 +11,7 @@ import type { PlaceId } from './map';
 import type { MissionDef } from './missions';
 import type { ZoneId } from './zones';
 
-export type SurvivorId = 'lucia' | 'tomas' | 'pablo' | 'carmen' | 'ramon' | 'ruiz' | 'andres' | 'nuria';
+export type SurvivorId = 'lucia' | 'tomas' | 'pablo' | 'carmen' | 'ramon' | 'ruiz' | 'andres' | 'nuria' | 'sara' | 'ivan';
 
 export interface SurvivorDef {
   name: string;
@@ -22,6 +22,10 @@ export interface SurvivorDef {
   gives: ItemStack[];
   /** Repara las armas cuerpo a cuerpo del almacén (fracción de su desgaste máximo) al volver. */
   repairs?: number;
+  /** Casillas de más en el almacén de la base. */
+  storage?: number;
+  /** En los asaltos: cuánto más aguanta y cuánto más fuerte dispara (×). */
+  guard?: { hp: number; damage: number };
   look: Look;
   /** Dónde está encerrado (null: llega por la historia). */
   zone: ZoneId | null;
@@ -111,12 +115,35 @@ export const SURVIVORS: Record<SurvivorId, SurvivorDef> = {
     place: 'farmacia',
     clue: 'Una nota en la puerta de la farmacia: «Estoy dentro. No abráis si estáis mordidos».',
   },
+  sara: {
+    name: 'Sara',
+    job: 'Dependienta',
+    perk: 'Ordena el almacén: 10 casillas más',
+    gives: [],
+    storage: 10,
+    look: { shirt: 'purple', pants: 'black', hair: 'blond', hat: 'none', face: 'none' },
+    zone: 'centro',
+    place: 'deportes',
+    level: 1,
+    clue: 'Un cartel pegado por dentro del escaparate de deportes, arriba: «ESTOY AQUÍ. TENGO MOCHILAS. SACADME».',
+  },
+  ivan: {
+    name: 'Soldado Iván',
+    job: 'Soldado',
+    perk: 'En los asaltos aguanta el doble y dispara el doble de fuerte; cada vez que vuelves, 15 balas',
+    gives: [{ id: 'ammo', n: 15 }],
+    guard: { hp: 2, damage: 2 },
+    look: { shirt: 'camo', pants: 'khaki', hair: 'black', hat: 'helmet', face: 'none' },
+    zone: 'militar',
+    place: 'cuarteles',
+    clue: 'Unos golpes rítmicos en una taquilla de los cuarteles. Morse: «S-O-S. Soldado atrapado».',
+  },
 };
 
 export const SURVIVOR_ORDER = Object.keys(SURVIVORS) as SurvivorId[];
 
 /** Camas en los barracones según su nivel (0 = sin construir: tiendas de campaña). */
-export const BARRACKS_BEDS = [2, 4, 6, 8];
+export const BARRACKS_BEDS = [2, 4, 7, 10];
 
 /** Misión de rescate de un superviviente (se activa al encontrar su pista). */
 export function rescueMission(id: SurvivorId): MissionDef {

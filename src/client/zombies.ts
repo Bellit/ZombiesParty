@@ -36,9 +36,13 @@ export const ZOMBIE_SCALE: Record<ZombieKind, number> = {
   doctor: 1.25,
 };
 
-export function zombieKey(kind: ZombieKind, frame: number): string {
-  return `z_${kind}_${frame}`;
+export function zombieKey(kind: ZombieKind, frame: number, soldier = false): string {
+  return `z_${kind}_${frame}${soldier && SOLDIER_KINDS.includes(kind) ? '_mil' : ''}`;
 }
+
+/** Tipos que en la base militar llevan uniforme y casco (el jefe, boina de coronel). */
+export const SOLDIER_KINDS: ZombieKind[] = ['walker', 'runner', 'brute', 'boss'];
+const CAMO = { base: 0x5a6b3a, dark: 0x3f4a28, light: 0x7a8550, pants: 0x4a5530, helmet: 0x4f5e34 };
 
 export function generateZombieTextures(scene: Phaser.Scene): void {
   for (let f = 0; f < 2; f++) {
@@ -50,6 +54,57 @@ export function generateZombieTextures(scene: Phaser.Scene): void {
     make(scene, zombieKey('doctor', f), 38, 52, (g) => drawDoctor(g, f));
     make(scene, zombieKey('brute', f), 38, 52, (g) => drawBrute(g, f, 0x6f9a52, 0x4a4038));
     make(scene, zombieKey('boss', f), 38, 52, (g) => drawBrute(g, f, 0xa87a5a, 0x3a2a2a));
+    // Soldados de la base militar.
+    make(scene, zombieKey('walker', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.walker.skin, LOOK.walker.eye));
+    make(scene, zombieKey('runner', f, true), 26, 42, (g) => drawSoldier(g, f, LOOK.runner.skin, LOOK.runner.eye));
+    make(scene, zombieKey('brute', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0x6f9a52, false));
+    make(scene, zombieKey('boss', f, true), 38, 52, (g) => drawBigSoldier(g, f, 0xa87a5a, true));
+  }
+}
+
+/** Soldado: uniforme de camuflaje, chaleco y casco. */
+function drawSoldier(g: G, frame: number, skin: number, eye: number): void {
+  drawBasic(g, frame, { skin, shirt: CAMO.base, pants: CAMO.pants, eye });
+  // Manchas de camuflaje y el chaleco.
+  px(g, 5, 18, 4, 3, CAMO.dark);
+  px(g, 12, 24, 4, 2, CAMO.light);
+  px(g, 9, 21, 3, 2, CAMO.light);
+  px(g, 6, 17, 10, 1, 0x2a2e24);
+  px(g, 6, 22, 10, 4, 0x3a4030);
+  px(g, 8, 23, 2, 2, 0x2a2e24);
+  px(g, 12, 23, 2, 2, 0x2a2e24);
+  // Casco con el borde.
+  px(g, 4, 1, 14, 6, OUTLINE);
+  px(g, 5, 2, 12, 4, CAMO.helmet);
+  px(g, 6, 2, 4, 1, CAMO.light);
+  px(g, 3, 6, 16, 1, OUTLINE);
+}
+
+/** Bruto soldado (y el coronel, con boina roja y galones). */
+function drawBigSoldier(g: G, frame: number, skin: number, colonel: boolean): void {
+  drawBrute(g, frame, skin, CAMO.pants);
+  // Camisa de camuflaje sobre el torso (deja ver los brazos).
+  px(g, 7, 13, 22, 16, CAMO.base);
+  px(g, 9, 15, 5, 4, CAMO.dark);
+  px(g, 19, 22, 6, 3, CAMO.dark);
+  px(g, 14, 24, 4, 3, CAMO.light);
+  px(g, 23, 14, 4, 3, CAMO.light);
+  px(g, 17, 13, 2, 16, 0x3a4030); // botonadura
+  if (colonel) {
+    // Galones dorados en los hombros y medallas.
+    px(g, 4, 13, 5, 2, 0xe6c84a);
+    px(g, 27, 13, 5, 2, 0xe6c84a);
+    px(g, 10, 18, 2, 3, 0xd94c4c);
+    px(g, 12, 18, 2, 3, 0xe6c84a);
+    // Boina roja ladeada.
+    px(g, 11, 0, 15, 5, OUTLINE);
+    px(g, 12, 1, 13, 3, 0xa83030);
+    px(g, 22, 1, 2, 2, 0xe6c84a);
+  } else {
+    px(g, 11, 0, 14, 6, OUTLINE);
+    px(g, 12, 1, 12, 4, CAMO.helmet);
+    px(g, 13, 1, 4, 1, CAMO.light);
+    px(g, 10, 5, 16, 1, OUTLINE);
   }
 }
 

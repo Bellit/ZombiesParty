@@ -386,7 +386,15 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 ### Hecho (9-12-2026)
 - Mapa de zonas en el corcho; centro comercial y base militar con sus mapas, misiones e historia.
 
+### Decidido
+89. **Supervivientes nuevos:** uno por zona (Sara en el centro comercial, Iván en la base militar).
+90. **Soldados:** con casco y uniforme.
+91. **Después de la historia:** ideas para fases futuras, por valorar: historias nuevas que te hagan volver a zonas anteriores (la cura, el arma definitiva…) con un número variable de misiones, y bases especializadas (centro médico que investiga la cura y pide materiales, base tecnológica que crea herramientas para otras comunidades…). Apuntadas en el GDD.
+
 ### Dudas nuevas
+92. **Lo siguiente:** ¿empezamos a dar forma a esas ideas (elegir cuál primero), mejoras de armas en la armería (mira, cargador, silenciador), o pulir lo que hay (equilibrio, sonidos, pantallas)?
+
+### Antes
 89. **Supervivientes de las zonas nuevas:** ¿uno por zona (por ejemplo, una dependienta en el centro comercial y un soldado en la base) con su ventaja, o así está bien?
 90. **Soldados de la base militar:** ahora son zombis normales con chaleco (se ven azulados). ¿Les dibujo casco y uniforme?
 91. **Después de la historia:** al acabar la base militar, ¿qué? ¿Un final con créditos, un modo «infinito» con zonas más duras, o seguir con contenido (mejoras de armas, jefes)?
