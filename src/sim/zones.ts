@@ -83,7 +83,7 @@ export const ZONES: Record<ZoneId, ZoneDef> = {
     label: 'El polígono',
     about: 'Naves con estanterías, oficinas, camiones, contenedores y un desguace en laberinto. Ojo con los bidones rojos: explotan.',
     danger: 'Explosivos y bidones',
-    loot: 'Metal y electrónica',
+    loot: 'Metal, electrónica y planos de armas',
     duration: 480,
     build: buildIndustrialMap,
     missions: INDUSTRIAL_MISSIONS,
