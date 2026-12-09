@@ -253,6 +253,8 @@ export interface PickupState {
   dur?: number;
   /** Segundos durante los que nadie la recoge (al soltarla). */
   delay?: number;
+  /** Soltado a propósito: no se recoge solo hasta que te alejas (se coge desde la ventana del suelo). */
+  manual?: boolean;
   amount: number;
   x: number;
   y: number;
@@ -300,8 +302,15 @@ export type InvOp =
   | { op: 'use'; row: BagRow; i: number }
   | { op: 'drop'; row: BagRow; i: number }
   | { op: 'move'; row: BagRow; i: number; to: BagRow; j: number }
-  /** Coger del mueble rebuscado la pila k (-1 = todo lo que quepa). */
-  | { op: 'take'; cell: number; k: number };
+  /** Coger del mueble rebuscado la pila k (-1 = todo lo que quepa); con to/j, a esa casilla. */
+  | { op: 'take'; cell: number; k: number; to?: BagRow; j?: number }
+  /** Coger del suelo el recogible id (al alcance); con to/j, a esa casilla. */
+  | { op: 'pick'; id: number; to?: BagRow; j?: number }
+  /** Quitarse lo de la mano o lo puesto y dejarlo en la casilla j de la fila to. */
+  | { op: 'unequip'; what: EquipSlot; to: BagRow; j: number };
+
+/** Lo que se lleva en la mano o puesto. */
+export type EquipSlot = 'gun' | 'melee' | 'head' | 'body';
 
 /** Granada en el aire: va de (x0, y0) a (x1, y1) y explota al acabar la mecha. */
 export interface GrenadeState {

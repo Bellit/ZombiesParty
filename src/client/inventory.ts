@@ -4,7 +4,7 @@
  */
 import { bagMaxWeight, CONSUMABLE } from '../sim/items';
 import { levelIn } from '../sim/base';
-import { MELEE } from '../sim/constants';
+import { GROUND_REACH, GUNS, MELEE } from '../sim/constants';
 import {
   ARMOR,
   BAGS,
@@ -24,8 +24,10 @@ import {
   type Bag,
   fullDur,
   newBag,
+  gunItem,
+  meleeItem,
 } from '../sim/items';
-import type { GunId, InvOp, MeleeId, PlayerState, Resource } from '../sim/types';
+import type { EquipSlot, GunId, InvOp, MeleeId, PickupState, PlayerState, Resource } from '../sim/types';
 import type { RaidKit, World } from '../sim/world';
 import { dismantle, type Progress, saveProgress, type Stash, stashAdd, stashTake } from './progress';
 
@@ -146,6 +148,36 @@ function slot(s: ItemStack | null, key?: string): HTMLButtonElement {
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
+/** Lo que se está arrastrando con el ratón. */
+type Drag =
+  | { from: 'bag'; row: BagRow; i: number }
+  | { from: 'equip'; what: EquipSlot }
+  | { from: 'ground'; id: number }
+  | { from: 'loot'; cell: number; k: number };
+
+/** Hueco de la mano o de lo puesto (la mochila también, para cambiarla). */
+type HeldSlot = EquipSlot | 'bag';
+
+/** ¿Va este objeto en ese hueco? */
+function fitsHeld(what: HeldSlot, id: ItemId): boolean {
+  const kind = ITEMS[id].kind;
+  if (what === 'gun') return kind === 'gun';
+  if (what === 'melee') return kind === 'melee';
+  if (what === 'bag') return kind === 'bag';
+  return kind === 'armor' && ARMOR[id as ArmorId].slot === what;
+}
+
+/** Lo que hay en el suelo, como objeto de mochila (null: no se coge así). */
+function groundStack(k: PickupState): ItemStack | null {
+  if (k.kind === 'item') return { id: k.item!, n: k.amount, dur: k.dur };
+  if (k.kind === 'weapon') {
+    const w = k.weapon!;
+    return w in GUNS ? { id: gunItem(w as GunId), n: 1 } : { id: meleeItem(w as MeleeId), n: 1, dur: k.dur ?? MELEE[w as MeleeId].durability };
+  }
+  if (k.kind === 'blueprint') return null;
+  return { id: k.kind as ItemId, n: k.amount };
+}
+
 /** Mochila durante una salida: barra rápida, mochila abierta y ventana de rebuscar. */
 export class BagUi {
   /** Lo que el jugador quiere hacer (la escena lo manda en la siguiente entrada). */
@@ -156,6 +188,10 @@ export class BagUi {
   private sig = '';
   private lootSig = '';
   private quickSig = '';
+  private groundSig = '';
+  private drag: Drag | null = null;
+  /** Aviso cuando algo no se puede soltar ahí. */
+  onFail: (msg: string) => void = () => {};
 
   constructor() {
     $('bag-close').addEventListener('click', () => this.toggle(false));
@@ -173,6 +209,10 @@ export class BagUi {
     this.sel = null;
     this.sig = '';
     $('bag-panel').hidden = !on;
+    $('ground-panel').hidden = !on;
+    $('bag-panel').classList.toggle('with-ground', on);
+    this.groundSig = '';
+    this.drag = null;
   }
 
   openLoot(cell: number): void {
@@ -201,7 +241,12 @@ export class BagUi {
     $('quickbar').hidden = !bag || !p.alive;
     if (!bag) return;
     this.renderQuick(p);
-    if (this.open) this.renderBag(p);
+    // Mientras se arrastra no se redibuja (se perdería lo que llevas en el ratón).
+    if (this.drag) return;
+    if (this.open) {
+      this.renderBag(p);
+      this.renderGround(world, p);
+    }
     if (this.lootCell !== null) this.renderLoot(world, p);
   }
 
@@ -245,17 +290,19 @@ export class BagUi {
 
     // En la mano y puesto.
     const hands = el('div', 'bag-hands');
-    const held: [string, ItemStack | null][] = [
-      ['Arma', p.guns[0] ? { id: `gun_${p.guns[0]}` as ItemId, n: 1 } : null],
-      ['Cuerpo a cuerpo', ((m) => (m ? { id: `melee_${m.weapon}` as ItemId, n: 1, dur: m.dur } : null))(p.melees.find((m) => m.weapon !== 'bat'))],
-      ['Cabeza', p.armor.head],
-      ['Cuerpo', p.armor.body],
-      ['Mochila', { id: bag.kind, n: 1 }],
+    const held: [HeldSlot, string, ItemStack | null][] = [
+      ['gun', 'Arma', p.guns[0] ? { id: `gun_${p.guns[0]}` as ItemId, n: 1 } : null],
+      ['melee', 'Cuerpo a cuerpo', ((m) => (m ? { id: `melee_${m.weapon}` as ItemId, n: 1, dur: m.dur } : null))(p.melees.find((m) => m.weapon !== 'bat'))],
+      ['head', 'Cabeza', p.armor.head],
+      ['body', 'Cuerpo', p.armor.body],
+      ['bag', 'Mochila', { id: bag.kind, n: 1 }],
     ];
-    for (const [label, s] of held) {
+    for (const [what, label, s] of held) {
       const cell = el('div', 'bag-held');
       const b = slot(s);
-      b.disabled = true;
+      b.classList.add('held');
+      if (s && what !== 'bag') this.dragSource(b, { from: 'equip', what });
+      this.dropTarget(b, (d) => this.dropOnHeld(p, what, d));
       cell.append(b, el('small', '', label));
       hands.append(cell);
     }
@@ -268,6 +315,8 @@ export class BagUi {
         const b = slot(s, keys ? String(i + 1) : undefined);
         if (this.sel && this.sel.row === row && this.sel.i === i) b.classList.add('sel');
         b.addEventListener('click', () => this.clickSlot(row, i, s));
+        if (s) this.dragSource(b, { from: 'bag', row, i });
+        this.dropTarget(b, (d) => this.dropOnSlot(row, i, d));
         b.addEventListener('dblclick', () => s && this.onOp({ op: 'use', row, i }));
         b.addEventListener('contextmenu', (ev) => {
           ev.preventDefault();
@@ -289,7 +338,7 @@ export class BagUi {
     info.replaceChildren();
     const s = this.sel ? bag[this.sel.row][this.sel.i] : null;
     if (!s || !this.sel) {
-      info.append(el('p', 'bag-tip', 'Elige una casilla. Doble clic: usar · Clic derecho: soltar · Elige otra casilla para moverlo.'));
+      info.append(el('p', 'bag-tip', 'Arrastra con el ratón para mover, cambiar o ponerte las cosas (a «Arma», «Cabeza», «Cuerpo»…), o al suelo para soltarlas. Doble clic: usar · Clic derecho: soltar.'));
       return;
     }
     const { row, i } = this.sel;
@@ -327,6 +376,100 @@ export class BagUi {
     this.sig = '';
   }
 
+  // ------------------------------------------------------- arrastrar y soltar
+
+  private dragSource(b: HTMLElement, d: Drag): void {
+    b.draggable = true;
+    b.addEventListener('dragstart', (ev) => {
+      this.drag = d;
+      ev.dataTransfer?.setData('text/plain', d.from);
+      if (ev.dataTransfer) ev.dataTransfer.effectAllowed = 'move';
+      b.classList.add('dragging');
+      document.body.classList.add('inv-dragging');
+    });
+    b.addEventListener('dragend', () => this.endDrag());
+  }
+
+  private endDrag(): void {
+    this.drag = null;
+    document.body.classList.remove('inv-dragging');
+    this.sig = '';
+    this.groundSig = '';
+    this.lootSig = '';
+  }
+
+  private dropTarget(b: HTMLElement, onDrop: (d: Drag) => void): void {
+    b.addEventListener('dragover', (ev) => {
+      if (!this.drag) return;
+      ev.preventDefault();
+      b.classList.add('over');
+    });
+    b.addEventListener('dragleave', () => b.classList.remove('over'));
+    b.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      b.classList.remove('over');
+      const d = this.drag;
+      this.endDrag();
+      if (d) onDrop(d);
+    });
+  }
+
+  /** Soltar sobre una casilla de la mochila: mover o cambiar, quitarse algo, o coger del suelo o del mueble. */
+  private dropOnSlot(row: BagRow, j: number, d: Drag): void {
+    this.sel = null;
+    if (d.from === 'bag') {
+      if (d.row !== row || d.i !== j) this.onOp({ op: 'move', row: d.row, i: d.i, to: row, j });
+    } else if (d.from === 'equip') this.onOp({ op: 'unequip', what: d.what, to: row, j });
+    else if (d.from === 'ground') this.onOp({ op: 'pick', id: d.id, to: row, j });
+    else this.onOp({ op: 'take', cell: d.cell, k: d.k, to: row, j });
+  }
+
+  /** Soltar sobre la mano o lo puesto: ponérselo (se cambia por lo que hubiera). */
+  private dropOnHeld(p: PlayerState, what: HeldSlot, d: Drag): void {
+    if (d.from !== 'bag') {
+      if (d.from !== 'equip') this.onFail('Primero mételo en la mochila');
+      return;
+    }
+    const s = p.bag?.[d.row][d.i];
+    if (!s) return;
+    if (!fitsHeld(what, s.id)) {
+      this.onFail(`${ITEMS[s.id].label} no va ahí`);
+      return;
+    }
+    this.sel = null;
+    this.onOp({ op: 'use', row: d.row, i: d.i });
+  }
+
+  /** Lo que hay en el suelo a tu alcance: se arrastra a la mochila (o clic para cogerlo). */
+  private renderGround(world: World, p: PlayerState): void {
+    const near = world.pickups
+      .filter((k) => k.level === p.level && Math.hypot(k.x - p.x, k.y - p.y) <= GROUND_REACH)
+      .map((k) => ({ k, s: groundStack(k) }))
+      .filter((x): x is { k: PickupState; s: ItemStack } => x.s !== null);
+    const sig = JSON.stringify(near.map(({ k, s }) => [k.id, s.id, s.n]));
+    if (sig === this.groundSig) return;
+    this.groundSig = sig;
+    const panel = $('ground-panel');
+    const grid = $('ground-list');
+    grid.replaceChildren();
+    if (!panel.dataset.ready) {
+      panel.dataset.ready = '1';
+      this.dropTarget(panel, (d) => {
+        if (d.from === 'bag') this.onOp({ op: 'drop', row: d.row, i: d.i });
+        else if (d.from === 'equip') this.onFail('Para soltarlo, pásalo antes a la mochila');
+      });
+    }
+    for (const { k, s } of near) {
+      const b = slot(s);
+      b.classList.add('on-ground');
+      this.dragSource(b, { from: 'ground', id: k.id });
+      b.addEventListener('click', () => this.onOp({ op: 'pick', id: k.id }));
+      grid.append(b);
+    }
+    $('ground-empty').hidden = near.length > 0;
+  }
+
   private renderLoot(world: World, p: PlayerState): void {
     const cell = this.lootCell!;
     const o = world.objects.get(cell);
@@ -353,6 +496,7 @@ export class BagUi {
       row.append(ico, el('span', 'loot-name', itemText(s)), el('span', 'loot-hint', itemHint(s.id)));
       if (room === 0 && !['gun', 'melee', 'armor'].includes(ITEMS[s.id].kind)) row.classList.add('full');
       row.addEventListener('click', () => this.onOp({ op: 'take', cell, k }));
+      this.dragSource(row, { from: 'loot', cell, k });
       list.append(row);
     });
     const fill = bagFill(p.bag!);

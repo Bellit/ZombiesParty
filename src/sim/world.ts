@@ -38,6 +38,7 @@ import {
   DIFFICULTY,
   type GameOptions,
   RAID_DROPS,
+  GROUND_REACH,
 } from './constants';
 import { ELITE_HP, MISSIONS_PER_RAID, type MissionDef, type MissionState, RAID_EVENT_CHANCE, RAID_EVENTS, type RaidEventId } from './missions';
 import { type ZoneDef, type ZoneId, ZONES } from './zones';
@@ -63,6 +64,7 @@ import {
   meleeItem,
   newBag,
   rowAccepts,
+  WEIGHT,
 } from './items';
 import { FlowField } from './flowfield';
 import { TINKER, XP } from './skills';
@@ -99,6 +101,7 @@ import {
   type ExitDef,
   type GrenadeState,
   type InvOp,
+  type EquipSlot,
   RESOURCES,
 } from './types';
 
@@ -1320,7 +1323,16 @@ export class World {
     if (!p.bag) return;
     this.settleBag(p);
     if (op.op === 'take') {
-      this.takeFrom(p, op.cell, op.k);
+      if (op.to !== undefined && op.j !== undefined && op.k >= 0) this.takeTo(p, op.cell, op.k, op.to, op.j);
+      else this.takeFrom(p, op.cell, op.k);
+      return;
+    }
+    if (op.op === 'pick') {
+      this.pickUp(p, op.id, op.to, op.j);
+      return;
+    }
+    if (op.op === 'unequip') {
+      this.unequip(p, op.what, op.to, op.j);
       return;
     }
     if (op.op === 'use') {
@@ -1335,7 +1347,7 @@ export class World {
       list[op.i] = null;
       this.syncBag(p);
       const { dx, dy } = this.aimDir(p);
-      this.dropItem(s, p.x + dx * 0.9, p.y + dy * 0.9, p.level, 1.5);
+      this.dropItem(s, p.x + dx * 0.9, p.y + dy * 0.9, p.level, 0, true);
       return;
     }
     // Mover: a una casilla vacía, juntar con la misma pila o intercambiar.
@@ -1357,14 +1369,126 @@ export class World {
     list[op.i] = t;
   }
 
+  /**
+   * Mete una pila en una casilla concreta: vacía, la misma pila (se junta) o, si es
+   * otra cosa, se cambian (lo que había sale por out). Devuelve cuántos no entraron.
+   */
+  private putInSlot(p: PlayerState, s: ItemStack, row: BagRow, j: number, out: (old: ItemStack) => void): number {
+    const bag = p.bag!;
+    const list = bag[row];
+    if (!list || j < 0 || j >= list.length) return s.n;
+    if (!rowAccepts(row, s.id)) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: row === 'belt' ? 'Ahí solo va munición' : 'Ahí solo van cosas de uso rápido' });
+      return s.n;
+    }
+    const t = list[j];
+    const def = ITEMS[s.id];
+    const spare = bagMaxWeight(bag) - bagWeight(bag) + (t && t.id !== s.id ? WEIGHT[t.id] * t.n : 0);
+    const byWeight = Math.max(0, Math.floor(spare / WEIGHT[s.id] + 1e-6));
+    if (t && t.id === s.id && t.dur === undefined && s.dur === undefined) {
+      const k = Math.min(s.n, def.stack - t.n, byWeight);
+      t.n += k;
+      if (k < s.n && k === byWeight) this.bagFull(p);
+      return s.n - k;
+    }
+    const k = Math.min(s.n, def.stack, byWeight);
+    if (k <= 0) {
+      this.bagFull(p);
+      return s.n;
+    }
+    list[j] = { id: s.id, n: k, dur: s.dur };
+    if (t) out(t);
+    return s.n - k;
+  }
+
+  /** Del mueble rebuscado a una casilla. */
+  private takeTo(p: PlayerState, cell: number, k: number, row: BagRow, j: number): void {
+    const o = this.objects.get(cell);
+    const s = o?.contents?.[k];
+    if (!o || !s) return;
+    const [cx, cy, l] = this.cellOf(cell);
+    if (l !== p.level || this.distToCell(cx, cy, l, p.x, p.y) > SEARCH_REACH + PLAYER.radius + 0.6) return;
+    const before = s.n;
+    s.n = this.putInSlot(p, s, row, j, (old) => o.contents!.push(old));
+    if (s.n < before) this.events.push({ type: 'pickup', playerId: p.id, kind: 'item', item: s.id, amount: before - s.n, x: cx + 0.5, y: cy + 0.5, l });
+    o.contents = o.contents!.filter((x) => x.n > 0);
+    this.syncBag(p);
+  }
+
+  /** Coger del suelo (lo que está al alcance): a una casilla o a donde quepa. */
+  private pickUp(p: PlayerState, id: number, row?: BagRow, j?: number): void {
+    const k = this.pickups.find((x) => x.id === id);
+    if (!k || k.level !== p.level || Math.hypot(k.x - p.x, k.y - p.y) > GROUND_REACH) return;
+    const s = this.pickupStack(k);
+    if (!s) return;
+    k.delay = 0;
+    if (row === undefined || j === undefined) {
+      if (this.collect(p, k)) this.pickups = this.pickups.filter((x) => x !== k);
+      return;
+    }
+    const left = this.putInSlot(p, s, row, j, (old) => this.dropItem(old, k.x, k.y, k.level, 0, true));
+    if (left < s.n) this.events.push({ type: 'pickup', playerId: p.id, kind: k.kind, item: s.id, amount: s.n - left, x: k.x, y: k.y, l: k.level });
+    k.amount = left;
+    if (left <= 0) this.pickups = this.pickups.filter((x) => x !== k);
+    this.syncBag(p);
+  }
+
+  /** Quitarse algo de la mano o lo puesto y dejarlo en una casilla (o cambiarlo por lo que hay). */
+  private unequip(p: PlayerState, what: EquipSlot, row: BagRow, j: number): void {
+    const bag = p.bag!;
+    const list = bag[row];
+    if (!list || j < 0 || j >= list.length || p.vehicle !== null) return;
+    const t = list[j];
+    // Si en la casilla hay algo que va en ese mismo sitio, es como ponérselo (se cambian).
+    const fits = (id: ItemId) =>
+      what === 'gun' ? ITEMS[id].kind === 'gun' : what === 'melee' ? ITEMS[id].kind === 'melee' : ITEMS[id].kind === 'armor' && ARMOR[id as ArmorId].slot === what;
+    if (t && fits(t.id)) {
+      this.useItem(p, row, j);
+      return;
+    }
+    if (t) {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Esa casilla está ocupada' });
+      return;
+    }
+    if (row !== 'slots' && row !== 'pocket') {
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Ahí no va' });
+      return;
+    }
+    let s: ItemStack | null = null;
+    if (what === 'gun') {
+      // Sin arma de fuego no se puede ir: solo se cambia por otra.
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'El arma solo se cambia por otra' });
+      return;
+    }
+    if (what === 'melee') {
+      const held = p.melees.find((x) => x.weapon !== 'bat');
+      if (held) s = { id: meleeItem(held.weapon), n: 1, dur: held.dur };
+    } else {
+      const a = p.armor[what];
+      if (a) s = { ...a, n: 1 };
+    }
+    if (!s) return;
+    if (bagWeight(bag) + WEIGHT[s.id] > bagMaxWeight(bag) + 1e-6) {
+      this.bagFull(p);
+      return;
+    }
+    list[j] = s;
+    if (what === 'melee') {
+      p.melees = p.melees.filter((x) => x.weapon === 'bat');
+      p.meleeSlot = 0;
+    } else p.armor[what] = null;
+    this.events.push({ type: 'itemUsed', playerId: p.id, item: s.id });
+  }
+
   /** Suelta un objeto al suelo (tarda en poder recogerse, para que no vuelva solo a la mochila). */
-  private dropItem(s: ItemStack, x: number, y: number, l: number, delay?: number): void {
+  private dropItem(s: ItemStack, x: number, y: number, l: number, delay?: number, manual = false): void {
     const k: PickupState = {
       id: this.nextId++,
       kind: 'item',
       item: s.id,
       dur: s.dur,
-      delay,
+      delay: delay || undefined,
+      ...(manual ? { manual: true } : {}),
       amount: s.n,
       x: x + this.rng.range(-0.2, 0.2),
       y: y + this.rng.range(-0.2, 0.2),
@@ -2641,6 +2765,11 @@ export class World {
       }
       const { p, d } = this.nearestPlayer(k.x, k.y, k.level);
       if (!p) return true;
+      // Lo soltado a propósito espera a que te alejes; luego se recoge como lo demás.
+      if (k.manual) {
+        if (d > PLAYER.magnetRadius + 1) k.manual = false;
+        return true;
+      }
       // Con la mochila llena, lo que no cabe se queda en el suelo.
       if (p.bag && k.kind !== 'blueprint' && this.roomFor(p, k) === 0) {
         if (d < PLAYER.pickupRadius) this.bagFull(p);

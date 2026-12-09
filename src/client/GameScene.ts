@@ -679,6 +679,7 @@ export class GameScene extends Phaser.Scene {
     kb.on('keydown-R', () => {
       if (this.playing) this.hud.bag.takeAll();
     });
+    this.hud.bag.onFail = (msg) => this.hud.toast(msg);
     this.hud.bag.onOp = (op) => {
       if (this.playing) this.pendingInv.push(op);
     };

@@ -324,6 +324,9 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 - Nombre nuevo: **Scavenger Z**. Letra nueva: Jersey 15 en títulos y VT323 en textos y números.
 - Zombi chillón: al verte coge aire y aúlla; llama a 4 corredores que vienen a la carrera. Si lo matas antes, no aúlla.
 
+### Hecho (9-12-2026, a petición del jugador)
+- Inventario de las salidas: ventana «En el suelo» junto a la mochila y arrastrar y soltar entre casillas, lo puesto, el suelo y la ventana de rebuscar (con intercambio). Lo que sueltas ya no vuelve solo a la mochila hasta que te alejas.
+
 ### Dudas nuevas (E2, cuarta parte: el hospital)
 67. **Plantas del hospital:** ¿abajo urgencias y farmacia, en medio habitaciones, y arriba quirófanos con el jefe? ¿O prefieres otro reparto?
 68. **El jefe del hospital:** ¿el jefe grande que ya existe con otro nombre («El doctor») y escupidores alrededor, o uno nuevo que haga algo distinto (por ejemplo, que llame a zombis)?

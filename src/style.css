@@ -1047,6 +1047,73 @@ kbd {
   pointer-events: auto;
 }
 
+/* Suelo: a la izquierda de la mochila, con aspecto de tierra para que se note que no es tuyo. */
+#ground-panel {
+  left: auto;
+  right: calc(50% + 290px);
+  transform: none;
+  width: min(250px, calc(100% - 24px));
+  background: color-mix(in srgb, #6a4a2a 35%, var(--panel));
+  border-style: dashed;
+  border-color: #8a6a3a;
+}
+
+#ground-panel h2 {
+  color: #e0b070;
+}
+
+#ground-panel .bag-tip {
+  margin: 6px 0;
+}
+
+#ground-panel.over {
+  outline: 3px solid #e0b070;
+}
+
+.slot.on-ground {
+  border-style: dashed;
+  border-color: #8a6a3a;
+}
+
+/* En pantallas estrechas la mochila se aparta para dejar sitio al suelo. */
+@media (max-width: 1150px) {
+  #ground-panel {
+    left: 12px;
+    right: auto;
+    width: 220px;
+  }
+
+  #bag-panel.with-ground {
+    left: calc(50% + 120px);
+    width: min(560px, calc(100% - 256px));
+  }
+}
+
+/* Arrastrar y soltar. */
+.slot[draggable='true'],
+.loot-row[draggable='true'] {
+  cursor: grab;
+}
+
+.slot.dragging,
+.loot-row.dragging {
+  opacity: 0.4;
+}
+
+.inv-dragging .slot:not(.dragging) {
+  cursor: copy;
+}
+
+.slot.over {
+  outline: 3px dashed var(--accent);
+  outline-offset: -1px;
+  background: color-mix(in srgb, var(--accent) 25%, #1d222e);
+}
+
+.slot.held:disabled {
+  opacity: 1;
+}
+
 #loot-panel {
   left: auto;
   right: 16px;

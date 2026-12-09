@@ -860,3 +860,6 @@ export function canAfford(inv: Record<Resource, number>, cost: Partial<Record<Re
 export function costLabel(cost: Partial<Record<Resource, number>>): string {
   return (Object.entries(cost) as [Resource, number][]).map(([r, n]) => `${n} ${RESOURCE_LABEL[r]}`).join(' + ');
 }
+
+/** Distancia a la que se ve y se coge lo que hay en el suelo desde la mochila abierta. */
+export const GROUND_REACH = 2.2;
