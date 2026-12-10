@@ -19,7 +19,7 @@ import { freeSkillPoints, levelOf } from '../sim/skills';
 import { ICON_URL, showLoadout } from './inventory';
 import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
-import { type Hud, showSkills } from './hud';
+import { type Hud, showAchievements, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures } from './textures';
 import { GroundLayer, GROUND } from './ground';
@@ -43,9 +43,9 @@ import { lookPreview, type PlayerKeys, playerTextures } from './players';
 import { hiFilter } from './pixel';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
-import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
+import { achievements, addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, upgradePoints, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
-import { BENCH_SPOT, buildHomeMap, PILE_SPOT, SKILL_SPOT } from '../sim/home-map';
+import { BENCH_SPOT, BOARD_SPOT, buildHomeMap, LOCKER_SPOT, PILE_SPOT, SKILL_SPOT } from '../sim/home-map';
 import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
 import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
@@ -119,7 +119,7 @@ type Keys = Record<
 >;
 
 /** Lo que se usa con E en la base. */
-type HomeTarget = BuildingId | 'gate' | 'pile' | 'stash' | 'bench' | 'skills';
+type HomeTarget = BuildingId | 'gate' | 'pile' | 'stash' | 'bench' | 'skills' | 'locker' | 'board';
 
 export class GameScene extends Phaser.Scene {
   private world!: World;
@@ -255,11 +255,8 @@ export class GameScene extends Phaser.Scene {
     sound.setListener(null);
     sound.setMusic('menu');
     sound.setAmbient(false, false);
-    this.hud.showMenu(
-      this.progress,
-      (options) => showZones(this.progress, (z) => this.openLoadout(options, false, z), () => this.scene.restart({})),
-      () => this.scene.restart({ home: true }),
-    );
+    // Jugar lleva a la base: desde allí se sale a saquear, se entrena y se cambia de personaje.
+    this.hud.showMenu(this.progress, () => this.scene.restart({ home: true }));
   }
 
   /** La base principal: paseas entre los edificios; E en una parcela la abre y en la puerta sales. */
@@ -315,6 +312,19 @@ export class GameScene extends Phaser.Scene {
       .text(ks.x, ks.y - 34, free > 0 ? `Entrenar\n¡${free === 1 ? '1 punto' : `${free} puntos`} de habilidad!` : 'Entrenar\n(habilidades)', { ...style, color: free > 0 ? '#f0d040' : '#c8d0da' })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 3);
+    // La taquilla (personaje, con las mejoras por gastar) y el tablón de logros.
+    const pts = upgradePoints(this.progress).free;
+    const lk = this.scr(LOCKER_SPOT.x, LOCKER_SPOT.y - 1, 0);
+    this.add
+      .text(lk.x, lk.y - 44, pts > 0 ? `Taquilla\n¡${pts === 1 ? '1 mejora' : `${pts} mejoras`} por gastar!` : 'Taquilla\n(personaje)', { ...style, color: pts > 0 ? '#f0d040' : '#c8d0da' })
+      .setOrigin(0.5, 1)
+      .setDepth(FX_DEPTH + 3);
+    const done = achievements().filter((u) => u.done(this.progress)).length;
+    const bd = this.scr(BOARD_SPOT.x, BOARD_SPOT.y - 1, 0);
+    this.add
+      .text(bd.x, bd.y - 40, `Tablón\n(logros ${done}/${achievements().length})`, { ...style, color: '#c8d0da' })
+      .setOrigin(0.5, 1)
+      .setDepth(FX_DEPTH + 3);
     if (full) {
       const ps = this.scr(PILE_SPOT.x - 1, PILE_SPOT.y - 1, 0);
       this.add.text(ps.x, ps.y - 40, 'Pila: no cabía en el almacén', { ...style, color: '#f08a6a' }).setOrigin(0.5, 1).setDepth(FX_DEPTH + 3);
@@ -337,6 +347,8 @@ export class GameScene extends Phaser.Scene {
     else if (t === 'stash') showPile(this.progress, back, '', 'stash', () => showBase(this.progress, back, 'storage'));
     else if (t === 'bench') showPile(this.progress, back, '', 'bench');
     else if (t === 'skills') showSkills(this.progress, back);
+    else if (t === 'locker') this.hud.showCharacter(this.progress, back);
+    else if (t === 'board') showAchievements(this.progress, back);
     else if (t === 'gate') {
       if (this.progress.pile.length > 0) this.openLoadout(validOptions(this.progress), true);
       else showZones(this.progress, (z) => this.openLoadout(validOptions(this.progress), true, z), back);
@@ -1013,7 +1025,8 @@ export class GameScene extends Phaser.Scene {
   private focusBase(id: string, animate: boolean): void {
     const b = this.world.map.bases.find((x) => x.id === id);
     if (!b) return;
-    for (const [bid, layer] of this.zoneLayers) layer.setAlpha(bid === id ? 0.9 : 0.15);
+    // De fondo del menú: el pueblo, sin la cuadrícula de construir.
+    for (const layer of this.zoneLayers.values()) layer.setVisible(false);
     const s = toScreen((b.zone.x0 + b.zone.x1 + 1) / 2, (b.zone.y0 + b.zone.y1 + 1) / 2);
     const cam = this.cameras.main;
     if (animate) cam.pan(s.x, s.y + 60, 700, 'Sine.easeInOut', true);
@@ -2567,6 +2580,8 @@ export class GameScene extends Phaser.Scene {
       }
       if (levelIn(this.progress.base, 'workshop') > 0) consider('bench', BENCH_SPOT.x, BENCH_SPOT.y, 'mesa de trabajo: desmontar');
       consider('skills', SKILL_SPOT.x, SKILL_SPOT.y, 'entrenar: repartir habilidades');
+      consider('locker', LOCKER_SPOT.x, LOCKER_SPOT.y, 'taquilla: personaje y aspecto');
+      consider('board', BOARD_SPOT.x, BOARD_SPOT.y, 'tablón: logros');
       consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
       if (this.progress.pile.length > 0) consider('pile', PILE_SPOT.x, PILE_SPOT.y, 'mirar la pila');
       if (best) {

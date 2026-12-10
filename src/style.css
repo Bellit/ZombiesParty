@@ -128,12 +128,6 @@ kbd {
   text-shadow: 2px 2px 0 var(--edge);
 }
 
-.base-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-}
-
 .base-card {
   display: block;
   width: 100%;
@@ -701,50 +695,6 @@ kbd {
   line-height: 1.6;
 }
 
-/* Menú más compacto: tres bases por fila cuando cabe. */
-#menu .menu-box {
-  width: min(960px, 100%);
-  scrollbar-width: thin;
-  scrollbar-color: var(--ink-dim) transparent;
-}
-
-#menu .base-list {
-  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  gap: 10px;
-  /* Hueco para el borde amarillo y la sombra al pasar el ratón: el menú tiene
-     scroll y recortaría lo que sobresale por los lados. */
-  padding: 5px 8px 8px 5px;
-}
-
-#menu .base-card {
-  padding: 10px 12px 12px;
-}
-
-#menu .base-card h2 {
-  font-size: 1.25rem;
-  margin-bottom: 4px;
-}
-
-#menu .base-card ul {
-  font-size: 0.85rem;
-  line-height: 1.35;
-}
-
-#menu .tagline {
-  margin: 8px auto 12px;
-}
-
-#menu .base-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-start;
-}
-
-#menu .base-card .go {
-  margin-top: auto;
-  padding-top: 8px;
-}
-
 /* ---------- Pantalla de personaje */
 
 #char.panel-screen {
@@ -960,17 +910,6 @@ kbd {
 
 .audio-ctl .opt {
   justify-self: start;
-}
-
-/* Almacén de la base en el menú (no es un botón) */
-#menu .stash-card {
-  cursor: default;
-}
-
-#menu .stash-card:hover {
-  transform: none;
-  outline: none;
-  box-shadow: 4px 4px 0 var(--edge);
 }
 
 .stash-card ul {
@@ -2204,4 +2143,89 @@ button.loot-row:focus-visible {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
+}
+
+/* ---------- Menú principal: logo y tres botones */
+
+#menu.panel-screen {
+  align-items: center;
+  background: radial-gradient(ellipse at center, rgba(10, 12, 18, 0.78) 0%, rgba(10, 12, 18, 0.55) 45%, rgba(10, 12, 18, 0.25) 100%);
+}
+
+.main-menu {
+  width: min(460px, 100%);
+}
+
+.main-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 8px auto 0;
+  width: min(300px, 100%);
+}
+
+.main-actions .btn {
+  width: 100%;
+  font-size: 1.5rem;
+}
+
+.menu-record {
+  margin: 18px 0 0;
+  color: var(--ink-dim);
+  text-shadow: 2px 2px 0 var(--edge);
+}
+
+.opt-heading {
+  margin: 18px 0 6px;
+  font-size: 1.2rem;
+}
+
+#options .controls {
+  text-align: left;
+}
+
+.credits-by {
+  margin: 10px 0 16px;
+  font-size: 1.3rem;
+}
+
+.credits-by a {
+  color: var(--accent);
+}
+
+.credits-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 16px;
+  margin: 0 auto 8px;
+  max-width: 52ch;
+  text-align: left;
+}
+
+.credits-list dt {
+  color: var(--ink-dim);
+}
+
+.credits-list dd {
+  margin: 0;
+}
+
+#ach-list {
+  text-align: left;
+}
+
+#options.panel-screen,
+#credits.panel-screen,
+#ach-screen.panel-screen {
+  align-items: center;
+  background: rgba(10, 12, 18, 0.7);
+}
+
+#options .base-box {
+  width: min(720px, 100%);
+}
+
+.credits-box {
+  width: min(560px, 100%);
+  text-align: center;
 }

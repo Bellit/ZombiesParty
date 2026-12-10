@@ -817,6 +817,8 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
   pew: { hp: 60, label: 'banco', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.9 }] },
   altar: { hp: 140, label: 'altar', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.5 }] },
   dinerSign: { hp: 600, label: 'cartel', drops: [{ kind: 'metal', min: 2, max: 3, chance: 1 }] },
+  locker: { hp: 999, label: 'taquilla', drops: [] },
+  noticeBoard: { hp: 999, label: 'tablón', drops: [] },
   // Cerraduras (LOCKS): se "rebuscan" para abrirlas, así no se rompen a golpes ni a tiros.
   cellBars: { hp: 999, search: 1, label: 'reja de la celda', drops: [] },
   armoryDoor: { hp: 999, search: 2, noise: 3, label: 'puerta de la armería', drops: [] },

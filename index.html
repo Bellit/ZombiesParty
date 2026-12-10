@@ -26,13 +26,28 @@
     <div id="ui">
       <h1 class="sr-only">Scavenger Z</h1>
 
-      <!-- Menú: elegir base -->
+      <!-- Menú principal: jugar, opciones y créditos -->
       <section id="menu" class="panel-screen" aria-labelledby="menu-title">
-        <div class="menu-box">
+        <div class="menu-box main-menu">
           <p class="logo" id="menu-title">Scavenger <span>Z</span></p>
-          <p class="tagline" id="menu-tagline">Sal a saquear y vuelve con vida.</p>
+          <p class="tagline">Sal a saquear y vuelve con vida.</p>
+          <nav class="main-actions" aria-label="Menú principal">
+            <button type="button" id="menu-play" class="btn">Jugar</button>
+            <button type="button" id="menu-options" class="btn secondary">Opciones</button>
+            <button type="button" id="menu-credits" class="btn secondary">Créditos</button>
+          </nav>
+          <p id="menu-record" class="menu-record"></p>
+        </div>
+      </section>
+
+      <!-- Opciones: dificultad, sonido y controles -->
+      <section id="options" class="panel-screen" hidden aria-labelledby="options-title">
+        <div class="menu-box base-box">
+          <p class="logo small" id="options-title">Opciones</p>
           <div id="menu-opts" class="menu-opts"></div>
-          <div id="base-list" class="base-list"></div>
+          <p id="options-note" class="tagline"></p>
+          <h2 class="opt-heading">Sonido</h2>
+          <div id="audio-menu" class="audio-ctl"></div>
           <details class="controls">
             <summary>Controles</summary>
             <ul>
@@ -46,14 +61,41 @@
               <li><kbd>Esc</kbd> pausa (o salir del modo construcción) · <kbd>M</kbd> quitar o poner el sonido</li>
             </ul>
           </details>
-          <details class="controls">
-            <summary>Sonido</summary>
-            <div id="audio-menu" class="audio-ctl"></div>
-          </details>
-          <details class="controls achievements">
-            <summary>Logros <span id="ach-count"></span></summary>
-            <div id="ach-list"></div>
-          </details>
+          <div class="loadout-btns">
+            <button type="button" id="options-back" class="btn secondary">Volver</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Créditos -->
+      <section id="credits" class="panel-screen" hidden aria-labelledby="credits-title">
+        <div class="menu-box base-box credits-box">
+          <p class="logo small" id="credits-title">Créditos</p>
+          <p class="credits-by">Un juego de <a href="https://dbellido.dev" target="_blank" rel="noopener">DBellido</a></p>
+          <dl class="credits-list">
+            <dt>Motor</dt>
+            <dd>Phaser 3</dd>
+            <dt>Letras</dt>
+            <dd>Chakra Petch, Jersey 15 y Pixelify Sans (licencia SIL Open Font)</dd>
+            <dt>Código y pixel art</dt>
+            <dd>Hechos con ayuda de Claude (Anthropic)</dd>
+            <dt>Sonido</dt>
+            <dd>Generado con el propio código del juego</dd>
+          </dl>
+          <div class="loadout-btns">
+            <button type="button" id="credits-back" class="btn secondary">Volver</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tablón de la base: los logros -->
+      <section id="ach-screen" class="panel-screen" hidden aria-labelledby="ach-title">
+        <div class="menu-box base-box">
+          <p class="logo small" id="ach-title">Logros <span id="ach-count"></span></p>
+          <div id="ach-list" class="achievements"></div>
+          <div class="loadout-btns">
+            <button type="button" id="ach-back" class="btn secondary">Volver</button>
+          </div>
         </div>
       </section>
 

@@ -1,16 +1,12 @@
 import { ammoGun, VEHICLES } from '../sim/constants';
 import { type Bus, sound } from './audio';
 import { RAID } from '../sim/constants';
-import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, type GameOptions, GUNS, MELEE } from '../sim/constants';
+import { AMMO, BUILD_ORDER, BUILDABLES, canAfford, costLabel, DIFFICULTY, type Difficulty, FINAL_WAVE, GUNS, MELEE } from '../sim/constants';
 import { PLACE_LABEL } from '../sim/map';
 import { bagCount } from '../sim/items';
 import { RAID_EVENTS } from '../sim/missions';
-import { storyLine, storyZone } from './zones-ui';
-import { ZONES } from '../sim/zones';
 import { type BuildKind, type MeleeItem, type PlayerState, type Supply, SUPPLY_ORDER } from '../sim/types';
 import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
-import { BUILDING_ORDER, BUILDINGS, levelIn } from '../sim/base';
-import { showBase, storageCap } from './base-ui';
 import {
   achievements,
   CHARACTER_ORDER,
@@ -20,7 +16,6 @@ import {
   type Haul,
   type Progress,
   saveProgress,
-  stashUsed,
   type Stash,
   UNLOCK_KIND_LABEL,
   unlockOf,
@@ -117,33 +112,51 @@ export class Hud {
       opts.append(btn);
     }
     // La misma lista de controles del menú principal, también en la pausa.
-    const controls = document.querySelector('#menu .controls');
+    const controls = document.querySelector('#options .controls');
     if (controls) $('pause-hint').before(controls.cloneNode(true));
   }
 
-  /** Menú principal: dificultad y personaje arriba; salir a saquear, la base y el almacén debajo; y los logros. */
-  showMenu(progress: Progress, onRaid: (options: GameOptions) => void, onHome?: () => void): void {
-    const again = () => this.showMenu(progress, onRaid, onHome);
-    $('end').hidden = true;
-    $('pause').hidden = true;
-    $('hud').hidden = true;
-    $('char').hidden = true;
-    $('base-screen').hidden = true;
-    $('pile-screen').hidden = true;
-    $('zones-screen').hidden = true;
-    $('skills-screen').hidden = true;
+  /** Menú principal: jugar (a la base), opciones y créditos. */
+  showMenu(progress: Progress, onPlay: () => void): void {
+    for (const id of ['end', 'pause', 'hud', 'char', 'base-screen', 'pile-screen', 'zones-screen', 'skills-screen', 'options', 'credits', 'ach-screen']) $(id).hidden = true;
     $('menu').hidden = false;
+    $('menu-record').textContent = progress.raids.played
+      ? `Salidas: ${progress.raids.played} · has vuelto de ${progress.raids.extracted}`
+      : '';
+    const back = (id: string) => () => {
+      $(id).hidden = true;
+      $('menu').hidden = false;
+      $('menu-play').focus();
+    };
+    $('menu-play').onclick = () => onPlay();
+    $('menu-options').onclick = () => {
+      $('menu').hidden = true;
+      this.showOptions(progress);
+      $('options-back').onclick = back('options');
+      $('options-back').focus({ preventScroll: true });
+      $('options').querySelector('.menu-box')!.scrollTop = 0;
+    };
+    $('menu-credits').onclick = () => {
+      $('menu').hidden = true;
+      $('credits').hidden = false;
+      $('credits-back').onclick = back('credits');
+      $('credits-back').focus();
+    };
+    $('menu-play').focus();
+  }
+
+  /** Opciones: la dificultad (lo cerrado, con candado y cómo se abre), el sonido y los controles. */
+  private showOptions(progress: Progress): void {
+    $('options').hidden = false;
     const opts = validOptions(progress);
     const save = () => {
       progress.options = { ...opts };
       saveProgress(progress);
     };
     const tagline = () => {
-      const easy = opts.difficulty === 'easy' ? ' En fácil no se ganan logros ni puntos de mejora.' : '';
-      $('menu-tagline').textContent = `Sal a saquear y vuelve con vida. Tienes ${RAID.duration / 60} minutos antes de que llegue la horda: llega a una salida a tiempo o perderás todo lo que lleves.${easy}`;
+      $('options-note').textContent = opts.difficulty === 'easy' ? 'En fácil no se ganan logros ni puntos de mejora.' : '';
     };
     tagline();
-
     // Opciones: grupos de botones; lo cerrado sale con candado y dice cómo se abre.
     const box = $('menu-opts');
     box.replaceChildren();
@@ -196,107 +209,6 @@ export class Hud {
       () => opts.difficulty,
       (v) => (opts.difficulty = v),
     );
-    // Personaje elegido, con su figura; «Cambiar» abre la pantalla de personaje.
-    const charRow = document.createElement('div');
-    charRow.className = 'opt-group char-row';
-    const ct = document.createElement('span');
-    ct.className = 'opt-title';
-    ct.textContent = 'Personaje';
-    const mini = document.createElement('canvas');
-    mini.className = 'char-mini';
-    mini.setAttribute('aria-hidden', 'true');
-    const lo = loadoutOf(progress);
-    this.drawLook(lo.look, mini, 1);
-    const cinfo = document.createElement('span');
-    cinfo.className = 'char-info';
-    const pts = upgradePoints(progress).free;
-    cinfo.textContent = `${CHARACTERS[lo.character].label} · ${CHARACTERS[lo.character].perk}${pts > 0 ? ` · ${pts} mejora${pts > 1 ? 's' : ''} por gastar` : ''}`;
-    const change = document.createElement('button');
-    change.type = 'button';
-    change.className = 'opt';
-    change.textContent = 'Cambiar ▸';
-    change.addEventListener('click', () =>
-      this.showCharacter(progress, again),
-    );
-    charRow.append(ct, mini, cinfo, change);
-    box.append(charRow);
-
-    const list = $('base-list');
-    list.replaceChildren();
-    {
-      // Zonas (por ahora, el pueblo) y el almacén de la base.
-      const card = document.createElement('button');
-      card.type = 'button';
-      card.className = 'base-card';
-      const h = document.createElement('h2');
-      h.textContent = 'Salir a saquear';
-      const ul = document.createElement('ul');
-      ul.append(
-        li('Eliges la zona en el mapa: cada una con sus zombis, su botín y su historia', 'pro'),
-        li('Dos salidas en los bordes; con garaje, tu vehículo espera en la entrada (dentro no se conduce)', 'pro'),
-        li('El ruido atrae a los zombies; si te ven, te persiguen', 'con'),
-        li('Si mueres, solo vuelve lo del bolsillo seguro', 'con'),
-      );
-      const rec = document.createElement('p');
-      rec.className = 'record';
-      rec.textContent = progress.raids.played
-        ? `Salidas: ${progress.raids.played} · has vuelto de ${progress.raids.extracted}`
-        : 'Todavía no has salido';
-      const go = document.createElement('span');
-      go.className = 'go';
-      go.textContent = 'Salir a saquear ▸';
-      // Historia principal: en qué paso vas.
-      const story = document.createElement('p');
-      story.className = 'record story';
-      const sz = storyZone(progress);
-      story.textContent = sz ? `${ZONES[sz].label}. ${storyLine(progress, sz)}` : 'Historia terminada por ahora: llegarán más zonas';
-      card.append(h, ul, rec, story, go);
-      card.addEventListener('click', () => {
-        card.blur();
-        save();
-        onRaid({ ...opts });
-      });
-      const stash = document.createElement('div');
-      stash.className = 'base-card stash-card';
-      const sh = document.createElement('h2');
-      sh.textContent = `Almacén · ${stashUsed(progress.stash)}/${storageCap(progress)} casillas`;
-      stash.append(sh, stashList(progress.stash));
-      // La base: edificios que se levantan con lo del almacén.
-      const base = document.createElement('button');
-      base.type = 'button';
-      base.className = 'base-card';
-      const bh = document.createElement('h2');
-      bh.textContent = 'Base';
-      const bul = document.createElement('ul');
-      for (const id of BUILDING_ORDER) {
-        const lv = levelIn(progress.base, id);
-        bul.append(li(`${BUILDINGS[id].label}: ${lv > 0 ? `nivel ${lv}` : 'sin construir'}`, lv > 0 ? 'pro' : 'con'));
-      }
-      const bgo = document.createElement('span');
-      bgo.className = 'go';
-      bgo.textContent = 'Ir a la base ▸';
-      base.append(bh, bul, bgo);
-      base.addEventListener('click', () => {
-        save();
-        if (onHome) onHome();
-        else showBase(progress, again);
-      });
-      list.append(card, base, stash, skillCard(progress));
-    }
-    // Logros.
-    const ach = $('ach-list');
-    ach.replaceChildren();
-    const done = achievements().filter((u) => u.done(progress)).length;
-    $('ach-count').textContent = `${done}/${achievements().length}`;
-    const ul = document.createElement('ul');
-    for (const u of achievements()) {
-      const ok = u.done(progress);
-      const item = li(`${u.how} → ${UNLOCK_KIND_LABEL[u.kind].toLowerCase()}: ${u.label}`, ok ? 'ach done' : 'ach');
-      ul.append(item);
-    }
-    const tot = document.createElement('p');
-    tot.textContent = `Zombies eliminados en total: ${progress.kills} · Salidas de las que has vuelto: ${progress.raids.extracted} · Asaltos aguantados: ${progress.assault.done}`;
-    ach.append(ul, tot);
   }
 
   /** Pantalla de personaje: elegirlo, cambiar su aspecto y gastar los puntos de mejora. */
@@ -777,6 +689,26 @@ export class Hud {
 
 /** Botón que pide confirmación: el primer clic cambia el texto y el segundo ejecuta la acción. */
 /** Lista de lo que hay en el almacén (o de lo traído de una salida). */
+/** El tablón de la base: los logros, lo que abre cada uno y los totales. */
+export function showAchievements(progress: Progress, onBack: () => void): void {
+  const panel = $('ach-screen');
+  panel.hidden = false;
+  $('menu').hidden = true;
+  const list = achievements();
+  $('ach-count').textContent = `${list.filter((u) => u.done(progress)).length}/${list.length}`;
+  const ul = document.createElement('ul');
+  for (const u of list) ul.append(li(`${u.how} → ${UNLOCK_KIND_LABEL[u.kind].toLowerCase()}: ${u.label}`, u.done(progress) ? 'ach done' : 'ach'));
+  const tot = document.createElement('p');
+  tot.textContent = `Zombies eliminados en total: ${progress.kills} · Salidas de las que has vuelto: ${progress.raids.extracted} · Asaltos aguantados: ${progress.assault.done}`;
+  $('ach-list').replaceChildren(ul, tot);
+  const back = $<HTMLButtonElement>('ach-back');
+  back.onclick = () => {
+    panel.hidden = true;
+    onBack();
+  };
+  back.focus();
+}
+
 /** Entrenamiento en la base: la tarjeta de habilidades en su propia pantalla. */
 export function showSkills(progress: Progress, onBack: () => void): void {
   const panel = $('skills-screen');

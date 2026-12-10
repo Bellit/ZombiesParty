@@ -61,6 +61,8 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   cellBars: 30,
   armoryDoor: 34,
   gunRack: 30,
+  locker: 36,
+  noticeBoard: 34,
   ownCar: 22,
   ownVan: 30,
   ownTruck: 40,
@@ -747,6 +749,35 @@ function drawGunRack(g: G): void {
   P.prism(0.1, 0.06, 0.9, 0.2, 1.5, tones(0x6a6f78), 22); // soporte de arriba
 }
 
+// ---------------------------------------------------------------- la base
+
+/** Taquilla metálica: dos puertas con rejillas de ventilación, una con candado. */
+function drawLocker(g: G): void {
+  const P = propPainter(g, PROP_H.locker!);
+  P.shadow(0.16, 0.24, 0.86, 0.78, 0.22);
+  P.prism(0.2, 0.28, 0.82, 0.74, 34, tones(0x5a7a6a));
+  P.south(0.74, 0.505, 0.515, 1, 33, 0x3a4a42); // junta de las puertas
+  for (const u0 of [0.26, 0.56]) for (let k = 0; k < 4; k++) P.south(0.74, u0, u0 + 0.18, 27 - k * 2.4, 27.8 - k * 2.4, 0x3a4a42); // rejillas
+  P.dot(0.47, 0.74, 17, 0xd4b06a, 2); // candado
+  P.dot(0.55, 0.74, 17, 0xb8c0c8, 1);
+}
+
+/** Tablón de corcho sobre dos patas, con notas y fotos clavadas. */
+function drawNoticeBoard(g: G): void {
+  const P = propPainter(g, PROP_H.noticeBoard!);
+  P.shadow(0.12, 0.42, 0.88, 0.62, 0.18);
+  for (const u of [0.18, 0.78]) P.prism(u, 0.48, u + 0.05, 0.54, 30, WOOD);
+  P.prism(0.12, 0.46, 0.88, 0.52, 20, tones(0xb88a54), 12); // corcho
+  P.prism(0.1, 0.44, 0.9, 0.54, 1.5, WOOD, 32); // marco de arriba
+  const note = (u0: number, u1: number, z0: number, z1: number, c: number) => P.south(0.52, u0, u1, z0, z1, c);
+  note(0.18, 0.32, 22, 29, 0xf4f0e4);
+  note(0.36, 0.5, 18, 27, 0xf0e070);
+  note(0.54, 0.7, 21, 29, 0xe8e4f4);
+  note(0.72, 0.84, 15, 22, 0xf4f0e4);
+  note(0.22, 0.4, 14, 19, 0x9ad0f0);
+  for (const [u, z] of [[0.25, 28.5], [0.43, 26.5], [0.62, 28.5], [0.78, 21.5], [0.31, 18.5]]) P.dot(u, 0.52, z, 0xd9483b, 1);
+}
+
 /** Altar: mesa de piedra con mantel blanco, velas y una cruz. */
 function drawAltar(g: G): void {
   const P = propPainter(g, PROP_H.altar!);
@@ -1045,6 +1076,8 @@ function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean):
     case 'altar':
     case 'dinerSign':
     case 'gunRack':
+    case 'locker':
+    case 'noticeBoard':
       return look(kind, `prop_${kind}`);
     case 'cellBars':
     case 'armoryDoor':
@@ -1122,6 +1155,8 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('pew', 'prop_pew', drawPew);
   sized('altar', 'prop_altar', drawAltar);
   sizedO('gunRack', 'prop_gunRack', drawGunRack);
+  sized('locker', 'prop_locker', drawLocker);
+  sized('noticeBoard', 'prop_noticeBoard', drawNoticeBoard);
   for (const dir of [true, false]) {
     sized('cellBars', `prop_cellBars_${dir ? 'u' : 'v'}`, (g) => drawCellBars(g, dir));
     sized('armoryDoor', `prop_armoryDoor_${dir ? 'u' : 'v'}`, (g) => drawArmoryDoor(g, dir));

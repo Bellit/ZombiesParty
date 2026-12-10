@@ -102,6 +102,9 @@ export type LootKind =
   | 'dinerSign'
   /** Comisaría del pueblo: reja de una celda (cerrada), puerta de la armería (con llave) y armero. */
   | 'cellBars'
+  /** En la base: la taquilla del personaje y el tablón de los logros. */
+  | 'locker'
+  | 'noticeBoard'
   | 'armoryDoor'
   | 'gunRack'
   /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */

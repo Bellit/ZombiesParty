@@ -52,6 +52,10 @@ export const PILE_SPOT: Vec = { x: 15.5, y: 28.5 };
 /** Junto al camino, al lado de la puerta: el sitio de entrenar (repartir los puntos de habilidad). */
 export const SKILL_SPOT: Vec = { x: 21.5, y: 28.3 };
 
+/** Más allá de entrenar: la taquilla (personaje) y el tablón de los logros. */
+export const LOCKER_SPOT: Vec = { x: 24.5, y: 28.3 };
+export const BOARD_SPOT: Vec = { x: 27.5, y: 28.3 };
+
 /** Dentro del taller: donde se pulsa E para usar la mesa de trabajo. */
 export const BENCH_SPOT: Vec = { x: 5.5, y: 6.4 };
 
@@ -170,6 +174,8 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
 
   // El sitio de entrenar: una caja con el cuaderno de notas encima.
   objects.push({ x: Math.floor(SKILL_SPOT.x), y: Math.floor(SKILL_SPOT.y) - 1, l: 0, kind: 'crate' });
+  objects.push({ x: Math.floor(LOCKER_SPOT.x), y: Math.floor(LOCKER_SPOT.y) - 1, l: 0, kind: 'locker' });
+  objects.push({ x: Math.floor(BOARD_SPOT.x), y: Math.floor(BOARD_SPOT.y) - 1, l: 0, kind: 'noticeBoard' });
 
   const home: HomeDef = { spawn: { x: 18, y: 25.5 }, plots, gate: { x: 18, y: H - 1.5 } };
   return {

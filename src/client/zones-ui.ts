@@ -24,7 +24,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: 
 export const zoneOpen = (p: Progress, z: ZoneId) => z === 'pueblo' || p.zones.includes(z);
 
 /** «Historia, paso 2 de 3: la radio de la policía» de una zona. */
-export function storyLine(p: Progress, z: ZoneId): string {
+function storyLine(p: Progress, z: ZoneId): string {
   const story = ZONES[z].story;
   const done = p.story[z] ?? 0;
   if (story.length === 0) return '';
@@ -33,7 +33,7 @@ export function storyLine(p: Progress, z: ZoneId): string {
 }
 
 /** Zona donde sigue la historia (la primera abierta sin terminar). */
-export function storyZone(p: Progress): ZoneId | null {
+function storyZone(p: Progress): ZoneId | null {
   return ZONE_ORDER.find((z) => zoneOpen(p, z) && ZONES[z].build && (p.story[z] ?? 0) < ZONES[z].story.length) ?? null;
 }
 

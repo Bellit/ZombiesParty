@@ -440,6 +440,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 115. **Misión «El atracador» (hecho, fase 3):** una misión más del pueblo, que sale al azar como las demás y empieza al encontrar un cartel de «Se busca». Al encontrarla aparece el sheriff (zombi duro con nombre), que ronda por el pueblo lejos de ti y lleva la llave del calabozo; uno de los zombies encerrados pasa a ser el atracador (también duro) y lleva la nota con el escondite del botín. Matas al sheriff, coges la llave (abre todas las celdas y no se gasta), abres la celda, matas al atracador y vuelves con la nota: 70 de experiencia, 25 de metal, 25 de madera, 8 de electrónica, 60 balas, 12 cartuchos y una llave de la armería. Si los presos ya estaban muertos, la nota se esconde en los calabozos como en las demás misiones de buscar. Sin la llave, las rejas avisan de que la lleva el sheriff.
 
+116. **Menú principal nuevo (hecho):** solo el logo y tres botones: Jugar (lleva directamente a la base), Opciones (dificultad, sonido y controles) y Créditos (un juego de DBellido; Phaser, las letras, la ayuda de Claude y el sonido hecho en el código). Lo demás ya estaba en la base (salir a saquear, almacén, entrenar y edificios), y lo que faltaba se ha llevado allí: una taquilla junto a Entrenar para el personaje (elegirlo, su aspecto y sus mejoras; avisa si hay mejoras por gastar) y un tablón con los logros. De fondo, el pueblo con un velo oscuro y sin la cuadrícula de construir.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
