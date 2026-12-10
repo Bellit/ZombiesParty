@@ -448,6 +448,13 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
    - Los zombies te hacen daño desde el otro lado de una pared, y tú les puedes pegar cuerpo a cuerpo a través de ella.
    - Dentro de las casas hay muros invisibles, sobre todo junto a los muebles pegados a la pared.
 
+118. **Azoteas en los bloques de pisos (hecho):** los tres bloques del pueblo (el grande de pisos y los dos de ladrillo y crema) ya no llevan tejado inclinado: arriba hay una azotea a la que se sube por una escalera desde el último piso, como una planta más. Tiene suelo de grava, un pretil bajo alrededor, una caseta que tapa el hueco de la escalera, aparatos del aire, cajas, tiestos y un cofre. El mapa admite ahora hasta cuatro plantas.
+
+119. **Por hacer (pedido el 10-12-2026):**
+   - Pintar las líneas de aparcamiento en el aparcamiento del supermercado.
+   - Colocar coches y motos con más lógica: choques con coches rotos o quemados, un atasco, coches puestos como barricada y las motos juntas en zonas de aparcamiento de motos.
+   - Mejorar la comisaría, sobre todo los tejados, y darle un aparcamiento asfaltado.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

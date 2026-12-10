@@ -510,7 +510,8 @@ export class GameScene extends Phaser.Scene {
           const cut = t === Tile.Wall ? this.wallFloor(x, y, l) : null;
           if (t !== Tile.Floor && !cut) continue;
           const sc = toScreen(x, y);
-          slab.put(sc.x, sc.y, cut ? GROUND.floorCut(cut.outside) : GROUND.floor);
+          if (this.isTerrace(x, y, l)) slab.put(sc.x, sc.y, cut ? GROUND.roofCut(cut.outside) : GROUND.roof);
+          else slab.put(sc.x, sc.y, cut ? GROUND.floorCut(cut.outside) : GROUND.floor);
         }
       }
       this.slabs[l] = slab.box;
@@ -671,9 +672,33 @@ export class GameScene extends Phaser.Scene {
    * Muro fino de (x, y): qué hay a cada lado decide su cara (papel pintado dentro; liso o con
    * ventana fuera). Si al lado hay otro muro (una esquina), se mira en diagonal.
    */
+  /** Casillas de azotea (suelo y pretil de la última planta de un bloque con azotea). */
+  private terrace: Uint8Array | null = null;
+
+  private isTerrace(x: number, y: number, l: number): boolean {
+    const w = this.world;
+    if (!this.terrace) {
+      const N = w.width * w.height;
+      this.terrace = new Uint8Array(N * w.map.levels);
+      const top = new Int8Array(N).fill(-1);
+      // Si dos edificios se tocan, la casilla compartida es del más alto.
+      for (const b of w.map.buildings) {
+        for (let cy = b.r.y0; cy <= b.r.y1; cy++) for (let cx = b.r.x0; cx <= b.r.x1; cx++) top[cy * w.width + cx] = Math.max(top[cy * w.width + cx], b.floors - 1);
+      }
+      for (const b of w.map.buildings) {
+        if (!b.terrace) continue;
+        const L = b.floors - 1;
+        for (let cy = b.r.y0; cy <= b.r.y1; cy++) for (let cx = b.r.x0; cx <= b.r.x1; cx++) if (top[cy * w.width + cx] === L) this.terrace[L * N + cy * w.width + cx] = 1;
+      }
+    }
+    return w.inBounds(x, y) && this.terrace[w.idx(x, y, l)] === 1;
+  }
+
   private thinWall(x: number, y: number, l: number, style: number, isWall: (x: number, y: number) => boolean, blind: Set<number>, indoor: Set<number>): string {
     const w = this.world;
     const mask = w.wallMask(x, y, l);
+    // Pretil de azotea: bajo y liso por los dos lados.
+    if (this.isTerrace(x, y, l)) return ensureThinWall(this, style, mask, Face.Plain, Face.Plain, true);
     const side = (cands: [number, number][], full: boolean, straight: boolean, k: number): FaceId => {
       const c = cands.find(([cx, cy]) => w.inBounds(cx, cy) && !isWall(cx, cy));
       if (!c) return Face.Plain;
@@ -708,12 +733,48 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
-    for (const st of w.map.stairs) this.stairGfx.push({ g: this.drawStair(st.l, st.x, st.y), l: st.l });
+    for (const st of w.map.stairs) {
+      this.stairGfx.push({ g: this.drawStair(st.l, st.x, st.y), l: st.l });
+      // La que sube a una azotea sale por una caseta que tapa el hueco.
+      if (this.isTerrace(st.x, st.y - 3, st.l + 1)) this.stairGfx.push({ g: this.drawStairHouse(st.l + 1, st.x, st.y), l: st.l + 1 });
+    }
     // Felpudos en las puertas.
     for (const d of w.map.doors) {
       const s = toScreen(d.x, d.y);
       this.add.image(s.x, s.y, 'doormat').setOrigin(0.5, 0).setDepth(-690);
     }
+  }
+
+  /** Caseta de la escalera en una azotea (planta l): tapa el hueco y se abre al norte, por donde sales. */
+  private drawStairHouse(l: number, x: number, y: number): Phaser.GameObjects.Graphics {
+    const g = this.add.graphics().setDepth(l * LV + depthOf(x + 0.5, y + 0.5));
+    const pt = (px: number, py: number, z: number) => {
+      const s = toScreen(px, py);
+      return new Phaser.Math.Vector2(s.x, s.y - l * FH - z);
+    };
+    const quad = (pts: [number, number, number][], color: number) => {
+      g.fillStyle(color, 1);
+      g.fillPoints(pts.map(([a, b, c]) => pt(a, b, c)), true);
+    };
+    const h = 30;
+    const x0 = x - 0.05;
+    const x1 = x + 1.05;
+    const y0 = y - 1;
+    const y1 = y + 1.05;
+    const c = 0x9a968e;
+    quad([[x1, y0, 0], [x1, y1, 0], [x1, y1, h], [x1, y0, h]], 0x7a766f); // este
+    quad([[x0, y1, 0], [x1, y1, 0], [x1, y1, h], [x0, y1, h]], c); // sur
+    quad([[x0 - 0.08, y0 - 0.08, h], [x1 + 0.08, y0 - 0.08, h], [x1 + 0.08, y1 + 0.08, h], [x0 - 0.08, y1 + 0.08, h]], 0xb4b0a8); // techo
+    // Rejilla de ventilación en la cara sur y el canto del techo.
+    quad([[x + 0.3, y1, 12], [x + 0.7, y1, 12], [x + 0.7, y1, 20], [x + 0.3, y1, 20]], 0x5f5c57);
+    g.lineStyle(1, 0x3a3c48, 1);
+    const a = pt(x0, y1, 0);
+    const b = pt(x0, y1, h);
+    g.lineBetween(a.x, a.y, b.x, b.y);
+    const e = pt(x1, y1, 0);
+    const f = pt(x1, y1, h);
+    g.lineBetween(e.x, e.y, f.x, f.y);
+    return g;
   }
 
   /**

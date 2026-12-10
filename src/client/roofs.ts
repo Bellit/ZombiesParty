@@ -57,6 +57,11 @@ export class Roofs {
       g.setDepth((b.floors - 1) * LEVEL_DEPTH + depthOf(b.r.x1 + 1, b.r.y1 + 1) + 5);
       const style = ROOF[b.style];
       const z = b.floors * WALL_H;
+      // Bloque con azotea: su última planta ya es el techo (sin tejado encima).
+      if (b.terrace) {
+        this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors, floors: b.floors });
+        continue;
+      }
       if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
       else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
       if (b.chimney) drawChimney(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.flat, z);

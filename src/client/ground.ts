@@ -397,6 +397,9 @@ export const GROUND = {
   asphalt: ['tile_asphalt', 'tile_asphalt1', 'tile_asphalt2'],
   dirt: ['tile_dirt', 'tile_dirt1'],
   field: 'tile_field',
+  /** Azotea: tela asfáltica clara con grava. */
+  roof: 'tile_roof',
+  roofCut: (outside: number) => `tile_roof_o${outside}`,
   /** Suelo bajo un muro fino: solo la parte de dentro (bits N E S W: lados que dan fuera). */
   floorCut: (outside: number) => `tile_floor_o${outside}`,
 };
@@ -412,6 +415,14 @@ export function generateGround(scene: Phaser.Scene): void {
     ...GROUND.asphalt.map((k, i): [string, (t: Tile) => void] => [k, (t) => asphalt(t, 600 + i)]),
     ...GROUND.dirt.map((k, i): [string, (t: Tile) => void] => [k, (t) => dirt(t, 700 + i)]),
     [GROUND.field, (t) => field(t, 800)],
+    [GROUND.roof, (t) => asphaltBase(t, rgb(0x8c8a84), 900)],
+    ...Array.from({ length: 16 }, (_, m): [string, (t: Tile) => void] => [
+      GROUND.roofCut(m),
+      (t) => {
+        asphaltBase(t, rgb(0x8c8a84), 900);
+        t.cut((u, v) => !((m & 1 && v < 0.5) || (m & 4 && v >= 0.5) || (m & 8 && u < 0.5) || (m & 2 && u >= 0.5)));
+      },
+    ]),
     ...Array.from({ length: 16 }, (_, m): [string, (t: Tile) => void] => [
       GROUND.floorCut(m),
       (t) => {

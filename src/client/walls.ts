@@ -255,7 +255,7 @@ const W = 8;
  * vecinos (mask, bits N E S W). south y east dicen qué se ve en sus caras: los detalles
  * (ladrillo, ventanas, papel pintado) solo en los tramos rectos enteros.
  */
-function drawThinWall(g: G, style: WallStyleId, mask: number, south: FaceId, east: FaceId): void {
+function drawThinWall(g: G, style: WallStyleId, mask: number, south: FaceId, east: FaceId, h = WALL_H): void {
   const s = STYLES[style];
   const P = new IsoPainter(g, WALL_H);
   const col = (mode: FaceId, face: 'south' | 'east') =>
@@ -264,30 +264,33 @@ function drawThinWall(g: G, style: WallStyleId, mask: number, south: FaceId, eas
   const ew = (mask & (E | W)) !== 0;
   const ns = (mask & (N | S)) !== 0;
   if (ew) {
-    if (mask & N) P.prism(TA, 0, TB, TA, WALL_H, c);
-    P.prism(mask & W ? 0 : TA, TA, mask & E ? 1 : TB, TB, WALL_H, c);
-    if (mask & S) P.prism(TA, TB, TB, 1, WALL_H, c);
+    if (mask & N) P.prism(TA, 0, TB, TA, h, c);
+    P.prism(mask & W ? 0 : TA, TA, mask & E ? 1 : TB, TB, h, c);
+    if (mask & S) P.prism(TA, TB, TB, 1, h, c);
   } else {
-    P.prism(TA, mask & N ? 0 : TA, TB, mask & S ? 1 : TB, WALL_H, c);
+    P.prism(TA, mask & N ? 0 : TA, TB, mask & S ? 1 : TB, h, c);
   }
-  // Detalles en el plano de la cara (el pintor se corre para que su plano 1 caiga en TB).
+  // Detalles en el plano de la cara (el pintor se corre para que su plano 1 caiga en TB); el pretil bajo de una azotea va liso.
   const d = TB - 1;
-  if (ew && mask & E && mask & W) paintFace(new IsoPainter(g, WALL_H, 32 - d * 32, d * 16), s, 'south', south);
-  if (ns && mask & N && mask & S) paintFace(new IsoPainter(g, WALL_H, 32 + d * 32, d * 16), s, 'east', east);
+  if (h === WALL_H && ew && mask & E && mask & W) paintFace(new IsoPainter(g, WALL_H, 32 - d * 32, d * 16), s, 'south', south);
+  if (h === WALL_H && ns && mask & N && mask & S) paintFace(new IsoPainter(g, WALL_H, 32 + d * 32, d * 16), s, 'east', east);
   // Remate de arriba.
   const top = shade(s.top, 0.8);
-  if (ew) P.line([mask & W ? 0 : TA, TB, WALL_H - 1], [mask & E ? 1 : TB, TB, WALL_H - 1], top, 0.5);
-  if (ns) P.line([TB, mask & N ? 0 : TA, WALL_H - 1], [TB, mask & S ? 1 : TB, WALL_H - 1], shade(s.top, 0.65), 0.5);
+  if (ew) P.line([mask & W ? 0 : TA, TB, h - 1], [mask & E ? 1 : TB, TB, h - 1], top, 0.5);
+  if (ns) P.line([TB, mask & N ? 0 : TA, h - 1], [TB, mask & S ? 1 : TB, h - 1], shade(s.top, 0.65), 0.5);
 }
 
-export function thinWallKey(style: number, mask: number, south: FaceId, east: FaceId): string {
-  return `thin_${style || WallStyle.Brick}_${mask}_${south}_${east}`;
+export function thinWallKey(style: number, mask: number, south: FaceId, east: FaceId, low = false): string {
+  return `thin_${style || WallStyle.Brick}_${mask}_${south}_${east}${low ? '_low' : ''}`;
 }
+
+/** Alto del pretil de una azotea. */
+export const PARAPET_H = 12;
 
 /** Las texturas de muro fino se hacen al usarlas por primera vez (hay muchas combinaciones). */
-export function ensureThinWall(scene: Phaser.Scene, style: number, mask: number, south: FaceId, east: FaceId): string {
-  const key = thinWallKey(style, mask, south, east);
-  if (!scene.textures.exists(key)) make(scene, key, 64, 32 + WALL_H, (g) => drawThinWall(g, (style || WallStyle.Brick) as WallStyleId, mask, south, east));
+export function ensureThinWall(scene: Phaser.Scene, style: number, mask: number, south: FaceId, east: FaceId, low = false): string {
+  const key = thinWallKey(style, mask, south, east, low);
+  if (!scene.textures.exists(key)) make(scene, key, 64, 32 + WALL_H, (g) => drawThinWall(g, (style || WallStyle.Brick) as WallStyleId, mask, south, east, low ? PARAPET_H : WALL_H));
   return key;
 }
 

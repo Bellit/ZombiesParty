@@ -43,7 +43,8 @@ export const WallStyle = {
 export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
 
 /** Plantas del mapa: la calle (0) y dos más para el bloque de pisos. */
-export const LEVELS = 3;
+/** Plantas como máximo: tres pisos y la azotea encima. */
+export const LEVELS = 4;
 
 /** Escalera: tres escalones en (x, y), (x, y-1), (x, y-2) de la planta l, subiendo hacia el norte. */
 export interface StairDef {
@@ -75,6 +76,8 @@ export interface MapDef {
     windows?: boolean;
     /** Chimenea en el tejado. */
     chimney?: boolean;
+    /** La última planta es una azotea al aire libre (suelo, pretil bajo y nada de tejado). */
+    terrace?: boolean;
   }[];
   objects: { x: number; y: number; l: number; kind: LootKind }[];
   bases: BaseDef[];
@@ -117,6 +120,8 @@ interface Building {
   fenceRect?: Rect;
   /** false: paredes lisas, sin ventanas. */
   windows?: boolean;
+  /** La última planta del plano es una azotea. */
+  terrace?: boolean;
 }
 
 /** Edificio con plano: el rectángulo sale del tamaño del plano y las puertas, de las D. */
@@ -266,9 +271,10 @@ export function buildTownMap(): MapDef {
     planAt(48, 4, PLANS.super, WallStyle.Market, 0, 'super'),
     planAt(66, 25, PLANS.iglesia, WallStyle.Stone, 0, 'iglesia'),
     // Bloques de pisos (base C): el grande de tres plantas y, al este, dos más juntos.
-    planAt(44, 25, PLANS.pisos, WallStyle.Flats, 1, 'pisos'),
-    planAt(57, 23, PLANS.bloqueB, WallStyle.Brick),
-    planAt(57, 29, PLANS.bloqueC, WallStyle.Cream),
+    // Encima de cada bloque, una azotea a la que se sube por la escalera del último piso.
+    { ...planAt(44, 25, PLANS.pisos, WallStyle.Flats, 1, 'pisos'), terrace: true },
+    { ...planAt(57, 23, PLANS.bloqueB, WallStyle.Brick), terrace: true },
+    { ...planAt(57, 29, PLANS.bloqueC, WallStyle.Cream), terrace: true },
     // Casa del barrio noreste: dos plantas y garaje (la valla rodea las dos cosas).
     // El garaje, a la derecha: delante de la casa en la vista, que su tejado no lo tape.
     { ...planAt(66, 3, mirrorPlan(PLANS.casa2), WallStyle.Blue, 1, 'casaNE'), chimney: true },
@@ -586,7 +592,7 @@ export function buildTownMap(): MapDef {
     stairs,
     doors,
     places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1 })),
-    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney, windows: b.windows })),
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney, windows: b.windows, terrace: b.terrace })),
     // Los calabozos de la comisaría, a oscuras (sin el muro que comparten con ella).
     dark: [{ x0: 51, y0: 58, x1: 60, y1: 63 }],
     // Zombies encerrados en las celdas (las z de los planos).
