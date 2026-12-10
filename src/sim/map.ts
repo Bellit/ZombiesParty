@@ -1,4 +1,5 @@
 import type { HomeDef } from './home-map';
+import { HOUSE_FURNITURE, houseRows } from './houses';
 import { Rng } from './rng';
 import { Tile, type LootKind, type TileId, type Vec } from './types';
 
@@ -104,6 +105,28 @@ interface Building {
   extra?: [LootKind, number][];
   /** Sitio con nombre (para las misiones): varios edificios pueden compartirlo. */
   place?: PlaceId;
+  /** Casa con habitaciones: plano (houses.ts), puerta arriba (flipY) y al revés (mirror). */
+  house?: { model: string; flipY?: boolean; mirror?: boolean };
+}
+
+/**
+ * Casa con plano: el rectángulo sale del tamaño del plano y la puerta, de la D.
+ * (x0, y0) es la esquina de arriba a la izquierda.
+ */
+function houseAt(x0: number, y0: number, model: string, flipY: boolean, mirror: boolean, style: WallStyleId, chests = 0): Building {
+  const rows = houseRows(model, flipY, mirror);
+  const doors: Vec[] = [];
+  rows.forEach((r, y) => [...r].forEach((ch, x) => ch === 'D' && doors.push({ x: x0 + x, y: y0 + y })));
+  return {
+    place: 'casas',
+    r: { x0, y0, x1: x0 + rows[0].length - 1, y1: y0 + rows.length - 1 },
+    doors,
+    style,
+    furniture: 0,
+    chests,
+    fence: true,
+    house: { model, flipY, mirror },
+  };
 }
 
 /** Sitios con nombre del pueblo, para las misiones. */
@@ -279,19 +302,19 @@ export function buildTownMap(): MapDef {
       chests: 1,
       floors: 3,
     },
-    // Casa del barrio noreste.
-    { place: 'casaNE', r: { x0: 66, y0: 6, x1: 71, y1: 11 }, doors: [{ x: 68, y: 11 }], style: WallStyle.Blue, furniture: 1, chests: 1, fence: true, extra: HOME },
-    // Casas del suroeste, a los dos lados de su calle.
-    { place: 'casas', r: { x0: 4, y0: 52, x1: 9, y1: 57 }, doors: [{ x: 6, y: 57 }], style: WallStyle.Cream, furniture: 1, fence: true, extra: HOME },
-    { place: 'casas', r: { x0: 15, y0: 52, x1: 20, y1: 57 }, doors: [{ x: 17, y: 57 }], style: WallStyle.Brick, furniture: 1, chests: 1, fence: true, extra: HOME },
-    { place: 'casas', r: { x0: 26, y0: 52, x1: 32, y1: 57 }, doors: [{ x: 29, y: 57 }], style: WallStyle.Blue, furniture: 2, fence: true, extra: HOME },
-    { place: 'casas', r: { x0: 4, y0: 68, x1: 9, y1: 73 }, doors: [{ x: 6, y: 68 }], style: WallStyle.Blue, furniture: 1, fence: true, extra: HOME },
-    { place: 'casas', r: { x0: 15, y0: 68, x1: 21, y1: 73 }, doors: [{ x: 18, y: 68 }], style: WallStyle.Cream, furniture: 2, chests: 1, fence: true, extra: HOME },
-    { place: 'casas', r: { x0: 27, y0: 68, x1: 32, y1: 73 }, doors: [{ x: 29, y: 68 }], style: WallStyle.Brick, furniture: 1, fence: true, extra: HOME },
+    // Casa del barrio noreste (pequeña).
+    { ...houseAt(66, 5, 'c', false, false, WallStyle.Blue, 1), place: 'casaNE' },
+    // Casas del suroeste, a los dos lados de su calle: cada una con su plano.
+    houseAt(1, 51, 'a', false, false, WallStyle.Cream),
+    houseAt(14, 51, 'b', false, true, WallStyle.Brick, 1),
+    houseAt(27, 51, 'b', false, false, WallStyle.Blue),
+    houseAt(1, 67, 'b', true, false, WallStyle.Blue),
+    houseAt(14, 67, 'a', true, true, WallStyle.Cream, 1),
+    houseAt(27, 67, 'c', true, true, WallStyle.Brick),
     // Taller mecánico.
     { place: 'taller', r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1, extra: [['metalCrate', 3], ['machine', 2]] },
     // Granero junto al bosque.
-    { place: 'granero', r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1]] },
+    { place: 'granero', r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1], ['shelf', 1]] },
   ];
 
   // Casas derrumbadas: suelo, trozos de pared y escombros por dentro.
@@ -305,8 +328,18 @@ export function buildTownMap(): MapDef {
   const keepFree = (x: number, y: number, l = 0) => blocked.add(at(x, y, l));
   const doors: Vec[] = [];
   for (const b of buildings) {
+    if (b.house) {
+      // Casa con plano: tabiques donde marca y la puerta de la calle.
+      houseRows(b.house.model, !!b.house.flipY, !!b.house.mirror).forEach((r, y) =>
+        [...r].forEach((ch, x) => {
+          const wall = ch === '#';
+          set(b.r.x0 + x, b.r.y0 + y, wall ? Tile.Wall : Tile.Floor);
+          if (wall && inside(b.r.x0 + x, b.r.y0 + y)) wallStyle[at(b.r.x0 + x, b.r.y0 + y)] = b.style;
+        }),
+      );
+    }
     // Cada planta: suelo dentro y pared alrededor (las puertas, solo en la calle).
-    for (let l = 0; l < (b.floors ?? 1); l++) {
+    for (let l = 0; l < (b.house ? 0 : (b.floors ?? 1)); l++) {
       for (let y = b.r.y0; y <= b.r.y1; y++) {
         for (let x = b.r.x0; x <= b.r.x1; x++) {
           const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
@@ -506,8 +539,29 @@ export function buildTownMap(): MapDef {
     place(x, y, 'scrap');
   }
 
+  // ---- Muebles de las casas con plano (cada cosa en su sitio; en la C, un cofre si la casa lo lleva).
+  for (const b of buildings) {
+    if (!b.house) continue;
+    let chests = b.chests ?? 0;
+    houseRows(b.house.model, !!b.house.flipY, !!b.house.mirror).forEach((r, y) =>
+      [...r].forEach((ch, x) => {
+        let kind = HOUSE_FURNITURE[ch];
+        if (!kind) return;
+        if (ch === 'C' && chests > 0) {
+          kind = 'chest';
+          chests--;
+        }
+        const i = at(b.r.x0 + x, b.r.y0 + y);
+        if (taken.has(i)) return;
+        taken.add(i);
+        objects.push({ x: b.r.x0 + x, y: b.r.y0 + y, l: 0, kind });
+      }),
+    );
+  }
+
   // ---- Muebles y cofres dentro de los edificios (en cada planta).
   for (const b of buildings) {
+    if (b.house) continue;
     for (let l = 0; l < (b.floors ?? 1); l++) {
       const fillInside = (kind: LootKind, count: number) => {
         let placed = 0;

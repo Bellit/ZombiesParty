@@ -308,6 +308,8 @@ export class World {
     if (this.own) keep.add(this.own.cell);
     for (const [i, o] of this.objects) {
       if (o.built || keep.has(i) || !DECOR.kinds.includes(o.kind as LootKind)) continue;
+      // En el sitio de una misión de buscar algo, todo se puede rebuscar (ahí se esconde).
+      if (this.missions.some((ms) => ms.def.kind === 'fetch' && this.inPlace(i, ms.def))) continue;
       if (this.rng.next() < DECOR.chance) o.decor = true;
     }
   }
@@ -1912,7 +1914,7 @@ export class World {
     const steps = Math.ceil(Math.hypot(dx, dy) / 0.1);
     for (let k = 1; k <= steps; k++) {
       const f = k / steps;
-      if (this.solid(Math.floor(p.x + dx * f), Math.floor(p.y + dy * f), p.level)) {
+      if (this.solidAt(p.x + dx * f, p.y + dy * f, p.level)) {
         t = Math.max(0, (k - 1) / steps);
         break;
       }
@@ -2451,7 +2453,7 @@ export class World {
     for (let t = 0; t < gun.range; t += 0.05) {
       const cx = Math.floor(ox + dx * t);
       const cy = Math.floor(oy + dy * t);
-      if (this.solid(cx, cy, p.level)) {
+      if (this.solidAt(ox + dx * t, oy + dy * t, p.level)) {
         tStop = t;
         break;
       }
@@ -2793,10 +2795,30 @@ export class World {
     });
   }
 
+  /** Casilla de un punto; pegado a un muro fino (un poco dentro de él), la de al lado más cercana. */
+  private walkCell(x: number, y: number, l: number): number {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (!this.solid(cx, cy, l)) return this.idx(cx, cy, l);
+    let best = this.idx(cx, cy, l);
+    let bd = Infinity;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      if (!this.inBounds(nx, ny) || this.solid(nx, ny, l)) continue;
+      const d = Math.hypot(nx + 0.5 - x, ny + 0.5 - y);
+      if (d < bd) {
+        bd = d;
+        best = this.idx(nx, ny, l);
+      }
+    }
+    return best;
+  }
+
   private recomputeFlow(): void {
     const targets: number[] = [];
     for (const p of this.players.values()) {
-      if (p.alive) targets.push(this.idx(Math.floor(p.x), Math.floor(p.y), p.level));
+      if (p.alive) targets.push(this.walkCell(p.x, p.y, p.level));
     }
     if (targets.length === 0) return;
     this.flowInto(this.flow, targets);
@@ -3713,9 +3735,52 @@ export class World {
     return alongY && !alongX ? 'y' : 'x';
   }
 
+  /** Uniones de cada muro con sus vecinos (bits de Conn), calculadas una vez por casilla. */
+  private wallMasks: Uint8Array | null = null;
+
+  /**
+   * Los muros de los edificios son finos (un cuarto de casilla) y van por el centro de la
+   * casilla, unidos con los muros vecinos. Un hueco de una o dos casillas en un tramo recto
+   * (una puerta) también une, para que el muro llegue hasta el marco.
+   */
+  wallMask(cx: number, cy: number, l: number): number {
+    if (!this.wallMasks) this.wallMasks = new Uint8Array(this.width * this.height * this.map.levels).fill(255);
+    const i = this.idx(cx, cy, l);
+    if (this.wallMasks[i] !== 255) return this.wallMasks[i];
+    const wall = (x: number, y: number) => this.inBounds(x, y) && this.tileAt(x, y, l) === Tile.Wall;
+    const open = (x: number, y: number) => this.inBounds(x, y) && this.tileAt(x, y, l) === Tile.Floor;
+    // Hueco recto: (dx, dy) es suelo y después vuelve el muro (a 1 o 2 casillas), con muro detrás de mí.
+    const gap = (dx: number, dy: number) =>
+      wall(cx - dx, cy - dy) && open(cx + dx, cy + dy) && (wall(cx + 2 * dx, cy + 2 * dy) || (open(cx + 2 * dx, cy + 2 * dy) && wall(cx + 3 * dx, cy + 3 * dy)));
+    let m = 0;
+    if (wall(cx, cy - 1) || gap(0, -1)) m |= Conn.N;
+    if (wall(cx + 1, cy) || gap(1, 0)) m |= Conn.E;
+    if (wall(cx, cy + 1) || gap(0, 1)) m |= Conn.S;
+    if (wall(cx - 1, cy) || gap(-1, 0)) m |= Conn.W;
+    this.wallMasks[i] = m;
+    return m;
+  }
+
+  /** ¿Es un muro fino (de edificio) y no una pared en ruinas? */
+  thinWall(cx: number, cy: number, l: number): boolean {
+    return this.inBounds(cx, cy) && this.tileAt(cx, cy, l) === Tile.Wall && this.map.wallStyle[this.idx(cx, cy, l)] !== RUIN_STYLE;
+  }
+
+  /** ¿El punto (x, y) choca con un muro? (Los muros finos solo ocupan su tabique.) */
+  solidAt(x: number, y: number, l: number): boolean {
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (!this.solid(cx, cy, l)) return false;
+    if (!this.thinWall(cx, cy, l)) return true;
+    const u = x - cx;
+    const v = y - cy;
+    return wallBoxes(this.wallMask(cx, cy, l)).some(([u0, v0, u1, v1]) => u >= u0 && u <= u1 && v >= v0 && v <= v1);
+  }
+
   /** Cajas (en coordenadas de la casilla, 0..1) que ocupa lo que hay en ella. */
   private cellBoxes(cx: number, cy: number, l: number): Box[] {
     if (!this.inBounds(cx, cy)) return FULL;
+    if (this.thinWall(cx, cy, l)) return wallBoxes(this.wallMask(cx, cy, l));
     const o = this.objects.get(this.idx(cx, cy, l));
     if (!o?.built) return FULL;
     const def = BUILDABLES[o.kind as BuildKind];
@@ -3747,9 +3812,17 @@ export class World {
   private lineOfSight(l: number, x0: number, y0: number, x1: number, y1: number): boolean {
     const d = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.ceil(d / 0.25);
+    const sx = Math.floor(x0);
+    const sy = Math.floor(y0);
+    const ex = Math.floor(x1);
+    const ey = Math.floor(y1);
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
-      if (this.blocks(Math.floor(x0 + (x1 - x0) * t), Math.floor(y0 + (y1 - y0) * t), l, 'zombie')) return false;
+      const cx = Math.floor(x0 + (x1 - x0) * t);
+      const cy = Math.floor(y0 + (y1 - y0) * t);
+      // (Pegado a un muro fino se puede estar un poco dentro de su casilla.)
+      if ((cx === sx && cy === sy) || (cx === ex && cy === ey)) continue;
+      if (this.blocks(cx, cy, l, 'zombie')) return false;
     }
     return true;
   }
@@ -4072,6 +4145,28 @@ function hitRadius(z: ZombieState): number {
 /** [x0, y0, x1, y1] dentro de la casilla. */
 type Box = [number, number, number, number];
 const FULL: Box[] = [[0, 0, 1, 1]];
+
+/** Estilo de las paredes en ruinas (bloques enteros, no tabiques finos). */
+const RUIN_STYLE = 10;
+
+/** Grosor de los muros finos: van de WALL_A a WALL_B dentro de la casilla. */
+export const WALL_A = 0.375;
+export const WALL_B = 0.625;
+
+const WALL_BOXES: Box[][] = [];
+/** Tabique de un muro fino: el poste del centro y un brazo hacia cada vecino unido. */
+export function wallBoxes(m: number): Box[] {
+  if (WALL_BOXES[m]) return WALL_BOXES[m];
+  const a = WALL_A;
+  const b = WALL_B;
+  const boxes: Box[] = [[a, a, b, b]];
+  if (m & Conn.N) boxes.push([a, 0, b, a]);
+  if (m & Conn.S) boxes.push([a, b, b, 1]);
+  if (m & Conn.W) boxes.push([0, a, a, b]);
+  if (m & Conn.E) boxes.push([b, a, 1, b]);
+  WALL_BOXES[m] = boxes;
+  return boxes;
+}
 /** Barandillas (cajas sin grosor) a los lados de una escalera; arriba también cierra el norte. */
 const RAILS: Box[] = [[0, 0, 0, 1], [1, 0, 1, 1]];
 const RAILS_TOP: Box[] = [...RAILS, [0, 0, 1, 0]];

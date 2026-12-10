@@ -82,6 +82,17 @@ export type LootKind =
   | 'bench'
   /** Tienda de campaña (barracones sin construir). */
   | 'tent'
+  /** Casas por dentro: dormitorio, cocina, baño y salón. */
+  | 'bed'
+  | 'fridge'
+  | 'stove'
+  | 'counter'
+  | 'toilet'
+  | 'bathtub'
+  | 'washbasin'
+  | 'diningTable'
+  | 'plant'
+  | 'bookshelf'
   /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */
   | 'ownCar'
   | 'ownVan'

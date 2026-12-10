@@ -490,7 +490,7 @@ export const STARTING_BUILDS: BuildKind[] = ['barricade'];
  */
 export const DECOR = {
   chance: 0.3,
-  kinds: ['furniture', 'wardrobe', 'sofa', 'tv', 'shelf', 'machine', 'hospitalBed', 'car', 'bus', 'truck', 'van', 'patrol', 'ambulance', 'moto'] as LootKind[],
+  kinds: ['furniture', 'wardrobe', 'sofa', 'tv', 'shelf', 'machine', 'hospitalBed', 'bed', 'bookshelf', 'stove', 'car', 'bus', 'truck', 'van', 'patrol', 'ambulance', 'moto'] as LootKind[],
 };
 
 export const BLUEPRINT_DROP = {
@@ -746,6 +746,60 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
     label: 'tienda de campaña',
     drops: [],
   },
+  // ---- Casas por dentro. Se rebuscan la cama, la nevera, la cocina, la encimera, el lavabo y la
+  // librería; el váter, la bañera, la mesa y la planta solo son de adorno (se pueden romper).
+  bed: {
+    hp: 70,
+    search: 2,
+    noise: 2,
+    label: 'cama',
+    drops: [{ kind: 'cloth', min: 1, max: 3, chance: 0.8 }],
+  },
+  fridge: {
+    hp: 90,
+    search: 1.5,
+    noise: 2,
+    label: 'nevera',
+    drops: [{ kind: 'metal', min: 1, max: 2, chance: 0.6 }],
+  },
+  stove: {
+    hp: 90,
+    search: 2,
+    noise: 3,
+    label: 'cocina',
+    drops: [
+      { kind: 'metal', min: 1, max: 2, chance: 0.6 },
+      { kind: 'fuel', min: 1, max: 1, chance: 0.15 },
+    ],
+  },
+  counter: {
+    hp: 70,
+    search: 2,
+    noise: 2,
+    label: 'armario de cocina',
+    drops: [
+      { kind: 'wood', min: 1, max: 1, chance: 0.4 },
+      { kind: 'chemicals', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
+  toilet: { hp: 40, label: 'váter', drops: [] },
+  bathtub: { hp: 120, label: 'bañera', drops: [{ kind: 'metal', min: 1, max: 1, chance: 0.3 }] },
+  washbasin: {
+    hp: 40,
+    search: 1.5,
+    noise: 2,
+    label: 'lavabo',
+    drops: [{ kind: 'chemicals', min: 1, max: 1, chance: 0.4 }],
+  },
+  diningTable: { hp: 50, label: 'mesa', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.8 }] },
+  plant: { hp: 12, label: 'planta', drops: [] },
+  bookshelf: {
+    hp: 60,
+    search: 2.5,
+    noise: 2,
+    label: 'librería',
+    drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.7 }],
+  },
   // Tus vehículos: el maletero se abre al momento (la vida de verdad la pone la salida).
   ownCar: { hp: 300, search: 0.3, label: 'tu coche', drops: [] },
   ownVan: { hp: 450, search: 0.3, label: 'tu furgoneta', drops: [] },
@@ -908,6 +962,36 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'jacket', min: 1, max: 1, chance: 0.08 },
     { item: 'sport1', min: 1, max: 1, chance: 0.05 },
     { item: 'helmet', min: 1, max: 1, chance: 0.03 },
+  ],
+  bed: [
+    { item: 'sheets', min: 1, max: 1, chance: 0.5 },
+    { item: 'oldClothes', min: 1, max: 1, chance: 0.3 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.08 },
+    { item: 'ammo', min: 3, max: 8, chance: 0.06 },
+  ],
+  fridge: [
+    { item: 'food', min: 1, max: 2, chance: 0.55 },
+    { item: 'egg', min: 1, max: 2, chance: 0.2 },
+    { item: 'fruit', min: 1, max: 2, chance: 0.25 },
+  ],
+  stove: [
+    { item: 'stew', min: 1, max: 1, chance: 0.08 },
+    { item: 'toaster', min: 1, max: 1, chance: 0.15 },
+  ],
+  counter: [
+    { item: 'food', min: 1, max: 2, chance: 0.4 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.35 },
+    { item: 'pipe', min: 1, max: 1, chance: 0.08 },
+  ],
+  washbasin: [
+    { item: 'bandage', min: 1, max: 2, chance: 0.4 },
+    { item: 'cleaner', min: 1, max: 1, chance: 0.3 },
+    { item: 'adrenaline', min: 1, max: 1, chance: 0.04 },
+  ],
+  bookshelf: [
+    { item: 'radio', min: 1, max: 1, chance: 0.08 },
+    { item: 'battery', min: 1, max: 1, chance: 0.04 },
+    { item: 'oldClothes', min: 1, max: 1, chance: 0.15 },
   ],
   sofa: [
     { item: 'food', min: 1, max: 1, chance: 0.1 },

@@ -96,6 +96,17 @@ class Tile {
     }
   }
 
+  /** Borra lo que no cumple keep (para baldosas a medias). */
+  cut(keep: (u: number, v: number) => boolean): void {
+    for (let y = 0; y < TH; y++) {
+      for (let x = 0; x < TW; x++) {
+        if (!Tile.inside(x, y)) continue;
+        const [u, v] = Tile.uv(x, y);
+        if (!keep(u, v)) this.d[this.i(x, y) + 3] = 0;
+      }
+    }
+  }
+
   get(x: number, y: number): RGB | null {
     if (x < 0 || y < 0 || x >= TW || y >= TH || !Tile.inside(x, y)) return null;
     const i = this.i(x, y);
@@ -386,6 +397,8 @@ export const GROUND = {
   asphalt: ['tile_asphalt', 'tile_asphalt1', 'tile_asphalt2'],
   dirt: ['tile_dirt', 'tile_dirt1'],
   field: 'tile_field',
+  /** Suelo bajo un muro fino: solo la parte de dentro (bits N E S W: lados que dan fuera). */
+  floorCut: (outside: number) => `tile_floor_o${outside}`,
 };
 
 export function generateGround(scene: Phaser.Scene): void {
@@ -399,6 +412,13 @@ export function generateGround(scene: Phaser.Scene): void {
     ...GROUND.asphalt.map((k, i): [string, (t: Tile) => void] => [k, (t) => asphalt(t, 600 + i)]),
     ...GROUND.dirt.map((k, i): [string, (t: Tile) => void] => [k, (t) => dirt(t, 700 + i)]),
     [GROUND.field, (t) => field(t, 800)],
+    ...Array.from({ length: 16 }, (_, m): [string, (t: Tile) => void] => [
+      GROUND.floorCut(m),
+      (t) => {
+        floor(t, 500);
+        t.cut((u, v) => !((m & 1 && v < 0.5) || (m & 4 && v >= 0.5) || (m & 8 && u < 0.5) || (m & 2 && u >= 0.5)));
+      },
+    ]),
   ];
   const canvas = document.createElement('canvas');
   canvas.width = FW * list.length;

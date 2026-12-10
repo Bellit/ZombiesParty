@@ -34,7 +34,7 @@ function treeVariant(cx: number, cy: number): number {
 }
 import { PROP_H, propLook } from './props';
 import { VEHICLES } from '../sim/constants';
-import { Face, type FaceId, ruinKey, WALL_H, wallKey, wallOrigin } from './walls';
+import { ensureThinWall, Face, type FaceId, ruinKey, WALL_H, wallOrigin } from './walls';
 import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
@@ -474,7 +474,13 @@ export class GameScene extends Phaser.Scene {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const s = toScreen(x, y);
-        ground.put(s.x, s.y, this.groundKey(x, y));
+        const cut = this.wallFloor(x, y, 0);
+        if (cut === null) ground.put(s.x, s.y, this.groundKey(x, y));
+        else {
+          // Bajo un muro fino: el suelo de fuera y, encima, el de dentro.
+          ground.put(s.x, s.y, cut.under);
+          ground.put(s.x, s.y, GROUND.floorCut(cut.outside));
+        }
       }
     }
     // Suelos de las plantas de arriba, cada uno en su franja de profundidad.
@@ -482,13 +488,38 @@ export class GameScene extends Phaser.Scene {
       const slab = new GroundLayer(this, l * LV - 1000, -l * FH);
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
-          if (this.world.tileAt(x, y, l) !== Tile.Floor) continue;
+          const t = this.world.tileAt(x, y, l);
+          const cut = t === Tile.Wall ? this.wallFloor(x, y, l) : null;
+          if (t !== Tile.Floor && !cut) continue;
           const sc = toScreen(x, y);
-          slab.put(sc.x, sc.y, GROUND.floor);
+          slab.put(sc.x, sc.y, cut ? GROUND.floorCut(cut.outside) : GROUND.floor);
         }
       }
       this.slabs[l] = slab.box;
     }
+  }
+
+  /**
+   * Suelo bajo un muro fino: qué lados dan fuera (bits N E S W) y qué suelo hay fuera.
+   * null si no es un muro fino.
+   */
+  private wallFloor(x: number, y: number, l: number): { outside: number; under: string } | null {
+    const w = this.world;
+    if (!w.thinWall(x, y, l)) return null;
+    const indoor = (cx: number, cy: number) => {
+      if (!w.inBounds(cx, cy)) return false;
+      const t = w.tileAt(cx, cy, l);
+      return t === Tile.Floor || t === Tile.Wall || t === Tile.Stairs || t === Tile.StairUp || t === Tile.StairDown;
+    };
+    let outside = 0;
+    let under: string = GROUND.floor;
+    const dirs: [number, number, number][] = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+    for (const [dx, dy, bit] of dirs) {
+      if (indoor(x + dx, y + dy)) continue;
+      outside |= bit;
+      if (l === 0 && under === GROUND.floor && w.inBounds(x + dx, y + dy)) under = this.groundKey(x + dx, y + dy);
+    }
+    return { outside, under };
   }
 
   private groundKey(x: number, y: number): string {
@@ -619,6 +650,24 @@ export class GameScene extends Phaser.Scene {
     this.lighting.draw(lights);
   }
 
+  /**
+   * Muro fino de (x, y): qué hay a cada lado decide su cara (papel pintado dentro; liso o con
+   * ventana fuera). Si al lado hay otro muro (una esquina), se mira en diagonal.
+   */
+  private thinWall(x: number, y: number, l: number, style: number, isWall: (x: number, y: number) => boolean, blind: Set<number>, indoor: Set<number>): string {
+    const w = this.world;
+    const mask = w.wallMask(x, y, l);
+    const side = (cands: [number, number][], full: boolean, straight: boolean, k: number): FaceId => {
+      const c = cands.find(([cx, cy]) => w.inBounds(cx, cy) && !isWall(cx, cy));
+      if (!c) return Face.Plain;
+      if (indoor.has(w.tileAt(c[0], c[1], l))) return Face.Inside;
+      return full && straight && k % 2 === 1 && !blind.has(y * w.width + x) ? Face.Window : Face.Plain;
+    };
+    const south = side([[x, y + 1], [x + 1, y + 1], [x - 1, y + 1]], (mask & 10) === 10, isWall(x - 1, y) && isWall(x + 1, y), x);
+    const east = side([[x + 1, y], [x + 1, y + 1], [x + 1, y - 1]], (mask & 5) === 5, isWall(x, y - 1) && isWall(x, y + 1), y);
+    return ensureThinWall(this, style, mask, south, east);
+  }
+
   private createWalls(): void {
     const o = wallOrigin();
     const w = this.world;
@@ -631,21 +680,11 @@ export class GameScene extends Phaser.Scene {
     }
     for (let l = 0; l < w.map.levels; l++) {
       const isWall = (x: number, y: number) => w.inBounds(x, y) && w.tileAt(x, y, l) === Tile.Wall;
-      // Cara que mira a (nx, ny): interior si da a un suelo de edificio, ventana cada dos casillas de un tramo recto.
-      const face = (x: number, y: number, nx: number, ny: number, along: [number, number], k: number): FaceId => {
-        if (!w.inBounds(nx, ny) || isWall(nx, ny)) return Face.Plain;
-        if (indoor.has(w.tileAt(nx, ny, l))) return Face.Inside;
-        const straight = isWall(x - along[0], y - along[1]) && isWall(x + along[0], y + along[1]);
-        return straight && k % 2 === 1 && !blind.has(y * w.width + x) ? Face.Window : Face.Plain;
-      };
       for (let y = 0; y < w.height; y++) {
         for (let x = 0; x < w.width; x++) {
           if (!isWall(x, y)) continue;
           const style = w.map.wallStyle[w.idx(x, y, l)];
-          const key =
-            style === WallStyle.Ruin
-              ? ruinKey(x, y)
-              : wallKey(style, face(x, y, x, y + 1, [1, 0], x), face(x, y, x + 1, y, [0, 1], y));
+          const key = style === WallStyle.Ruin ? ruinKey(x, y) : this.thinWall(x, y, l, style, isWall, blind, indoor);
           const s = this.scr(x + 0.5, y + 0.5, l);
           const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(this.dep(x + 0.5, y + 0.5, l));
           this.wallImages.push({ img, l });

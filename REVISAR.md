@@ -424,6 +424,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 109. **Pixel art a doble resolución, fase 2 (hecho):** suelos (hierba con briznas y flores, asfalto con grava, grietas y parches, acera con losas, tarima, tierra, surcos), árboles y arbustos con matas de hojas, vehículos (tapacubos, reflejos en los cristales, parachoques, rejilla, pilotos), muebles, muros, ruinas, defensas, vallas y farolas. El suelo va en una sola textura con variantes y se pinta con un Blitter (no ocupa el doble de memoria). Las imágenes con textura doble se muestran a la mitad solas. Quedan: iconos de objetos y del HUD, tejados.
 
+110. **Casas por dentro, muros finos y botín (hecho):** los muros de los edificios son tabiques de un cuarto de casilla (se choca con el tabique, no con la casilla; las balas pasan junto a él; los zombis siguen buscando camino por casillas). Bajo el muro se ve el suelo de dentro y, fuera, la hierba o la acera. Casas del pueblo con plano (3 modelos, algunos al revés): dormitorio, baño, cocina y salón, con cama, nevera, cocina, encimera, váter, bañera, lavabo, mesa, planta y librería. Lo que hay delante de un edificio se pinta encima de su tejado. Cinco clases de árbol (el de siempre, chopo, pino, abedul y roble). Los planos solo salen al rebuscar (nunca al romper) y muy de vez en cuando (1 % que sube un 0,4 % por rebusca sin plano); ya no salen los que tienes. En las salidas, un 30 % de los muebles y vehículos son de adorno (no se rebuscan), salvo en los sitios de las misiones. Pendiente: planos de casa en otras zonas (granja, comisaría, bloques).
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

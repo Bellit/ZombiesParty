@@ -196,13 +196,9 @@ export function ruinKey(x: number, y: number): string {
   return `ruin_${(x * 7 + y * 13) % RUIN_VARIANTS}`;
 }
 
-function drawWall(g: G, style: WallStyleId, south: FaceId, east: FaceId): void {
-  const s = STYLES[style];
-  const P = new IsoPainter(g, WALL_H);
-  P.prism(0, 0, 1, 1, WALL_H, { top: s.top, left: south === Face.Inside ? s.inside : s.south, right: east === Face.Inside ? shade(s.inside, 0.82) : s.east });
-
-  for (const face of ['south', 'east'] as const) {
-    const mode = face === 'south' ? south : east;
+/** Detalles de una cara (papel pintado, ladrillo, ventana...) sobre el plano 1 del pintor. */
+function paintFace(P: IsoPainter, s: Style, face: 'south' | 'east', mode: FaceId): void {
+  {
     if (mode === Face.Inside) {
       // Papel pintado a rayas y rodapié.
       const stripe = shade(face === 'south' ? s.inside : shade(s.inside, 0.82), 0.92);
@@ -211,7 +207,7 @@ function drawWall(g: G, style: WallStyleId, south: FaceId, east: FaceId): void {
         else P.line([1, t, 4], [1, t, WALL_H - 2], stripe);
       }
       band(0, 4, 0x6f452b, 0x5a3722)(P, face);
-      continue;
+      return;
     }
     s.detail?.(P, face);
     if (mode === Face.Window) {
@@ -233,14 +229,55 @@ function drawWall(g: G, style: WallStyleId, south: FaceId, east: FaceId): void {
       }
     }
   }
-  // Remate superior más oscuro (cornisa).
-  P.stripe(0, 0, 1, 1, WALL_H - 1, shade(s.top, 0.8), shade(s.top, 0.65));
-  P.line([0, 1, 0], [1, 1, 0], OUTLINE);
-  P.line([1, 0, 0], [1, 1, 0], OUTLINE);
 }
 
-export function wallKey(style: number, south: FaceId, east: FaceId): string {
-  return `wall_${style || WallStyle.Brick}_${south}_${east}`;
+/** Grosor de los muros finos (igual que en la simulación: de A a B dentro de la casilla). */
+const TA = 0.375;
+const TB = 0.625;
+const N = 1;
+const E = 2;
+const S = 4;
+const W = 8;
+
+/**
+ * Muro fino: un tabique de un cuarto de casilla por el centro, con brazos hacia los muros
+ * vecinos (mask, bits N E S W). south y east dicen qué se ve en sus caras: los detalles
+ * (ladrillo, ventanas, papel pintado) solo en los tramos rectos enteros.
+ */
+function drawThinWall(g: G, style: WallStyleId, mask: number, south: FaceId, east: FaceId): void {
+  const s = STYLES[style];
+  const P = new IsoPainter(g, WALL_H);
+  const col = (mode: FaceId, face: 'south' | 'east') =>
+    mode === Face.Inside ? (face === 'south' ? s.inside : shade(s.inside, 0.82)) : face === 'south' ? s.south : s.east;
+  const c = { top: s.top, left: col(south, 'south'), right: col(east, 'east') };
+  const ew = (mask & (E | W)) !== 0;
+  const ns = (mask & (N | S)) !== 0;
+  if (ew) {
+    if (mask & N) P.prism(TA, 0, TB, TA, WALL_H, c);
+    P.prism(mask & W ? 0 : TA, TA, mask & E ? 1 : TB, TB, WALL_H, c);
+    if (mask & S) P.prism(TA, TB, TB, 1, WALL_H, c);
+  } else {
+    P.prism(TA, mask & N ? 0 : TA, TB, mask & S ? 1 : TB, WALL_H, c);
+  }
+  // Detalles en el plano de la cara (el pintor se corre para que su plano 1 caiga en TB).
+  const d = TB - 1;
+  if (ew && mask & E && mask & W) paintFace(new IsoPainter(g, WALL_H, 32 - d * 32, d * 16), s, 'south', south);
+  if (ns && mask & N && mask & S) paintFace(new IsoPainter(g, WALL_H, 32 + d * 32, d * 16), s, 'east', east);
+  // Remate de arriba.
+  const top = shade(s.top, 0.8);
+  if (ew) P.line([mask & W ? 0 : TA, TB, WALL_H - 1], [mask & E ? 1 : TB, TB, WALL_H - 1], top, 0.5);
+  if (ns) P.line([TB, mask & N ? 0 : TA, WALL_H - 1], [TB, mask & S ? 1 : TB, WALL_H - 1], shade(s.top, 0.65), 0.5);
+}
+
+export function thinWallKey(style: number, mask: number, south: FaceId, east: FaceId): string {
+  return `thin_${style || WallStyle.Brick}_${mask}_${south}_${east}`;
+}
+
+/** Las texturas de muro fino se hacen al usarlas por primera vez (hay muchas combinaciones). */
+export function ensureThinWall(scene: Phaser.Scene, style: number, mask: number, south: FaceId, east: FaceId): string {
+  const key = thinWallKey(style, mask, south, east);
+  if (!scene.textures.exists(key)) make(scene, key, 64, 32 + WALL_H, (g) => drawThinWall(g, (style || WallStyle.Brick) as WallStyleId, mask, south, east));
+  return key;
 }
 
 export function wallOrigin(): { x: number; y: number } {
@@ -249,14 +286,6 @@ export function wallOrigin(): { x: number; y: number } {
 
 export function generateWalls(scene: Phaser.Scene): void {
   for (let v = 0; v < RUIN_VARIANTS; v++) make(scene, `ruin_${v}`, 64, 32 + WALL_H, (g) => drawRuin(g, v));
-  for (const style of Object.values(WallStyle)) {
-    if (style === WallStyle.Ruin) continue;
-    for (const south of [Face.Plain, Face.Window, Face.Inside]) {
-      for (const east of [Face.Plain, Face.Window, Face.Inside]) {
-        make(scene, wallKey(style, south, east), 64, 32 + WALL_H, (g) => drawWall(g, style, south, east));
-      }
-    }
-  }
   // Felpudo para las puertas.
   make(scene, 'doormat', 64, 32, (g) => {
     const P = new IsoPainter(g, 0);

@@ -42,6 +42,16 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   medCabinet: 30,
   ambulance: 32,
   tent: 22,
+  bed: 16,
+  fridge: 36,
+  stove: 18,
+  counter: 18,
+  toilet: 18,
+  bathtub: 14,
+  washbasin: 24,
+  diningTable: 18,
+  plant: 26,
+  bookshelf: 34,
   ownCar: 22,
   ownVan: 30,
   ownTruck: 40,
@@ -502,6 +512,143 @@ function drawWardrobe(g: G, wood: number): void {
   P.dot(0.5, 0.72, 3, 0xd4b06a);
 }
 
+// ---------------------------------------------------------------- casas por dentro
+
+const WHITE = tones(0xeeeee8);
+const WOOD = tones(0x9a6a42);
+const BLANKETS = [0x4a6a9a, 0x9a4a5a, 0x5a8a5a];
+
+/** Cama: patas y cabecero de madera, colchón, manta de color y almohada. */
+function drawBed(g: G, blanket: number): void {
+  const P = propPainter(g, PROP_H.bed!);
+  P.shadow(0.06, 0.2, 0.96, 0.84, 0.2);
+  P.prism(0.08, 0.22, 0.94, 0.82, 5, WOOD);
+  P.prism(0.1, 0.24, 0.92, 0.8, 4, WHITE, 5);
+  P.prism(0.36, 0.24, 0.92, 0.8, 1.5, tones(blanket), 9); // manta
+  P.line([0.36, 0.8, 7], [0.92, 0.8, 7], shade(blanket, 0.7));
+  P.prism(0.13, 0.3, 0.32, 0.74, 2, tones(0xffffff), 9); // almohada
+  P.prism(0.06, 0.2, 0.1, 0.84, 14, WOOD); // cabecero
+}
+
+/** Nevera: alta y blanca, con dos puertas y tiradores. */
+function drawFridge(g: G): void {
+  const P = propPainter(g, PROP_H.fridge!);
+  P.shadow(0.18, 0.22, 0.86, 0.82, 0.22);
+  P.prism(0.2, 0.25, 0.82, 0.78, 34, WHITE);
+  P.stripe(0.2, 0.25, 0.82, 0.78, 22, 0xb8b8b0, 0x9a9a92);
+  P.east(0.82, 0.3, 0.34, 24, 31, 0x8a909c); // tiradores
+  P.east(0.82, 0.3, 0.34, 12, 19, 0x8a909c);
+  P.dot(0.82, 0.62, 28, 0xd9483b, 1); // imán
+  P.dot(0.82, 0.5, 15, 0x3a7ad9, 1);
+}
+
+/** Cocina de gas: fogones negros encima y horno con cristal. */
+function drawStove(g: G): void {
+  const P = propPainter(g, PROP_H.stove!);
+  P.shadow(0.18, 0.22, 0.86, 0.82, 0.2);
+  P.prism(0.2, 0.25, 0.82, 0.78, 16, WHITE);
+  P.prism(0.22, 0.27, 0.8, 0.76, 0.5, tones(0x2a2c32), 16);
+  for (const [u, v] of [[0.36, 0.4], [0.64, 0.4], [0.36, 0.64], [0.64, 0.64]]) {
+    P.poly([[u - 0.07, v - 0.07, 16.6], [u + 0.07, v - 0.07, 16.6], [u + 0.07, v + 0.07, 16.6], [u - 0.07, v + 0.07, 16.6]], 0x4a4e56);
+    P.dot(u, v, 16.6, 0x8a909c, 1);
+  }
+  P.east(0.82, 0.32, 0.72, 4, 12, 0x2a2c32); // horno
+  P.east(0.82, 0.36, 0.68, 5.5, 10.5, 0x4a3a2a);
+  P.east(0.82, 0.34, 0.7, 13, 14, 0x8a909c); // asa
+}
+
+/** Encimera con fregadero: armario de madera, encimera gris, pila y grifo. */
+function drawCounter(g: G): void {
+  const P = propPainter(g, PROP_H.counter!);
+  P.shadow(0.14, 0.22, 0.9, 0.82, 0.2);
+  P.prism(0.16, 0.25, 0.86, 0.78, 15, WOOD);
+  P.prism(0.14, 0.23, 0.88, 0.8, 1.5, tones(0x9a9e9a), 15);
+  P.poly([[0.38, 0.36, 16.6], [0.68, 0.36, 16.6], [0.68, 0.66, 16.6], [0.38, 0.66, 16.6]], 0x6a7a88); // pila
+  P.poly([[0.42, 0.4, 16.6], [0.64, 0.4, 16.6], [0.64, 0.62, 16.6], [0.42, 0.62, 16.6]], 0x8aa0b4);
+  P.line([0.52, 0.32, 16.5], [0.52, 0.32, 21], 0xc8ccd4, 1); // grifo
+  P.line([0.52, 0.32, 21], [0.52, 0.42, 21], 0xc8ccd4, 1);
+  P.line([0.5, 0.78, 3], [0.5, 0.78, 13], shade(0x9a6a42, 0.6)); // puertas
+  P.dot(0.44, 0.78, 11, 0xd4b06a, 1);
+  P.dot(0.56, 0.78, 11, 0xd4b06a, 1);
+}
+
+/** Váter: taza blanca con tapa y cisterna detrás. */
+function drawToilet(g: G): void {
+  const P = propPainter(g, PROP_H.toilet!);
+  P.shadow(0.26, 0.3, 0.78, 0.76, 0.18);
+  P.prism(0.32, 0.4, 0.66, 0.7, 7, WHITE);
+  P.prism(0.3, 0.38, 0.68, 0.74, 1.5, tones(0xf8f8f4), 7); // tapa
+  P.prism(0.28, 0.3, 0.7, 0.4, 16, WHITE); // cisterna
+  P.dot(0.5, 0.3, 16.5, 0xb8c0c8, 1);
+}
+
+/** Bañera: blanca y larga, con agua y grifo. */
+function drawBathtub(g: G): void {
+  const P = propPainter(g, PROP_H.bathtub!);
+  P.shadow(0.06, 0.22, 0.96, 0.82, 0.2);
+  P.prism(0.08, 0.25, 0.94, 0.78, 12, WHITE);
+  P.poly([[0.14, 0.31, 12.2], [0.88, 0.31, 12.2], [0.88, 0.72, 12.2], [0.14, 0.72, 12.2]], 0xc8ccd0);
+  P.poly([[0.17, 0.34, 9], [0.85, 0.34, 9], [0.85, 0.69, 9], [0.17, 0.69, 9]], 0x7ab0d8);
+  P.dot(0.11, 0.5, 15, 0xc8ccd4);
+}
+
+/** Lavabo con pie y un armarito con espejo encima. */
+function drawWashbasin(g: G): void {
+  const P = propPainter(g, PROP_H.washbasin!);
+  P.shadow(0.28, 0.3, 0.76, 0.72, 0.18);
+  P.prism(0.44, 0.44, 0.56, 0.56, 10, WHITE); // pie
+  P.prism(0.3, 0.32, 0.74, 0.7, 4, WHITE, 10);
+  P.poly([[0.36, 0.38, 14.2], [0.68, 0.38, 14.2], [0.68, 0.64, 14.2], [0.36, 0.64, 14.2]], 0x9ab4c8);
+  P.prism(0.3, 0.28, 0.74, 0.34, 9, tones(0xe8e4da), 15); // armarito
+  P.south(0.34, 0.33, 0.71, 16, 23, 0xa8c8e0); // espejo
+  P.line([0.36, 0.34, 22], [0.44, 0.34, 17], 0xe0f0ff);
+}
+
+/** Mesa de comedor con dos sillas. */
+function drawDiningTable(g: G): void {
+  const P = propPainter(g, PROP_H.diningTable!);
+  P.shadow(0.1, 0.2, 0.92, 0.84, 0.2);
+  const chair = (u0: number, v0: number) => {
+    P.prism(u0, v0, u0 + 0.16, v0 + 0.16, 6, WOOD);
+    P.prism(u0, v0, u0 + 0.03, v0 + 0.16, 13, WOOD);
+  };
+  chair(0.1, 0.42);
+  for (const [u, v] of [[0.26, 0.3], [0.74, 0.3], [0.26, 0.7], [0.74, 0.7]]) P.prism(u - 0.025, v - 0.025, u + 0.025, v + 0.025, 10, WOOD);
+  P.prism(0.22, 0.26, 0.78, 0.74, 2, tones(0xb07a4a), 10);
+  P.poly([[0.42, 0.4, 12.1], [0.58, 0.4, 12.1], [0.58, 0.56, 12.1], [0.42, 0.56, 12.1]], 0xf0ece4); // mantelito
+  P.dot(0.5, 0.48, 13, 0xd9483b); // jarrón
+  chair(0.8, 0.42);
+}
+
+/** Planta en maceta de barro. */
+function drawPlant(g: G): void {
+  const P = propPainter(g, PROP_H.plant!);
+  P.shadow(0.34, 0.36, 0.7, 0.68, 0.2);
+  P.prism(0.38, 0.4, 0.62, 0.64, 8, tones(0xb8643a));
+  P.prism(0.36, 0.38, 0.64, 0.66, 1.5, tones(0xc87448), 8);
+  const leaf = (a: [number, number, number], b: [number, number, number], c: number) => P.line(a, b, c, 2);
+  leaf([0.5, 0.52, 9], [0.32, 0.44, 22], 0x3f8538);
+  leaf([0.5, 0.52, 9], [0.7, 0.5, 21], 0x3a7535);
+  leaf([0.5, 0.52, 9], [0.46, 0.36, 26], 0x58a44a);
+  leaf([0.5, 0.52, 9], [0.58, 0.72, 18], 0x4b9444);
+  leaf([0.5, 0.52, 9], [0.36, 0.66, 17], 0x58a44a);
+}
+
+/** Librería de madera con libros de colores. */
+function drawBookshelf(g: G): void {
+  const P = propPainter(g, PROP_H.bookshelf!);
+  P.shadow(0.2, 0.3, 0.86, 0.72, 0.2);
+  P.prism(0.24, 0.34, 0.8, 0.66, 32, WOOD);
+  const books = [0xd9483b, 0x3a7ad9, 0xe6c84a, 0x5aa84a, 0xe8e4da, 0x8a4a9a, 0x3a3a3a];
+  [3, 13, 23].forEach((z, k) => {
+    P.south(0.66, 0.27, 0.77, z, z + 8, 0x4a3020);
+    for (let i = 0; i < 8; i++) {
+      const u = 0.28 + i * 0.06;
+      P.south(0.66, u, u + 0.045, z, z + 6 + ((i + k) % 3), books[(i * 3 + k) % books.length]);
+    }
+  });
+}
+
 function drawSofa(g: G, tint: number): void {
   const P = propPainter(g, PROP_H.sofa!);
   const c = tones(tint);
@@ -702,6 +849,18 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
     case 'medCabinet':
     case 'tent':
       return look(kind, `prop_${kind}`);
+    case 'bed':
+      return look(kind, `prop_bed_${h % BLANKETS.length}`);
+    case 'fridge':
+    case 'stove':
+    case 'counter':
+    case 'toilet':
+    case 'bathtub':
+    case 'washbasin':
+    case 'diningTable':
+    case 'plant':
+    case 'bookshelf':
+      return look(kind, `prop_${kind}`);
     case 'machine':
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
     case 'rubble':
@@ -753,6 +912,16 @@ export function generateProps(scene: Phaser.Scene): void {
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
   sized('barrel', 'prop_barrel', drawBarrel);
+  BLANKETS.forEach((c, i) => sized('bed', `prop_bed_${i}`, (g) => drawBed(g, c)));
+  sized('fridge', 'prop_fridge', drawFridge);
+  sized('stove', 'prop_stove', drawStove);
+  sized('counter', 'prop_counter', drawCounter);
+  sized('toilet', 'prop_toilet', drawToilet);
+  sized('bathtub', 'prop_bathtub', drawBathtub);
+  sized('washbasin', 'prop_washbasin', drawWashbasin);
+  sized('diningTable', 'prop_diningTable', drawDiningTable);
+  sized('plant', 'prop_plant', drawPlant);
+  sized('bookshelf', 'prop_bookshelf', drawBookshelf);
   sized('bench', 'prop_bench', drawBench);
   for (let i = 0; i < 3; i++) sized('wreck', `prop_wreck_${i}`, (g) => drawWreck(g, 500 + i * 31));
   FURNITURE_TYPES.forEach((t, i) =>
