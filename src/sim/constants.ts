@@ -571,6 +571,16 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
       { kind: 'ammo', min: 1, max: 1, chance: 0.4 },
     ],
   },
+  burntCar: {
+    hp: 110,
+    search: 2,
+    noise: 3,
+    label: 'coche quemado',
+    drops: [
+      { kind: 'metal', min: 2, max: 4, chance: 1 },
+      { kind: 'parts', min: 1, max: 1, chance: 0.4 },
+    ],
+  },
   bus: {
     hp: 200,
     search: 4,

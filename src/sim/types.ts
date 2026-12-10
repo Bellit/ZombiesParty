@@ -53,6 +53,8 @@ export type LootKind =
   | 'fence'
   // Se rebuscan manteniendo E (no se rompen):
   | 'car'
+  /** Coche quemado (de un choque): queda chatarra que rebuscar. */
+  | 'burntCar'
   | 'bus'
   | 'moto'
   | 'chest'

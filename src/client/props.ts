@@ -16,6 +16,7 @@ const OWN_COLOR = 0x6b7d3a;
 
 export const PROP_H: Partial<Record<LootKind, number>> = {
   car: 22,
+  burntCar: 20,
   bus: 34,
   moto: 16,
   crate: 22,
@@ -166,6 +167,38 @@ function drawCar(g: G, color: number, alongU: boolean, height = PROP_H.car!): vo
     P.dot(0.3, 1.05, 9, 0xfff1b0);
     P.dot(0.66, 1.05, 9, 0xfff1b0);
     P.line([0.77, -0.05, 7], [0.77, 1.05, 7], shade(color, 0.6));
+  }
+}
+
+/** Coche quemado: chapa negra y oxidada, sin lunas ni ruedas (sobre las llantas) y hollín. */
+function drawBurntCar(g: G, alongU: boolean, seed: number): void {
+  const P = propPainter(g, PROP_H.burntCar!);
+  const R = axis(alongU);
+  const rng = new Rng(seed);
+  const box = (a0: number, b0: number, a1: number, b1: number, h: number, c: Colors, z0 = 0) => {
+    const [u0, v0, u1, v1] = R(a0, b0, a1, b1);
+    P.prism(u0, v0, u1, v1, h, c, z0);
+  };
+  const [su0, sv0, su1, sv1] = R(-0.1, 0.12, 1.1, 0.88);
+  P.shadow(su0, sv0, su1, sv1, 0.45);
+  const rim = tones(0x4a4644);
+  for (const [a, b] of [[0.12, 0.22], [0.72, 0.22], [0.12, 0.7], [0.72, 0.7]]) box(a, b, a + 0.16, b + 0.08, 4, rim);
+  const body = tones(0x3a3532);
+  box(-0.05, 0.23, 1.05, 0.77, 8, body, 1);
+  // Cabina hueca: marcos negros sin cristales y el techo hundido.
+  box(0.27, 0.27, 0.7, 0.73, 5, { top: 0x2a2624, left: 0x141212, right: 0x100e0e }, 9);
+  // Manchas de óxido y hollín.
+  const rust = [0x7a3a22, 0x8a4a2a, 0x5a2a1a];
+  for (let k = 0; k < 7; k++) {
+    const a = rng.range(0, 1);
+    const z = rng.int(2, 8);
+    const c = rng.pick(rust);
+    if (alongU) P.dot(a, 0.77, z, c, 2);
+    else P.dot(0.77, a, z, c, 2);
+  }
+  for (let k = 0; k < 5; k++) {
+    const [u, v] = R(rng.range(0, 1), rng.range(0.25, 0.75), 0, 0);
+    P.dot(u, v, 9, rng.pick([0x1a1816, 0x5a5048, 0x6a3a22]), 2);
   }
 }
 
@@ -1026,6 +1059,8 @@ function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean):
       return look(kind, `prop_car_${(h >>> 7) % CAR_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'bus':
       return look(kind, `prop_bus_${dir ? 'u' : 'v'}`);
+    case 'burntCar':
+      return look(kind, `prop_burntCar_${(h >>> 7) % 2}_${dir ? 'u' : 'v'}`);
     case 'truck':
       return look(kind, `prop_truck_${(h >>> 7) % TRUCK_COLORS.length}_${dir ? 'u' : 'v'}`);
     case 'patrol':
@@ -1113,6 +1148,7 @@ export function generateProps(scene: Phaser.Scene): void {
     CAR_COLORS.forEach((c, i) => sized('car', `prop_car_${i}_${d}`, (g) => drawCar(g, c, dir)));
     MOTO_COLORS.forEach((c, i) => sized('moto', `prop_moto_${i}_${d}`, (g) => drawMoto(g, c, dir)));
     sized('bus', `prop_bus_${d}`, (g) => drawBus(g, dir));
+    for (let i = 0; i < 2; i++) sized('burntCar', `prop_burntCar_${i}_${d}`, (g) => drawBurntCar(g, dir, 77 + i * 13));
     TRUCK_COLORS.forEach((c, i) => sized('truck', `prop_truck_${i}_${d}`, (g) => drawTruck(g, c, dir)));
     sized('patrol', `prop_patrol_${d}`, (g) => drawPatrol(g, dir));
     sized('van', `prop_van_${d}`, (g) => drawVan(g, dir));

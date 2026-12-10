@@ -450,10 +450,14 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 118. **Azoteas en los bloques de pisos (hecho):** los tres bloques del pueblo (el grande de pisos y los dos de ladrillo y crema) ya no llevan tejado inclinado: arriba hay una azotea a la que se sube por una escalera desde el último piso, como una planta más. Tiene suelo de grava, un pretil bajo alrededor, una caseta que tapa el hueco de la escalera, aparatos del aire, cajas, tiestos y un cofre. El mapa admite ahora hasta cuatro plantas.
 
-119. **Por hacer (pedido el 10-12-2026):**
-   - Pintar las líneas de aparcamiento en el aparcamiento del supermercado.
-   - Colocar coches y motos con más lógica: choques con coches rotos o quemados, un atasco, coches puestos como barricada y las motos juntas en zonas de aparcamiento de motos.
-   - Mejorar la comisaría, sobre todo los tejados, y darle un aparcamiento asfaltado.
+119. **Coches con sentido, aparcamientos y comisaría (hecho):** en el pueblo:
+   - El aparcamiento del súper tiene sus plazas pintadas, con los coches en ellas y libre el paso a la puerta.
+   - La comisaría tiene delante un aparcamiento asfaltado con plazas, coches patrulla y una furgoneta.
+   - En su tejado: una franja azul en el pretil, claraboyas, aparatos del aire y, en el edificio principal, una antena de radio con luz roja y una parabólica.
+   - Las motos van juntas: en su sitio pintado de la gasolinera, en la acera del súper y delante de los pisos.
+   - Hay choques (un coche empotrado de lado en otro y coches quemados con chatarra alrededor), un atasco a la salida del este y en la calle del taller, y una barricada de la policía en la carretera del norte (se pasa por la acera).
+   - Sueltos por las carreteras quedan solo 8 coches y 3 motos.
+   - Hay un vehículo nuevo, el coche quemado: se rebusca y da algo de metal y piezas.
 
 ## Ideas para más adelante
 

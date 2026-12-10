@@ -95,6 +95,10 @@ export interface MapDef {
   dark?: (Rect & { floors?: number })[];
   /** Zombies encerrados (en las celdas): aparecen al empezar la salida y no salen. */
   caged?: Vec[];
+  /** Vehículos colocados a mano con su orientación (u: a lo largo del eje x); los demás, según la calle. */
+  vehicleAxes?: { x: number; y: number; u: boolean }[];
+  /** Filas de plazas de aparcamiento (rayas pintadas): cada columna es una plaza, con el coche a lo largo de y. */
+  parking?: Rect[];
   /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
   home?: HomeDef;
 }
@@ -258,6 +262,7 @@ export function buildTownMap(): MapDef {
   // ---- Explanadas de asfalto.
   fill({ x0: 8, y0: 24, x1: 23, y1: 30 }, Tile.Asphalt); // gasolinera
   fill({ x0: 47, y0: 14, x1: 63, y1: 19 }, Tile.Asphalt); // aparcamiento del súper
+  fill({ x0: 47, y0: 42, x1: 61, y1: 47 }, Tile.Asphalt); // aparcamiento de la comisaría
   fill({ x0: 64, y0: 64, x1: 75, y1: 66 }, Tile.Asphalt); // patio del taller
 
   const buildings: Building[] = [
@@ -403,8 +408,59 @@ export function buildTownMap(): MapDef {
     if ((t === Tile.Grass || t === Tile.Sidewalk) && place(x, y, 'fence')) fences.add(y * W + x);
   }
 
-  // ---- Vehículos.
-  // Coches abandonados en las carreteras (sin tapar los cruces).
+  // ---- Vehículos: aparcados en sus plazas, choques, un atasco y una barricada; pocos sueltos.
+  const vehicleAxes: { x: number; y: number; u: boolean }[] = [];
+  const vehicle = (x: number, y: number, kind: LootKind, u?: boolean): boolean => {
+    if (!place(x, y, kind)) return false;
+    if (u !== undefined) vehicleAxes.push({ x, y, u });
+    return true;
+  };
+  // Plazas pintadas: súper (dejando libre el paso a la puerta), comisaría y las motos de la gasolinera.
+  const parking: Rect[] = [
+    { x0: 48, y0: 14, x1: 52, y1: 15 },
+    { x0: 56, y0: 14, x1: 62, y1: 15 },
+    { x0: 48, y0: 18, x1: 62, y1: 19 },
+    { x0: 48, y0: 42, x1: 60, y1: 43 },
+    { x0: 48, y0: 46, x1: 53, y1: 47 },
+    { x0: 58, y0: 46, x1: 60, y1: 47 },
+    { x0: 8, y0: 24, x1: 11, y1: 24 },
+  ];
+  for (const x of [49, 51, 57, 60, 62]) vehicle(x, 15, 'car', false);
+  for (const x of [48, 50, 53, 54, 58, 61]) vehicle(x, 18, 'car', false);
+  for (const x of [49, 52, 55, 58]) vehicle(x, 43, 'patrol', false);
+  vehicle(50, 46, 'patrol', false);
+  vehicle(52, 46, 'van', false);
+  vehicle(59, 46, 'patrol', false);
+  // Motos juntas: en su sitio de la gasolinera, en la acera del súper y delante de los pisos.
+  for (const x of [8, 9, 10, 11]) vehicle(x, 24, 'moto', false);
+  for (const x of [41, 42, 43, 45]) vehicle(x, 19, 'moto', false);
+  for (const x of [51, 52, 53, 54]) vehicle(x, 37, 'moto', false);
+  // Coches en la gasolinera y en el patio del taller.
+  for (const [x, y] of [[20, 29], [22, 25], [65, 65], [67, 65], [73, 65]]) vehicle(x, y, 'car');
+  // Choques: uno empotrado de lado en otro, a veces quemados, con chatarra alrededor.
+  const crashes: [number, number, LootKind, boolean][] = [
+    // Junto al cruce del oeste.
+    [35, 39, 'car', true], [36, 38, 'car', false], [33, 40, 'burntCar', true],
+    // En la carretera del norte.
+    [39, 28, 'car', false], [38, 29, 'burntCar', true],
+    // En la calle del súper.
+    [68, 20, 'car', true], [69, 21, 'burntCar', false],
+    // Calle de las casas y carretera del sur.
+    [25, 62, 'burntCar', true], [39, 66, 'burntCar', false], [40, 67, 'car', true],
+  ];
+  for (const [x, y, kind, u] of crashes) vehicle(x, y, kind, u);
+  for (const [x, y] of [[34, 38], [37, 40], [40, 30], [70, 21], [38, 67]]) place(x, y, 'scrap');
+  // Atasco a la salida del este (dejando libre la entrada) y en la calle del taller.
+  for (const x of [66, 67, 69, 70, 71, 73]) vehicle(x, 39, 'car', true);
+  for (const x of [65, 68, 70, 72]) vehicle(x, 40, 'car', true);
+  for (const y of [67, 68, 70, 71, 73, 74]) vehicle(63, y, 'car', false);
+  for (const y of [69, 72, 76]) vehicle(64, y, 'car', false);
+  // Barricada de la policía en la carretera del norte: dos coches cruzados y uno quemado (se pasa por la acera).
+  vehicle(38, 9, 'patrol', true);
+  vehicle(40, 9, 'car', true);
+  vehicle(39, 10, 'burntCar', true);
+  vehicle(61, 39, 'patrol', false);
+  // Unos pocos sueltos por las carreteras (sin tapar los cruces).
   const roadCells: Vec[] = [];
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -413,20 +469,14 @@ export function buildTownMap(): MapDef {
       if (!crossing) roadCells.push({ x, y });
     }
   }
-  for (let n = 0; n < 26; ) {
+  for (let n = 0, k = 0; n < 8 && k < 200; k++) {
     const c = rng.pick(roadCells);
-    if (place(c.x, c.y, 'car')) n++;
+    if (vehicle(c.x, c.y, 'car')) n++;
   }
-  // Coches en los aparcamientos y en la gasolinera.
-  for (const [x, y] of [
-    [49, 15], [52, 15], [55, 17], [58, 15], [61, 17], [50, 18],
-    [9, 25], [20, 29], [22, 25],
-    [65, 65], [67, 65], [73, 65],
-  ]) {
-    place(x, y, 'car');
+  for (let n = 0, k = 0; n < 3 && k < 200; k++) {
+    const c = rng.pick(roadCells);
+    if (vehicle(c.x, c.y, 'moto')) n++;
   }
-  // Coches de policía delante de la comisaría y uno cruzado en la carretera.
-  for (const [x, y] of [[53, 46], [58, 46], [61, 39]]) place(x, y, 'patrol');
   // Cartel alto de la cafetería, junto a la explanada (se ve desde lejos).
   place(25, 25, 'dinerSign');
   // Delante del garaje de la casa del noreste: asfalto.
@@ -436,10 +486,6 @@ export function buildTownMap(): MapDef {
     [44, 39], [47, 39], [24, 39], [39, 70],
   ]) {
     place(x, y, 'bus');
-  }
-  for (let n = 0; n < 12; ) {
-    const c = rng.pick(roadCells);
-    if (place(c.x, c.y, 'moto')) n++;
   }
 
   // Surtidores de la gasolinera (gasolina).
@@ -620,5 +666,7 @@ export function buildTownMap(): MapDef {
       ],
       carNear: { x: 40, y: 40 },
     },
+    vehicleAxes,
+    parking,
   };
 }

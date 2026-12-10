@@ -96,6 +96,17 @@ class Tile {
     }
   }
 
+  /** Pinta encima donde toca (con algo de desgaste): para las líneas del suelo. */
+  paint(where: (u: number, v: number) => boolean, c: RGB, seed: number): void {
+    for (let y = 0; y < TH; y++) {
+      for (let x = 0; x < TW; x++) {
+        if (!Tile.inside(x, y)) continue;
+        const [u, v] = Tile.uv(x, y);
+        if (where(u, v)) this.set(x, y, c, hash(x, y, seed) < 0.12 ? 0.45 : 0.9);
+      }
+    }
+  }
+
   /** Borra lo que no cumple keep (para baldosas a medias). */
   cut(keep: (u: number, v: number) => boolean): void {
     for (let y = 0; y < TH; y++) {
@@ -400,6 +411,8 @@ export const GROUND = {
   /** Azotea: tela asfáltica clara con grava. */
   roof: 'tile_roof',
   roofCut: (outside: number) => `tile_roof_o${outside}`,
+  /** Plaza de aparcamiento: asfalto con la raya blanca al oeste (w), al este (e) o a los dos lados. */
+  park: { w: 'tile_park_w', e: 'tile_park_e', we: 'tile_park_we' } as Record<'w' | 'e' | 'we', string>,
   /** Suelo bajo un muro fino: solo la parte de dentro (bits N E S W: lados que dan fuera). */
   floorCut: (outside: number) => `tile_floor_o${outside}`,
 };
@@ -416,6 +429,15 @@ export function generateGround(scene: Phaser.Scene): void {
     ...GROUND.dirt.map((k, i): [string, (t: Tile) => void] => [k, (t) => dirt(t, 700 + i)]),
     [GROUND.field, (t) => field(t, 800)],
     [GROUND.roof, (t) => asphaltBase(t, rgb(0x8c8a84), 900)],
+    ...(['w', 'e', 'we'] as const).map((side): [string, (t: Tile) => void] => [
+      GROUND.park[side],
+      (t) => {
+        asphaltBase(t, rgb(0x5b5e66), 610);
+        const line = rgb(0xe8e4d8);
+        if (side.includes('w')) t.paint((u) => u < 0.07, line, 911);
+        if (side.includes('e')) t.paint((u) => u > 0.93, line, 912);
+      },
+    ]),
     ...Array.from({ length: 16 }, (_, m): [string, (t: Tile) => void] => [
       GROUND.roofCut(m),
       (t) => {

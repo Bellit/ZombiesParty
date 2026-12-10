@@ -64,6 +64,7 @@ export class Roofs {
       }
       if (style.flat) drawFlat(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
       else drawHip(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.color, z);
+      if (b.style === WallStyle.Police) drawPoliceRoof(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, z, b.r.x1 - b.r.x0 > 8 && b.windows !== false);
       if (b.chimney) drawChimney(g, b.r.x0, b.r.y0, b.r.x1 + 1, b.r.y1 + 1, style.flat, z);
       this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors, floors: b.floors });
     }
@@ -196,6 +197,56 @@ function drawFlat(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: nu
   edge(g, [x1, y0, top], [x1, y1, top], shade(color, 1.25));
   edge(g, [x0, y1, z], [x1, y1, z], OUTLINE);
   edge(g, [x1, y0, z], [x1, y1, z], OUTLINE);
+}
+
+/**
+ * Detalles de la azotea de una comisaría: franja azul en el pretil, claraboyas y, en el
+ * edificio principal (big), antena de radio con luz roja y parabólica.
+ */
+function drawPoliceRoof(g: Phaser.GameObjects.Graphics, x0: number, y0: number, x1: number, y1: number, z: number, big: boolean): void {
+  const top = z + 5;
+  const blue = 0x2f5fa8;
+  // Franja azul por fuera del pretil (las caras que se ven).
+  face(g, [[x0, y1, top - 3], [x1, y1, top - 3], [x1, y1, top], [x0, y1, top]], blue);
+  face(g, [[x1, y0, top - 3], [x1, y1, top - 3], [x1, y1, top], [x1, y0, top]], shade(blue, 0.78));
+  const box = (u0: number, v0: number, u1: number, v1: number, h: number, c: number) => {
+    face(g, [[u1, v0, z], [u1, v1, z], [u1, v1, z + h], [u1, v0, z + h]], shade(c, 0.75));
+    face(g, [[u0, v1, z], [u1, v1, z], [u1, v1, z + h], [u0, v1, z + h]], c);
+    face(g, [[u0, v0, z + h], [u1, v0, z + h], [u1, v1, z + h], [u0, v1, z + h]], shade(c, 1.15));
+  };
+  // Claraboyas en fila: marco claro y cristal azulado con un brillo.
+  const n = Math.max(1, Math.floor((x1 - x0 - 3) / 3));
+  for (let k = 0; k < n; k++) {
+    const u = x0 + 1.6 + k * 3;
+    const v = y1 - 2.2;
+    box(u, v, u + 1.4, v + 0.9, 3, 0xb8bcc4);
+    face(g, [[u + 0.12, v + 0.12, z + 3], [u + 1.28, v + 0.12, z + 3], [u + 1.28, v + 0.78, z + 3], [u + 0.12, v + 0.78, z + 3]], 0x4a6a8e);
+    edge(g, [u + 0.3, v + 0.2, z + 3], [u + 0.7, v + 0.6, z + 3], 0x9ac0d8);
+  }
+  // Aparatos del aire.
+  box(x0 + 1.2, y0 + 1.2, x0 + 2.4, y0 + 2.2, 8, 0x9aa3ae);
+  box(x0 + 2.8, y0 + 1.3, x0 + 3.6, y0 + 2.1, 6, 0x7d8794);
+  if (!big) return;
+  // Antena de radio: mástil con tirantes y luz roja arriba.
+  const ax = x1 - 2;
+  const ay = y0 + 2;
+  box(ax - 0.3, ay - 0.3, ax + 0.3, ay + 0.3, 3, 0x6c727b);
+  edge(g, [ax, ay, z + 3], [ax, ay, z + 70], 0x3a3c48, 2);
+  for (const h of [20, 38, 56]) edge(g, [ax - 0.2, ay, z + h], [ax + 0.2, ay, z + h], 0x3a3c48);
+  edge(g, [ax, ay, z + 50], [ax - 1.6, ay, z], 0x5a5e66);
+  edge(g, [ax, ay, z + 50], [ax, ay + 1.6, z], 0x5a5e66);
+  const tip = pt(ax, ay, z + 72);
+  g.fillStyle(0xff3a2a, 1);
+  g.fillCircle(tip.x, tip.y, 2);
+  // Parabólica mirando al sur.
+  const dx = x1 - 3.6;
+  const dy = y0 + 3.4;
+  box(dx - 0.12, dy - 0.12, dx + 0.12, dy + 0.12, 7, 0x6c727b);
+  const c = pt(dx, dy + 0.1, z + 11);
+  g.fillStyle(0xd8dcdf, 1);
+  g.fillEllipse(c.x, c.y, 16, 12);
+  g.fillStyle(0xaab0b8, 1);
+  g.fillEllipse(c.x + 1, c.y + 1, 10, 7);
 }
 
 /** Chimenea de ladrillo, un poco al noreste del centro, con humo oscuro en la boca. */

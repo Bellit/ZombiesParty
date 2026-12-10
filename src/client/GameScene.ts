@@ -559,8 +559,12 @@ export class GameScene extends Phaser.Scene {
       case Tile.StairUp:
       case Tile.StairDown:
         return GROUND.floor;
-      case Tile.Asphalt:
+      case Tile.Asphalt: {
+        // Plazas de aparcamiento: raya a cada lado de la fila de plazas.
+        const row = this.world.map.parking?.find((r) => x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1);
+        if (row) return x === row.x1 ? GROUND.park.we : GROUND.park.w;
         return h % 4 === 0 ? any(GROUND.asphalt) : GROUND.asphalt[0];
+      }
       case Tile.Dirt:
         return any(GROUND.dirt);
       case Tile.Field:
@@ -1916,7 +1920,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private metallic(kind: CellObject['kind']): boolean {
-    return kind === 'car' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'carStack' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'ownCar' || kind === 'ownVan' || kind === 'ownTruck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
+    return kind === 'car' || kind === 'burntCar' || kind === 'bus' || kind === 'moto' || kind === 'scrap' || kind === 'machine' || kind === 'metalCrate' || kind === 'barrel' || kind === 'wreck' || kind === 'carStack' || kind === 'truck' || kind === 'patrol' || kind === 'van' || kind === 'ambulance' || kind === 'ownCar' || kind === 'ownVan' || kind === 'ownTruck' || kind === 'shelf' || kind === 'metalWall' || kind === 'turret' || kind === 'fireTrap';
   }
 
   private debris(kind: CellObject['kind']): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -2104,6 +2108,10 @@ export class GameScene extends Phaser.Scene {
 
   /** Los vehículos se orientan según la carretera: true si va en el eje x del mundo. */
   private vehicleAxis(cx: number, cy: number): boolean | undefined {
+    const m = this.world.map;
+    const set = m.vehicleAxes?.find((a) => a.x === cx && a.y === cy);
+    if (set) return set.u;
+    if (m.parking?.some((r) => cx >= r.x0 && cx <= r.x1 && cy >= r.y0 && cy <= r.y1)) return false;
     const road = (x: number, y: number) => {
       if (!this.world.inBounds(x, y)) return 0;
       const t = this.world.tileAt(x, y, 0);
