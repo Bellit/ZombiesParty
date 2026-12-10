@@ -23,6 +23,7 @@ import {
   SEARCH_REACH,
   ESCORT,
   ASSAULT,
+  ARMORY_KEY_CHANCE,
   CHEST_WEAPON_CHANCE,
   GUN_ORDER,
   AMMO_GUNS,
@@ -47,6 +48,7 @@ import {
   DEFAULT_OPTIONS,
   DIFFICULTY,
   type GameOptions,
+  LOCKS,
   RAID_DROPS,
   GROUND_REACH,
 } from './constants';
@@ -292,6 +294,11 @@ export class World {
       const s = ok.splice(Math.floor(this.rng.next() * ok.length), 1)[0];
       this.spawnZombie(s.x + this.rng.range(-0.3, 0.3), s.y + this.rng.range(-0.3, 0.3), false);
     }
+    // Zombies encerrados en las celdas: se quedan dentro hasta que se abra la reja.
+    for (const c of this.map.caged ?? []) {
+      this.spawnZombie(c.x, c.y, false);
+      this.zombies[this.zombies.length - 1].caged = true;
+    }
     this.events.push({ type: 'prepStarted', wave: 0 });
     this.setupMissions(storyStep, entry, rescue);
     this.setupEvent(entry);
@@ -330,7 +337,7 @@ export class World {
     const pool = [...this.zone.missions];
     const spots = [...this.objects.entries()].filter(([i, o]) => {
       const [cx, cy] = this.cellOf(i);
-      return !o.built && LOOT[o.kind as LootKind].search !== undefined && Math.hypot(cx - entry.x, cy - entry.y) > 8;
+      return !o.built && LOOT[o.kind as LootKind].search !== undefined && !LOCKS[o.kind as LootKind] && Math.hypot(cx - entry.x, cy - entry.y) > 8;
     });
     for (let k = 0; k < MISSIONS_PER_RAID && pool.length > 0 && spots.length > 0; k++) {
       const def = pool.splice(Math.floor(this.rng.next() * pool.length), 1)[0];
@@ -383,7 +390,7 @@ export class World {
     if (def.kind === 'fetch') {
       // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
       const options = [...this.objects.entries()].filter(
-        ([i, o]) => !used.has(i) && !o.built && !o.searched && !o.decor && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def) &&
+        ([i, o]) => !used.has(i) && !o.built && !o.searched && !o.decor && LOOT[o.kind as LootKind].search !== undefined && !LOCKS[o.kind as LootKind] && this.inPlace(i, def) &&
           (!def.in || def.in.includes(o.kind as LootKind)) &&
           (def.level === undefined || this.cellOf(i)[2] === def.level),
       );
@@ -2195,7 +2202,9 @@ export class World {
     for (const d of [...(RAID_DROPS[kind] ?? []), ...this.zone.extra]) {
       if (this.rng.next() < d.chance) add(d.item, this.rng.int(d.min, d.max));
     }
-    if (kind === 'chest' && this.rng.next() < CHEST_WEAPON_CHANCE) {
+    // La llave de la armería: muy de vez en cuando, en cualquier sitio.
+    if (this.rng.next() < ARMORY_KEY_CHANCE) add('armoryKey', 1);
+    if ((kind === 'chest' && this.rng.next() < CHEST_WEAPON_CHANCE) || kind === 'gunRack') {
       const options: WeaponId[] = [...GUN_ORDER.filter((g) => g !== 'pistol' && !p.guns.includes(g)), 'axe', 'machete', 'crowbar', 'hammer', 'katana'];
       const w = this.rng.pick(options);
       if (w in GUNS) {
@@ -2276,6 +2285,13 @@ export class World {
     const target = this.searchTarget(p);
     if (target === null) return;
     const o = this.objects.get(target)!;
+    // Una cerradura: sin su llave en la mochila no se abre.
+    const lock = LOCKS[o.kind as LootKind];
+    if (lock && (!lock.key || !p.bag || bagCount(p.bag, lock.key) === 0)) {
+      p.searchLatch = true;
+      this.events.push({ type: 'actionFailed', playerId: p.id, reason: lock.closed });
+      return;
+    }
     // Ya rebuscado: se abre al momento.
     // Con la palanca en la mano, las cerraduras (cofres, cajas, coches…) se abren antes.
     const pry = this.heldMelee(p).weapon === 'crowbar' && CROWBAR.kinds.includes(o.kind as LootKind) ? CROWBAR.search : 1;
@@ -2286,6 +2302,16 @@ export class World {
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
     const kind = o.kind as LootKind;
     p.searchLatch = true;
+    // Una cerradura con su llave: se abre (y la llave se queda puesta).
+    const key = LOCKS[kind]?.key;
+    if (key) {
+      if (p.bag) bagRemove(p.bag, key, 1);
+      this.syncBag(p);
+      this.objects.delete(this.idx(cx, cy, p.level));
+      this.flowTimer = 0;
+      this.events.push({ type: 'unlocked', playerId: p.id, cx, cy, l: p.level, kind });
+      return;
+    }
     // En una salida se abre una ventana con lo que hay y eliges qué coger.
     if (this.raid) {
       if (!o.searched) {

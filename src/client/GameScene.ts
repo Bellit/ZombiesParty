@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BUILD_ORDER, BUILDABLES, type GameOptions, GUNS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
+import { BUILD_ORDER, BUILDABLES, type GameOptions, GUNS, LOCKS, LOOT, MELEE, PICKUP_COLOR, RAID, RESOURCE_LABEL, STARTING_BUILDS, TICK } from '../sim/constants';
 import { buildTownMap, WallStyle } from '../sim/map';
 import {
   Tile,
@@ -58,7 +58,7 @@ import { type MeleeId, type Resource, type SavedDefense, type Supply, SUPPLY_ORD
 import { AMMO, AMMO_GUNS, ammoGun, GUN_ORDER } from '../sim/constants';
 import { stashTake } from './progress';
 import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin, TWO_HANDS } from './held';
-import { bagInfo, bagMaxWeight, bagRows, bagWeight } from '../sim/items';
+import { bagCount, bagInfo, bagMaxWeight, bagRows, bagWeight } from '../sim/items';
 import { SHIRT_COLORS } from '../sim/characters';
 
 /** Lo que se llevan los ladrones de un asalto: materiales, munición, comida y chatarra (no armas ni equipo). */
@@ -1533,6 +1533,15 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
+      case 'unlocked': {
+        if (e.playerId === this.localId) {
+          sound.play('found');
+          this.hud.toast(e.kind === 'armoryDoor' ? 'Has abierto la armería' : 'Has abierto la reja');
+        }
+        const s = this.scr(e.cx + 0.5, e.cy + 0.5, e.l);
+        this.emitters.dust.explode(10, s.x, s.y - 10);
+        break;
+      }
       case 'searched': {
         if (e.playerId === this.localId) sound.play('searched');
         // En una salida se abre la ventana con lo que hay dentro.
@@ -1986,7 +1995,8 @@ export class GameScene extends Phaser.Scene {
       const o = fenceOrigin();
       return { key: fenceKey(this.fenceMask(cx, cy, l)), ox: o.x, oy: o.y };
     }
-    const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy), WALL_FURNITURE.has(kind as LootKind) ? this.wallBehind(cx, cy, l) : undefined);
+    const gate = kind === 'cellBars' || kind === 'armoryDoor';
+    const prop = propLook(kind as LootKind, cx, cy, gate ? this.gateAxis(cx, cy, l) : this.vehicleAxis(cx, cy), WALL_FURNITURE.has(kind as LootKind) ? this.wallBehind(cx, cy, l) : undefined);
     if (prop) return prop;
     // Árboles de varias clases, según la casilla.
     const t = kind === 'tree' ? TREE_VARIANTS[treeVariant(cx, cy)] : CUBES[kind as LootKind]!;
@@ -2005,6 +2015,12 @@ export class GameScene extends Phaser.Scene {
     if (touching.length === 0) return undefined;
     const open = touching.find(([, dx, dy]) => !wall(cx - dx, cy - dy));
     return (open ?? touching[0])[0];
+  }
+
+  /** Rejas y puertas van a lo largo de su muro: true si el muro va en el eje x. */
+  private gateAxis(cx: number, cy: number, l: number): boolean {
+    const wall = (x: number, y: number) => this.world.inBounds(x, y) && this.world.tileAt(x, y, l) === Tile.Wall;
+    return wall(cx - 1, cy) || wall(cx + 1, cy) || !(wall(cx, cy - 1) || wall(cx, cy + 1));
   }
 
   /** Los vehículos se orientan según la carretera: true si va en el eje x del mundo. */
@@ -2592,8 +2608,10 @@ export class GameScene extends Phaser.Scene {
       const s = this.scr(cx + 0.5, cy + 0.5, l);
       const loud = this.world.raiding && (LOOT[o.kind as LootKind].noise ?? 0) >= 6 && !o.searched;
       const label = `${LOOT[o.kind as LootKind].label}${loud ? ' (hace ruido)' : ''}`;
+      const lock = LOCKS[o.kind as LootKind];
+      const hasKey = !!lock?.key && !!p.bag && bagCount(p.bag, lock.key) > 0;
       this.searchPrompt
-        .setText(this.world.isTrunk(target) ? `mantén E  abrir el maletero de ${label}` : ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
+        .setText(lock ? (hasKey ? `mantén E  abrir ${label} con la llave` : `${label}: cerrada con llave`) : this.world.isTrunk(target) ? `mantén E  abrir el maletero de ${label}` : ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
         .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
         .setVisible(true);
       return;

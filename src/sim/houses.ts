@@ -12,6 +12,7 @@ import type { LootKind } from './types';
  *   E  escritorio  Z  caja registradora       Y  mesa con bancos (cafetería)
  *   J  banco de iglesia                       L  altar             G  coche (garaje, taller)
  *   u  mueble cualquiera                      I  vitrina de medicinas
+ *   =  reja de celda (cerrada)  !  puerta de la armería (con llave)  g  armero  z  zombi encerrado
  * Los huecos de una casilla en un tabique son las puertas de dentro. En la escalera, el plano
  * de arriba tiene suelo donde llega (la casilla de encima del último escalón), y el hueco se
  * abre solo.
@@ -126,10 +127,23 @@ export const PLANS: Record<string, string[][]> = {
       '#...ZKK...#',
       '#.........#',
       'D.........#',
-      '###.####.##',
-      '#E..E#Q..H#',
+      '###.####!##',
+      '#E..E#g..g#',
       '#H...#Q..O#',
-      '###########',
+      '##.########',
+    ],
+  ],
+  // Calabozos, detrás de la comisaría (comparten su muro de atrás): un pasillo y tres celdas
+  // con rejas; dos cerradas con zombies dentro y la del medio abierta.
+  calabozo: [
+    [
+      '##.#######',
+      '#H......E#',
+      '#........#',
+      '#==#=.#==#',
+      '#z.#..#z.#',
+      '#..#BT#.z#',
+      '##########',
     ],
   ],
   // Supermercado: neveras al fondo, pasillos de estanterías y las cajas.
@@ -297,6 +311,9 @@ export const HOUSE_FURNITURE: Record<string, LootKind> = {
   X: 'machine',
   Q: 'metalCrate',
   E: 'desk',
+  '=': 'cellBars',
+  '!': 'armoryDoor',
+  g: 'gunRack',
   Z: 'register',
   Y: 'booth',
   J: 'pew',

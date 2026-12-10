@@ -86,9 +86,11 @@ export const QUEST_LABEL: Record<QuestId, string> = {
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';
-export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | PlanId | QuestId | `gun_${GunId}` | `melee_${MeleeId}`;
+/** Llaves que se guardan en el almacén hasta usarlas. */
+export type KeyId = 'armoryKey';
+export type ItemId = Resource | AmmoKind | ConsumableId | JunkId | BagId | ArmorId | PlanId | QuestId | KeyId | `gun_${GunId}` | `melee_${MeleeId}`;
 
-export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee' | 'plan' | 'quest';
+export type ItemKind = 'material' | 'ammo' | 'consumable' | 'junk' | 'bag' | 'armor' | 'gun' | 'melee' | 'plan' | 'quest' | 'key';
 
 export interface ItemDef {
   label: string;
@@ -190,6 +192,7 @@ export const WEIGHT: Record<ItemId, number> = {
   plan_revolver: 0.05, plan_smg: 0.05, plan_crossbow: 0.05, plan_crowbar: 0.05, plan_hammer: 0.05, plan_katana: 0.05,
   ...(Object.fromEntries(QUEST_IDS.map((q) => [q, q === 'q_cashbox' || q === 'q_radio' || q === 'q_toolbox' || q === 'q_payroll' || q === 'q_tent' ? 2 : q === 'q_truckbattery' ? 4 : 0.2])) as Record<QuestId, number>),
   jacket: 1.5, helmet: 1.2, vest: 4,
+  armoryKey: 0.05,
   gun_pistol: 1, gun_shotgun: 3, gun_rifle: 3.5, gun_revolver: 1.3, gun_smg: 2.5, gun_crossbow: 2.8,
   melee_bat: 1, melee_axe: 1.8, melee_machete: 0.8, melee_crowbar: 1.4, melee_hammer: 2, melee_katana: 1.1,
 };
@@ -270,6 +273,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   plan_hammer: { label: 'Plano: martillo', kind: 'plan', stack: 1 },
   plan_katana: { label: 'Plano: katana', kind: 'plan', stack: 1 },
   ...(Object.fromEntries(QUEST_IDS.map((q) => [q, { label: QUEST_LABEL[q], kind: 'quest', stack: 1 }])) as Record<QuestId, ItemDef>),
+  armoryKey: { label: 'Llave de la armería', kind: 'key', stack: 1 },
   jacket: { label: 'Chaqueta', kind: 'armor', stack: 1 },
   helmet: { label: 'Casco', kind: 'armor', stack: 1 },
   vest: { label: 'Chaleco', kind: 'armor', stack: 1 },
@@ -298,6 +302,7 @@ export const ITEM_COLOR: Record<ItemKind, number> = {
   gun: 0x3a3f47,
   melee: 0x9a6a3a,
   plan: 0x8fbaff,
+  key: 0xe8c860,
   quest: 0xf0a8e0,
 };
 

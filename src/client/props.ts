@@ -58,6 +58,9 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   pew: 18,
   altar: 28,
   dinerSign: 150,
+  cellBars: 30,
+  armoryDoor: 34,
+  gunRack: 30,
   ownCar: 22,
   ownVan: 30,
   ownTruck: 40,
@@ -700,6 +703,50 @@ function drawPew(g: G): void {
   P.prism(0.92, 0.28, 0.98, 0.64, 12, wood);
 }
 
+// ---------------------------------------------------------------- comisaría
+
+/** Una caja a lo largo de un eje: a va a lo largo (u si alongU), b a lo ancho. */
+function axisBox(P: IsoPainter, alongU: boolean, a0: number, a1: number, b0: number, b1: number, h: number, c: Colors, z0 = 0): void {
+  if (alongU) P.prism(a0, b0, a1, b1, h, c, z0);
+  else P.prism(b0, a0, b1, a1, h, c, z0);
+}
+
+/** Reja de celda: barrotes entre dos travesaños, con la cerradura en medio. */
+function drawCellBars(g: G, alongU: boolean): void {
+  const P = propPainter(g, PROP_H.cellBars!);
+  const iron = tones(0x4a4f58);
+  axisBox(P, alongU, 0, 1, 0.45, 0.55, 2, iron);
+  for (let a = 0.07; a < 1; a += 0.143) axisBox(P, alongU, a - 0.02, a + 0.02, 0.48, 0.52, 27, iron, 2);
+  axisBox(P, alongU, 0, 1, 0.45, 0.55, 2, iron, 28);
+  axisBox(P, alongU, 0.42, 0.58, 0.44, 0.56, 4, tones(0x6a6f78), 13); // cerradura
+}
+
+/** Puerta blindada de la armería: verde oliva, franjas de aviso, candado y luz roja. */
+function drawArmoryDoor(g: G, alongU: boolean): void {
+  const P = propPainter(g, PROP_H.armoryDoor!);
+  axisBox(P, alongU, 0, 1, 0.42, 0.58, 34, tones(0x4a5a4a));
+  axisBox(P, alongU, 0.08, 0.92, 0.4, 0.6, 30, tones(0x5e6e58), 2);
+  const face = (a0: number, a1: number, z0: number, z1: number, color: number) =>
+    alongU ? P.south(0.6, a0, a1, z0, z1, color) : P.east(0.6, a0, a1, z0, z1, color);
+  for (let k = 0; k < 6; k++) face(0.1 + k * 0.135, 0.17 + k * 0.135, 3, 7, k % 2 ? 0x2a2a2a : 0xe8c040);
+  face(0.4, 0.6, 22, 27, 0xd8d4c8); // placa
+  face(0.44, 0.56, 13, 18, 0xd4b06a); // candado
+  face(0.47, 0.53, 30, 32, 0xe84a3a); // luz
+}
+
+/** Armero: panel contra la pared con fusiles en pie sobre un zócalo. */
+function drawGunRack(g: G): void {
+  const P = propPainter(g, PROP_H.gunRack!);
+  P.shadow(0.1, 0.06, 0.9, 0.4, 0.2);
+  P.prism(0.1, 0.06, 0.9, 0.16, 30, tones(0x5a4a3a)); // panel
+  P.prism(0.1, 0.16, 0.9, 0.36, 4, tones(0x6a6f78)); // zócalo
+  for (const u of [0.22, 0.38, 0.54, 0.7]) {
+    P.prism(u - 0.035, 0.2, u + 0.035, 0.3, 7, tones(0x7a5432), 4); // culata
+    P.line([u, 0.24, 11], [u, 0.2, 27], 0x22252a, 2); // cañón
+  }
+  P.prism(0.1, 0.06, 0.9, 0.2, 1.5, tones(0x6a6f78), 22); // soporte de arriba
+}
+
 /** Altar: mesa de piedra con mantel blanco, velas y una cruz. */
 function drawAltar(g: G): void {
   const P = propPainter(g, PROP_H.altar!);
@@ -931,7 +978,7 @@ function hash(cx: number, cy: number): number {
  * en el eje u; si no se sabe, se decide por la casilla.
  */
 /** Muebles que van contra la pared: se giran y se pegan al muro que tengan detrás. */
-export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet', 'desk', 'register']);
+export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet', 'desk', 'register', 'gunRack']);
 
 /** Con orient, la versión pegada al muro de ese lado (0 N, 1 O, 2 S, 3 E). */
 export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean, orient?: Orient): PropLook | null {
@@ -997,7 +1044,11 @@ function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean):
     case 'pew':
     case 'altar':
     case 'dinerSign':
+    case 'gunRack':
       return look(kind, `prop_${kind}`);
+    case 'cellBars':
+    case 'armoryDoor':
+      return look(kind, `prop_${kind}_${dir ? 'u' : 'v'}`);
     case 'machine':
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
     case 'rubble':
@@ -1070,6 +1121,11 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('booth', 'prop_booth', drawBooth);
   sized('pew', 'prop_pew', drawPew);
   sized('altar', 'prop_altar', drawAltar);
+  sizedO('gunRack', 'prop_gunRack', drawGunRack);
+  for (const dir of [true, false]) {
+    sized('cellBars', `prop_cellBars_${dir ? 'u' : 'v'}`, (g) => drawCellBars(g, dir));
+    sized('armoryDoor', `prop_armoryDoor_${dir ? 'u' : 'v'}`, (g) => drawArmoryDoor(g, dir));
+  }
   {
     const sz = propSize(PROP_H.dinerSign!);
     make(scene, 'prop_dinerSign', sz.w, sz.h, drawDinerSign, true, true, signText);

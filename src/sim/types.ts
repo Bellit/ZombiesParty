@@ -100,6 +100,10 @@ export type LootKind =
   | 'pew'
   | 'altar'
   | 'dinerSign'
+  /** Comisaría del pueblo: reja de una celda (cerrada), puerta de la armería (con llave) y armero. */
+  | 'cellBars'
+  | 'armoryDoor'
+  | 'gunRack'
   /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */
   | 'ownCar'
   | 'ownVan'
@@ -334,6 +338,8 @@ export interface ZombieState {
   armored?: boolean;
   /** Chillón: segundos que le quedan cogiendo aire antes de aullar (0 = no está aullando). */
   scream?: number;
+  /** Encerrado en una celda de los calabozos: no sale hasta que se abra la reja. */
+  caged?: boolean;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
@@ -490,6 +496,7 @@ export type GameEvent =
   | { type: 'weaponBroken'; playerId: string; weapon: MeleeId }
   | { type: 'weaponsRepaired'; playerId: string }
   | { type: 'searched'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
+  | { type: 'unlocked'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }

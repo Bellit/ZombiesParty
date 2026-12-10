@@ -142,6 +142,17 @@ export const MELEE: Record<MeleeId, MeleeDef> = {
 /** Probabilidad de que un cofre tenga un arma que aún no tienes. */
 export const CHEST_WEAPON_CHANCE = 0.55;
 
+/**
+ * Cerraduras: la puerta de la armería de la comisaría del pueblo se abre con su llave (que se
+ * gasta); las rejas de las celdas, con la llave del calabozo (más adelante, la lleva el sheriff).
+ */
+export const LOCKS: Partial<Record<LootKind, { key: ItemId | null; closed: string }>> = {
+  armoryDoor: { key: 'armoryKey', closed: 'Cerrada: hace falta la llave de la armería' },
+  cellBars: { key: null, closed: 'La celda está cerrada con llave' },
+};
+/** La llave de la armería: sale muy de vez en cuando al rebuscar, en cualquier zona. */
+export const ARMORY_KEY_CHANCE = 0.0015;
+
 export const ZOMBIE = {
   hp: 50,
   hpPerWave: 0.08,
@@ -806,6 +817,20 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
   pew: { hp: 60, label: 'banco', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.9 }] },
   altar: { hp: 140, label: 'altar', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.5 }] },
   dinerSign: { hp: 600, label: 'cartel', drops: [{ kind: 'metal', min: 2, max: 3, chance: 1 }] },
+  // Cerraduras (LOCKS): se "rebuscan" para abrirlas, así no se rompen a golpes ni a tiros.
+  cellBars: { hp: 999, search: 1, label: 'reja de la celda', drops: [] },
+  armoryDoor: { hp: 999, search: 2, noise: 3, label: 'puerta de la armería', drops: [] },
+  gunRack: {
+    hp: 90,
+    search: 2.5,
+    noise: 3,
+    label: 'armero',
+    drops: [
+      { kind: 'ammo', min: 2, max: 3, chance: 1 },
+      { kind: 'shells', min: 1, max: 2, chance: 0.6 },
+      { kind: 'rifleAmmo', min: 1, max: 2, chance: 0.5 },
+    ],
+  },
   // Tus vehículos: el maletero se abre al momento (la vida de verdad la pone la salida).
   ownCar: { hp: 300, search: 0.3, label: 'tu coche', drops: [] },
   ownVan: { hp: 450, search: 0.3, label: 'tu furgoneta', drops: [] },
@@ -912,6 +937,11 @@ export const RESOURCE_LABEL: Record<PickupKind, string> = {
  * desmontar, ropa y mochilas. Se suma a los drops normales de cada objeto.
  */
 export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; max: number; chance: number }[]>> = {
+  gunRack: [
+    { item: 'vest', min: 1, max: 1, chance: 0.35 },
+    { item: 'helmet', min: 1, max: 1, chance: 0.35 },
+    { item: 'grenade', min: 1, max: 2, chance: 0.4 },
+  ],
   crate: [
     { item: 'food', min: 1, max: 1, chance: 0.25 },
     { item: 'bandage', min: 1, max: 1, chance: 0.15 },

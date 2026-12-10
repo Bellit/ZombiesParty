@@ -90,6 +90,8 @@ export interface MapDef {
   };
   /** Zonas a oscuras (sótanos): al entrar se ve como de noche, con la linterna. */
   dark?: (Rect & { floors?: number })[];
+  /** Zombies encerrados (en las celdas): aparecen al empezar la salida y no salen. */
+  caged?: Vec[];
   /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
   home?: HomeDef;
 }
@@ -113,6 +115,8 @@ interface Building {
   plan?: string[][];
   /** Valla alrededor de este rectángulo en vez del del edificio (casa con garaje). */
   fenceRect?: Rect;
+  /** false: paredes lisas, sin ventanas. */
+  windows?: boolean;
 }
 
 /** Edificio con plano: el rectángulo sale del tamaño del plano y las puertas, de las D. */
@@ -257,6 +261,8 @@ export function buildTownMap(): MapDef {
     planAt(18, 15, PLANS.cafeteria, WallStyle.Diner, 1, 'cafeteria'),
     // Comisaría (base B).
     planAt(51, 49, PLANS.comisaria, WallStyle.Police, 0, 'comisaria'),
+    // Detrás, los calabozos: sin ventanas y a oscuras; se entra por el despacho.
+    { ...planAt(51, 57, PLANS.calabozo, WallStyle.Police, 0, 'calabozos'), windows: false },
     planAt(48, 4, PLANS.super, WallStyle.Market, 0, 'super'),
     planAt(66, 25, PLANS.iglesia, WallStyle.Stone, 0, 'iglesia'),
     // Bloques de pisos (base C): el grande de tres plantas y, al este, dos más juntos.
@@ -580,7 +586,11 @@ export function buildTownMap(): MapDef {
     stairs,
     doors,
     places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1 })),
-    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney })),
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney, windows: b.windows })),
+    // Los calabozos de la comisaría, a oscuras (sin el muro que comparten con ella).
+    dark: [{ x0: 51, y0: 58, x1: 60, y1: 63 }],
+    // Zombies encerrados en las celdas (las z de los planos).
+    caged: buildings.flatMap((b) => (b.plan ? planCells(b.plan, b.r.x0, b.r.y0).filter((c) => c.ch === 'z').map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })) : [])),
     objects,
     bases,
     zombieSpawns,

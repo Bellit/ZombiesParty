@@ -38,6 +38,7 @@ const ICON: Record<ItemId, string> = {
   food: '🥫', fruit: '🍎', bandage: '🩹', adrenaline: '💉', grenade: '💣', stew: '🍲', egg: '🥚', feast: '🍗',
   toaster: '🍞', radio: '📻', sheets: '🛏', pipe: '🔧', battery: '🔋', cleaner: '🧴', oldClothes: '👕', tools: '🧰',
   fanny: '👝',
+  armoryKey: '🔑',
   sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
   hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',
@@ -98,6 +99,8 @@ function itemUse(id: ItemId): string {
     }
     case 'plan':
       return 'Plano de un arma: al volver, se aprende y se fabrica en la armería.';
+    case 'key':
+      return 'Abre la armería de la comisaría del pueblo. Se queda en la cerradura al abrirla.';
     case 'junk': {
       const parts = Object.entries(def.parts ?? {}).map(([r, n]) => `${n} ${ITEMS[r as Resource].label.toLowerCase()}`);
       return `Se desmonta en la base: ${parts.join(', ')}.`;
