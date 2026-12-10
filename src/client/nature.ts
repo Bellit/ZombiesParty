@@ -82,6 +82,49 @@ function shadowUnder(g: G, cx: number, ground: number, w: number, h: number): vo
   g.fillEllipse(cx + 2, ground, w * 0.7, h * 0.7);
 }
 
+/** Variantes de árbol: el cliente elige una por casilla. */
+export const TREE_VARIANTS = [
+  { key: 'obj_tree', fw: 56, h: 74 },
+  { key: 'obj_tree_tall', fw: 56, h: 104 },
+  { key: 'obj_pine', fw: 56, h: 100 },
+  { key: 'obj_birch', fw: 56, h: 86 },
+  { key: 'obj_oak', fw: 80, h: 84 },
+];
+
+/** Pino: pisos de ramas en triángulo, con picos abajo y luz a la izquierda. */
+function pine(g: G, rng: Rng, cx: number, ground: number, height: number): void {
+  const tiers = 5;
+  const top = ground - height;
+  for (let k = 0; k < tiers; k++) {
+    const t = k / (tiers - 1);
+    const yb = top + 40 + t * (height - 70);
+    const half = 14 + t * 24;
+    const yt = yb - 30 - (1 - t) * 6;
+    const tri = (dx: number, dy: number, grow: number, c: number) => {
+      g.fillStyle(c, 1);
+      g.fillTriangle(cx + dx, yt + dy - grow, cx - half + dx - grow, yb + dy + grow, cx + half + dx + grow, yb + dy + grow);
+    };
+    tri(0, 0, 2, OUTLINE);
+    tri(0, 0, 0, 0x1f5a34);
+    g.fillStyle(0x2c7142, 1);
+    g.fillTriangle(cx, yt + 2, cx - half + 2, yb - 1, cx + 2, yb - 1);
+    g.fillStyle(0x3d8a52, 1);
+    g.fillTriangle(cx - 1, yt + 6, cx - half * 0.6, yb - 4, cx - 3, yb - 6);
+    // Picos del borde de abajo.
+    for (let x = -half + 4; x < half - 2; x += 6) {
+      g.fillStyle(OUTLINE, 1);
+      g.fillTriangle(cx + x - 3, yb, cx + x + 3, yb, cx + x, yb + 5);
+      g.fillStyle(x < 0 ? 0x2c7142 : 0x1f5a34, 1);
+      g.fillTriangle(cx + x - 2, yb - 1, cx + x + 2, yb - 1, cx + x, yb + 3);
+    }
+    for (let i = 0; i < 10 + k * 3; i++) {
+      const x = cx + rng.int(-half + 6, half - 6);
+      const y = rng.int(yt + 10, yb - 3);
+      px(g, x, y, 2, 1, x < cx ? 0x4f9c62 : 0x174a2a);
+    }
+  }
+}
+
 export interface NatureSizes {
   tree: { key: string; fw: number; h: number };
   fruitTree: { key: string; fw: number; h: number };
@@ -114,6 +157,88 @@ export function generateNature(scene: Phaser.Scene, s: NatureSizes): void {
           { x: cx + 2, y: ground - 80, r: 22 },
         ],
         { dark: 0x2f6a30, base: 0x3f8538, light: 0x58a44a, shine: 0x7cc464 },
+      );
+    });
+  }
+
+  // Chopo: alto y estrecho.
+  {
+    const t = TREE_VARIANTS[1];
+    hi(t.key, t.fw, t.fw / 2 + t.h, (g) => {
+      const rng = new Rng(13);
+      const cx = (t.fw / 2) * HI;
+      const ground = (t.h + t.fw / 4) * HI;
+      shadowUnder(g, cx, ground, 56, 20);
+      trunk(g, rng, cx, ground, ground - 70, 12);
+      const clumps: { x: number; y: number; r: number }[] = [];
+      for (let k = 0; k < 7; k++) clumps.push({ x: cx + (k % 2 ? 9 : -9) + rng.int(-3, 3), y: ground - 70 - k * 20, r: 20 - Math.abs(k - 2) * 1.6 });
+      clumps.push({ x: cx, y: ground - 196, r: 11 });
+      foliage(g, rng, clumps, { dark: 0x2a6230, base: 0x3a7c38, light: 0x52984a, shine: 0x74b85e });
+    });
+  }
+  // Pino.
+  {
+    const t = TREE_VARIANTS[2];
+    hi(t.key, t.fw, t.fw / 2 + t.h, (g) => {
+      const rng = new Rng(17);
+      const cx = (t.fw / 2) * HI;
+      const ground = (t.h + t.fw / 4) * HI;
+      shadowUnder(g, cx, ground, 66, 22);
+      trunk(g, rng, cx, ground, ground - 40, 10);
+      pine(g, rng, cx, ground - 20, 176);
+    });
+  }
+  // Abedul: tronco blanco con manchas negras y hojas claras.
+  {
+    const t = TREE_VARIANTS[3];
+    hi(t.key, t.fw, t.fw / 2 + t.h, (g) => {
+      const rng = new Rng(19);
+      const cx = (t.fw / 2) * HI;
+      const ground = (t.h + t.fw / 4) * HI;
+      shadowUnder(g, cx, ground, 60, 20);
+      for (let y = ground - 110; y <= ground; y++) {
+        px(g, cx - 7, y, 14, 1, OUTLINE);
+        px(g, cx - 5, y, 10, 1, 0xeeeae0);
+        px(g, cx + 2, y, 3, 1, 0xc8c4ba);
+      }
+      for (let i = 0; i < 12; i++) px(g, cx - 5 + rng.int(0, 6), rng.int(ground - 106, ground - 4), rng.int(2, 5), 2, 0x2a2a2a);
+      foliage(
+        g,
+        rng,
+        [
+          { x: cx - 18, y: ground - 100, r: 18 },
+          { x: cx + 18, y: ground - 106, r: 18 },
+          { x: cx - 4, y: ground - 128, r: 20 },
+          { x: cx + 6, y: ground - 150, r: 15 },
+          { x: cx - 22, y: ground - 126, r: 12 },
+        ],
+        { dark: 0x5a8a2e, base: 0x74a83a, light: 0x92c450, shine: 0xc0e07a },
+      );
+    });
+  }
+  // Roble: copa ancha y baja, tronco grueso.
+  {
+    const t = TREE_VARIANTS[4];
+    hi(t.key, t.fw, t.fw / 2 + t.h, (g) => {
+      const rng = new Rng(29);
+      const cx = (t.fw / 2) * HI;
+      const ground = (t.h + t.fw / 4) * HI;
+      shadowUnder(g, cx, ground, 120, 36);
+      trunk(g, rng, cx, ground, ground - 70, 20);
+      foliage(
+        g,
+        rng,
+        [
+          { x: cx - 44, y: ground - 92, r: 24 },
+          { x: cx + 44, y: ground - 94, r: 24 },
+          { x: cx - 22, y: ground - 120, r: 30 },
+          { x: cx + 22, y: ground - 124, r: 30 },
+          { x: cx, y: ground - 148, r: 24 },
+          { x: cx - 2, y: ground - 92, r: 26 },
+          { x: cx - 50, y: ground - 116, r: 16 },
+          { x: cx + 52, y: ground - 118, r: 16 },
+        ],
+        { dark: 0x2c5e28, base: 0x3c7832, light: 0x529444, shine: 0x78b45c },
       );
     });
   }

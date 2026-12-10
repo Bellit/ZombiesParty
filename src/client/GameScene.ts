@@ -23,6 +23,15 @@ import { type Hud, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures } from './textures';
 import { GroundLayer, GROUND } from './ground';
+import { TREE_VARIANTS } from './nature';
+
+/** Clase de árbol de una casilla: casi la mitad el de siempre, el resto repartido. */
+function treeVariant(cx: number, cy: number): number {
+  let h = (cx * 73856093) ^ (cy * 19349663);
+  h = Math.imul(h ^ (h >>> 13), 0x5bd1e995);
+  const r = ((h ^ (h >>> 15)) >>> 0) % 100;
+  return r < 40 ? 0 : r < 55 ? 1 : r < 72 ? 2 : r < 86 ? 3 : 4;
+}
 import { PROP_H, propLook } from './props';
 import { VEHICLES } from '../sim/constants';
 import { Face, type FaceId, ruinKey, WALL_H, wallKey, wallOrigin } from './walls';
@@ -211,6 +220,7 @@ export class GameScene extends Phaser.Scene {
     this.createZones();
     this.createWalls();
     this.roofs = new Roofs(this, this.world.map);
+    this.computeFrontDepth();
     this.syncObjects();
 
     this.bars = this.add.graphics().setDepth(FX_DEPTH + 2);
@@ -414,7 +424,41 @@ export class GameScene extends Phaser.Scene {
   }
 
   private dep(x: number, y: number, l: number): number {
-    return l * LV + depthOf(x, y);
+    const d = l * LV + depthOf(x, y);
+    if (l !== 0 || !this.frontDepth) return d;
+    const W = this.world.width;
+    const cx = Math.floor(x);
+    const cy = Math.floor(y);
+    if (cx < 0 || cy < 0 || cx >= W || cy >= this.world.height) return d;
+    const f = this.frontDepth[cy * W + cx];
+    // Delante de un edificio: por encima de su tejado (sin perder el orden entre lo de delante).
+    return f > d ? f + depthOf(x, y) * 0.001 : d;
+  }
+
+  /**
+   * Profundidad mínima de lo que está delante de un edificio (al sur o al este de él, cerca):
+   * el tejado es una sola pieza con la profundidad de su esquina sur, y sin esto tapaba los
+   * árboles, vallas y personajes que tiene delante.
+   */
+  private frontDepth: Float32Array | null = null;
+
+  private computeFrontDepth(): void {
+    const W = this.world.width;
+    const H = this.world.height;
+    const out = new Float32Array(W * H);
+    const R = 8;
+    for (const b of this.world.map.buildings) {
+      const { x0, y0, x1, y1 } = b.r;
+      const roof = (b.floors - 1) * LV + depthOf(x1 + 1, y1 + 1) + 6;
+      for (let y = y0; y <= Math.min(H - 1, y1 + R); y++) {
+        for (let x = x0; x <= Math.min(W - 1, x1 + R); x++) {
+          if (x <= x1 && y <= y1) continue;
+          const i = y * W + x;
+          if (roof > out[i]) out[i] = roof;
+        }
+      }
+    }
+    this.frontDepth = out;
   }
 
   /** Se ve lo de tu planta y lo de abajo (lo de abajo lo tapan los suelos donde toca). */
@@ -513,7 +557,7 @@ export class GameScene extends Phaser.Scene {
     this.lampLights = [];
     for (const l of this.world.map.lamps) {
       const s = toScreen(l.x + 0.5, l.y + 0.5);
-      this.add.image(s.x, s.y + 2, 'lamp').setOrigin(0.3, 1).setDepth(depthOf(l.x + 0.5, l.y + 0.5));
+      this.add.image(s.x, s.y + 2, 'lamp').setOrigin(0.3, 1).setDepth(this.dep(l.x + 0.5, l.y + 0.5, 0));
       this.lampGlows.push(
         this.add.image(s.x + 10, s.y - 58, 'lamp_glow').setDepth(FX_DEPTH + 11).setAlpha(0).setBlendMode(Phaser.BlendModes.ADD),
       );
@@ -1148,6 +1192,8 @@ export class GameScene extends Phaser.Scene {
     if (own && (this.progress.garage.wrecked.includes(own) || (this.progress.stash.items.fuel ?? 0) < OWN_VEHICLES[own].fuel)) own = null;
     if (own) stashTake(this.progress.stash, 'fuel', OWN_VEHICLES[own].fuel);
     this.world.startRaid(options, this.progress.story[zone] ?? 0, zone, this.rescueFor(zone), own);
+    // Los planos que ya tienes no vuelven a salir.
+    for (const k of this.progress.stash.blueprints) this.world.unlocked.add(k);
     this.unlockedBefore = unlockedKeys(this.progress);
     const p = this.world.addPlayer(this.localId, loadoutOf(this.progress));
     if (kit) this.world.equipRaid(p, kit);
@@ -1903,7 +1949,8 @@ export class GameScene extends Phaser.Scene {
     }
     const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy));
     if (prop) return prop;
-    const t = CUBES[kind as LootKind]!;
+    // Árboles de varias clases, según la casilla.
+    const t = kind === 'tree' ? TREE_VARIANTS[treeVariant(cx, cy)] : CUBES[kind as LootKind]!;
     const o = cubeOrigin(t);
     return { key: t.key, ox: o.x, oy: o.y };
   }
@@ -1938,7 +1985,7 @@ export class GameScene extends Phaser.Scene {
 
   private objectHeight(kind: ObjectKind): number {
     if (kind in BUILDABLES) return DEFENSE_H[kind as BuildKind];
-    return PROP_H[kind as LootKind] ?? CUBES[kind as LootKind]?.h ?? 20;
+    return PROP_H[kind as LootKind] ?? (kind === 'tree' ? 100 : CUBES[kind as LootKind]?.h) ?? 20;
   }
 
   private makeActor(texture: string, withGun: boolean): ActorView {

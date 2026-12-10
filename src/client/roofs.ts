@@ -79,7 +79,8 @@ export class Roofs {
       const inside = px > r.x0 - 0.3 && px < r.x1 + 1.3 && py > r.y0 - 0.3 && py < r.y1 + 1.3;
       const atDoor = level === 0 && r.doors.some((d) => Math.hypot(d.x + 0.5 - px, d.y + 0.5 - py) < 2.5);
       // Detrás del edificio: el jugador queda tapado por el tejado.
-      const behind = !inside && playerDepth < r.g.depth && px > r.x0 - 3 && py > r.y0 - 3 && px < r.x1 + 2 && py < r.y1 + 2;
+      // (Delante ya se pinta por encima del tejado: solo cuenta estar al norte o al oeste.)
+      const behind = !inside && playerDepth < r.g.depth && (px < r.x0 || py < r.y0) && px > r.x0 - 3 && py > r.y0 - 3 && px < r.x1 + 2 && py < r.y1 + 2;
       const target = inside || atDoor ? 0 : behind ? 0.45 : 1;
       const a = r.g.alpha + (target - r.g.alpha) * Math.min(1, dt * 10);
       r.g.setAlpha(a);

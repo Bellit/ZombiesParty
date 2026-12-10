@@ -121,6 +121,8 @@ export interface CellObject {
   contents?: ItemStack[];
   /** Torretas y trampas cargadas por la mecánica: cuánto más caben (1,5 = +50 %). */
   boost?: number;
+  /** En una salida: solo de adorno, no se puede rebuscar (al azar, para que no todo tenga algo). */
+  decor?: boolean;
 }
 
 /** Bits de conexión con las casillas vecinas (para muros que se unen). */

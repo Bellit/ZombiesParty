@@ -484,11 +484,20 @@ export const BLUEPRINTS: Partial<Record<BuildKind, { minWave: number }>> = {
   turret: { minWave: 6 },
 };
 export const STARTING_BUILDS: BuildKind[] = ['barricade'];
+/**
+ * En las salidas, parte de los muebles y vehículos son solo de adorno (no se pueden rebuscar):
+ * probabilidad de cada uno. Cofres, cajas y botiquines siempre se pueden.
+ */
+export const DECOR = {
+  chance: 0.3,
+  kinds: ['furniture', 'wardrobe', 'sofa', 'tv', 'shelf', 'machine', 'hospitalBed', 'car', 'bus', 'truck', 'van', 'patrol', 'ambulance', 'moto'] as LootKind[],
+};
+
 export const BLUEPRINT_DROP = {
-  /** Probabilidad al romper un objeto... */
-  chance: 0.06,
-  /** ...que sube con cada objeto roto sin que salga plano. */
-  pityStep: 0.035,
+  /** Probabilidad al rebuscar un objeto (romperlo nunca da planos)... */
+  chance: 0.01,
+  /** ...que sube un poco con cada rebusca sin que salga plano. */
+  pityStep: 0.004,
 };
 
 export interface Drop {

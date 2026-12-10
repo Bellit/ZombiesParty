@@ -16,6 +16,7 @@ import {
   NOISE,
   ZOMBIE,
   BLUEPRINT_DROP,
+  DECOR,
   BLUEPRINTS,
   STARTING_BUILDS,
   FIRE_TRAP,
@@ -294,6 +295,21 @@ export class World {
     this.events.push({ type: 'prepStarted', wave: 0 });
     this.setupMissions(storyStep, entry, rescue);
     this.setupEvent(entry);
+    this.markDecor();
+  }
+
+  /** Parte de los muebles y vehículos se quedan de adorno (salvo los de las misiones y el tuyo). */
+  private markDecor(): void {
+    const keep = new Set<number>();
+    for (const ms of this.missions) {
+      if (ms.cell !== null) keep.add(ms.cell);
+      if (ms.clue !== null) keep.add(ms.clue);
+    }
+    if (this.own) keep.add(this.own.cell);
+    for (const [i, o] of this.objects) {
+      if (o.built || keep.has(i) || !DECOR.kinds.includes(o.kind as LootKind)) continue;
+      if (this.rng.next() < DECOR.chance) o.decor = true;
+    }
   }
 
   // ---------------------------------------------------------------- misiones
@@ -365,7 +381,7 @@ export class World {
     if (def.kind === 'fetch') {
       // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
       const options = [...this.objects.entries()].filter(
-        ([i, o]) => !used.has(i) && !o.built && !o.searched && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def) &&
+        ([i, o]) => !used.has(i) && !o.built && !o.searched && !o.decor && LOOT[o.kind as LootKind].search !== undefined && this.inPlace(i, def) &&
           (!def.in || def.in.includes(o.kind as LootKind)) &&
           (def.level === undefined || this.cellOf(i)[2] === def.level),
       );
@@ -2211,7 +2227,7 @@ export class World {
         if (!this.inBounds(cx, cy)) continue;
         const i = this.idx(cx, cy, p.level);
         const o = this.objects.get(i);
-        if (!o || o.built || !LOOT[o.kind as LootKind].search) continue;
+        if (!o || o.built || o.decor || !LOOT[o.kind as LootKind].search) continue;
         // En una salida, lo rebuscado se puede volver a abrir mientras quede algo dentro.
         if (o.searched && !(o.contents && o.contents.length > 0) && !this.isTrunk(i)) continue;
         const d = this.distToCell(cx, cy, p.level, p.x, p.y);
@@ -2283,6 +2299,8 @@ export class World {
       if (!o.searched) {
         o.contents = this.rollContents(kind, p);
         this.gainXp(p, kind === 'metalCrate' ? XP.metalCrate : XP.search);
+        // Los planos solo salen al rebuscar (nunca al romper), y muy de vez en cuando.
+        this.maybeDropBlueprint((p.x + cx + 0.5) / 2, (p.y + cy + 0.5) / 2, p.level);
         this.missionSearch(p, this.idx(cx, cy, p.level), o);
       }
       o.searched = true;
@@ -2296,6 +2314,7 @@ export class World {
     const x = (p.x + cx + 0.5) / 2;
     const y = (p.y + cy + 0.5) / 2;
     this.dropLoot(kind, x, y, p.level);
+    this.maybeDropBlueprint(x, y, p.level);
     if (kind === 'chest') this.maybeDropWeapon(p, x, y);
   }
 
@@ -2328,7 +2347,6 @@ export class World {
         this.dropItem({ id, n: this.rng.int(d.min, d.max), dur: fullDur(id, (m) => MELEE[m].durability) }, x, y, l);
       }
     }
-    this.maybeDropBlueprint(x, y, l);
   }
 
   private aimDir(p: PlayerState): { dx: number; dy: number } {
