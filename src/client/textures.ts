@@ -1,12 +1,13 @@
 import Phaser from 'phaser';
-import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
 import { generateDefenseTextures } from './defenses';
 import { generateProps } from './props';
 import { generateZombieTextures } from './zombies';
 import { generateWalls } from './walls';
-import { make, OUTLINE, px, shade, type G } from './pixel';
+import { make, makeHi, OUTLINE, px, type G } from './pixel';
 import { generateItemIcons } from './item-icons';
+import { generateGround } from './ground';
+import { generateNature } from './nature';
 
 /**
  * Gráficos provisionales generados por código. Cada clave de textura se
@@ -37,20 +38,6 @@ function diamondOutline(g: G, ox: number, oy: number, w: number, color: number, 
   }
 }
 
-function inDiamond(x: number, y: number, w: number, margin = 2): boolean {
-  const h = w / 2;
-  return Math.abs(x - w / 2) / (w / 2 - margin) + Math.abs(y - h / 2) / (h / 2 - margin / 2) <= 1;
-}
-
-function speckle(g: G, rng: Rng, w: number, count: number, colors: number[], size = 1): void {
-  for (let i = 0; i < count; i++) {
-    const x = rng.int(0, w - 1);
-    const y = rng.int(0, w / 2 - 1);
-    if (!inDiamond(x, y, w)) continue;
-    px(g, x, y, size, 1, rng.pick(colors));
-  }
-}
-
 export interface CubeTexture {
   key: string;
   fw: number;
@@ -73,81 +60,11 @@ export const CUBES: Partial<Record<LootKind, CubeTexture>> = {
   fence: { key: 'obj_fence_0', fw: 64, h: 22 },
 };
 
-export const GROUND_KEYS = {
-  grass: ['tile_grass0', 'tile_grass1', 'tile_grass2'],
-  road: 'tile_road',
-  roadLineX: 'tile_road_line_x',
-  roadLineY: 'tile_road_line_y',
-  sidewalk: 'tile_sidewalk',
-  floor: 'tile_floor',
-  asphalt: 'tile_asphalt',
-  dirt: 'tile_dirt',
-  field: 'tile_field',
-};
-
 export function generateTextures(scene: Phaser.Scene): void {
-  const rng = new Rng(42);
   const T = 64;
 
-  // ---- Suelo
-  const grassCols = [0x5d9e4a, 0x5a9a47, 0x62a44e];
-  grassCols.forEach((base, i) =>
-    make(scene, GROUND_KEYS.grass[i], T, T / 2, (g) => {
-      diamond(g, 0, 0, T, base);
-      speckle(g, rng, T, 90, [shade(base, 1.15), shade(base, 0.85), shade(base, 0.92)]);
-      speckle(g, rng, T, 6, [0xe8d86a, 0xf0f0e0, 0xd97a9a]);
-    }),
-  );
-  make(scene, GROUND_KEYS.road, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x4b4f5c);
-    speckle(g, rng, T, 70, [0x555a68, 0x434753, 0x3e414c]);
-  });
-  // Línea discontinua amarilla en el centro, siguiendo la dirección de la carretera.
-  make(scene, GROUND_KEYS.roadLineX, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x4b4f5c);
-    speckle(g, rng, T, 70, [0x555a68, 0x434753]);
-    for (let i = 0; i < 8; i++) px(g, 22 + i * 2, 11 + i, 2, 1, 0xe6c84a);
-  });
-  make(scene, GROUND_KEYS.roadLineY, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x4b4f5c);
-    speckle(g, rng, T, 70, [0x555a68, 0x434753]);
-    for (let i = 0; i < 8; i++) px(g, 40 - i * 2, 11 + i, 2, 1, 0xe6c84a);
-  });
-  make(scene, GROUND_KEYS.sidewalk, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x9a978e);
-    speckle(g, rng, T, 40, [0xa8a59b, 0x8c8980]);
-    for (let x = 4; x < T - 4; x += 2) if (inDiamond(x, 16, T)) px(g, x, 16, 1, 1, 0x7d7a72);
-  });
-  make(scene, GROUND_KEYS.floor, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x9c6b43);
-    // Tablones en diagonal.
-    for (let y = 0; y < T / 2; y++) {
-      for (let x = 0; x < T; x++) {
-        if (!inDiamond(x, y, T, 1)) continue;
-        if ((x + 2 * y) % 12 === 0) px(g, x, y, 1, 1, 0x7e5433);
-      }
-    }
-    speckle(g, rng, T, 30, [0xa87650, 0x8f6140]);
-  });
-  make(scene, GROUND_KEYS.asphalt, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x5b5e66);
-    speckle(g, rng, T, 60, [0x666a73, 0x50535b, 0x3d3f45]);
-  });
-  make(scene, GROUND_KEYS.dirt, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x9a7a52);
-    speckle(g, rng, T, 70, [0xa88a60, 0x8a6a44, 0x7e6240]);
-  });
-  // Surcos en diagonal, de norte a sur.
-  make(scene, GROUND_KEYS.field, T, T / 2, (g) => {
-    diamond(g, 0, 0, T, 0x6e5034);
-    for (let y = 0; y < T / 2; y++) {
-      for (let x = 0; x < T; x++) {
-        if (!inDiamond(x, y, T, 1)) continue;
-        if ((x - 2 * y + 64) % 8 < 2) px(g, x, y, 1, 1, 0x553c26);
-      }
-    }
-    speckle(g, rng, T, 20, [0x7e5c3c, 0x5a7a3a]);
-  });
+  // ---- Suelo: en ground.ts, a doble resolución.
+  generateGround(scene);
   make(scene, 'tile_zone', T, T / 2, (g) => {
     diamondOutline(g, 0, 0, T, 0xffffff);
   });
@@ -156,87 +73,8 @@ export function generateTextures(scene: Phaser.Scene): void {
     diamondOutline(g, 0, 0, T, 0xffffff);
   });
 
-  // ---- Naturaleza
-  {
-    const { fw, h } = CUBES.tree!;
-    make(scene, CUBES.tree!.key, fw, fw / 2 + h, (g) => {
-      const cx = fw / 2;
-      const ground = h + fw / 4; // centro de la casilla
-      g.fillStyle(0x000000, 0.25);
-      g.fillEllipse(cx, ground, 40, 14);
-      px(g, cx - 5, ground - 30, 10, 31, OUTLINE);
-      px(g, cx - 4, ground - 30, 8, 30, 0x7a5232);
-      px(g, cx - 4, ground - 30, 3, 30, 0x936540);
-      const blob = (x: number, y: number, rx: number, ry: number, c: number) => {
-        g.fillStyle(OUTLINE, 1);
-        g.fillEllipse(x, y, rx * 2 + 2, ry * 2 + 2);
-        g.fillStyle(c, 1);
-        g.fillEllipse(x, y, rx * 2, ry * 2);
-      };
-      blob(cx - 11, ground - 40, 14, 12, 0x3f7f3a);
-      blob(cx + 11, ground - 42, 14, 12, 0x3a7535);
-      blob(cx, ground - 56, 18, 15, 0x4b9444);
-      g.fillStyle(0x6cb85e, 1);
-      g.fillEllipse(cx - 5, ground - 62, 14, 8);
-      g.fillEllipse(cx - 15, ground - 44, 8, 5);
-    });
-  }
-  // Árbol frutal: más bajo y redondo, con manzanas rojas.
-  {
-    const { fw, h } = CUBES.fruitTree!;
-    make(scene, CUBES.fruitTree!.key, fw, fw / 2 + h, (g) => {
-      const cx = fw / 2;
-      const ground = h + fw / 4;
-      g.fillStyle(0x000000, 0.25);
-      g.fillEllipse(cx, ground, 38, 13);
-      px(g, cx - 4, ground - 22, 8, 23, OUTLINE);
-      px(g, cx - 3, ground - 22, 6, 22, 0x7a5232);
-      px(g, cx - 3, ground - 22, 2, 22, 0x936540);
-      const blob = (x: number, y: number, rx: number, ry: number, c: number) => {
-        g.fillStyle(OUTLINE, 1);
-        g.fillEllipse(x, y, rx * 2 + 2, ry * 2 + 2);
-        g.fillStyle(c, 1);
-        g.fillEllipse(x, y, rx * 2, ry * 2);
-      };
-      blob(cx - 9, ground - 32, 13, 10, 0x4f8f3a);
-      blob(cx + 9, ground - 33, 13, 10, 0x4a8a35);
-      blob(cx, ground - 44, 16, 12, 0x5aa044);
-      g.fillStyle(0x7cc86a, 1);
-      g.fillEllipse(cx - 5, ground - 50, 12, 6);
-      for (const [x, y] of [[-12, -30], [6, -28], [-3, -40], [11, -38], [-9, -46], [4, -50], [15, -31]]) {
-        px(g, cx + x - 1, ground + y - 1, 4, 4, OUTLINE);
-        px(g, cx + x, ground + y, 2, 2, 0xd9483b);
-      }
-    });
-  }
-  {
-    const { fw, h } = CUBES.bush!;
-    make(scene, CUBES.bush!.key, fw, fw / 2 + h, (g) => {
-      const cx = fw / 2;
-      const ground = h + fw / 4;
-      g.fillStyle(OUTLINE, 1);
-      g.fillEllipse(cx, ground - 7, 34, 20);
-      g.fillStyle(0x3f7f3a, 1);
-      g.fillEllipse(cx, ground - 7, 32, 18);
-      g.fillStyle(0x56a04c, 1);
-      g.fillEllipse(cx - 4, ground - 11, 18, 9);
-      px(g, cx + 6, ground - 12, 2, 2, 0xd97a9a);
-      px(g, cx - 9, ground - 6, 2, 2, 0xe8d86a);
-    });
-  }
-
-  // Restos de lo saqueado (marca en el suelo de que ya no queda nada).
-  make(scene, 'rubble', 40, 20, (g) => {
-    for (let i = 0; i < 9; i++) px(g, rng.int(8, 30), rng.int(5, 14), rng.int(2, 4), rng.int(1, 3), rng.pick([0x6f6a5e, 0x8a8374, 0x5a5448]));
-  });
-  make(scene, 'stump', 24, 16, (g) => {
-    g.fillStyle(OUTLINE, 1);
-    g.fillEllipse(12, 10, 16, 8);
-    px(g, 5, 4, 14, 7, OUTLINE);
-    px(g, 6, 5, 12, 6, 0x7a5232);
-    g.fillStyle(0xb98a52, 1);
-    g.fillEllipse(12, 5, 12, 5);
-  });
+  // ---- Naturaleza: en nature.ts, a doble resolución.
+  generateNature(scene, { tree: CUBES.tree!, fruitTree: CUBES.fruitTree!, bush: CUBES.bush! });
 
   // ---- Personajes: en players.ts, según el aspecto de cada uno.
   make(scene, 'gun_shotgun', 22, 7, (g) => {
@@ -356,11 +194,11 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 2, 2, 6, 1, 0x8a909c);
     px(g, 3, 4, 3, 2, OUTLINE);
   });
-  make(scene, 'shadow', 26, 10, (g) => {
+  makeHi(scene, 'shadow', 26, 10, (g) => {
     g.fillStyle(0x000000, 0.3);
     g.fillEllipse(13, 5, 24, 9);
   });
-  make(scene, 'splat', 30, 14, (g) => {
+  makeHi(scene, 'splat', 30, 14, (g) => {
     g.fillStyle(0x3f6b2a, 0.75);
     g.fillEllipse(15, 7, 24, 10);
     g.fillStyle(0x2f5320, 0.8);
@@ -487,7 +325,7 @@ export function generateTextures(scene: Phaser.Scene): void {
   generateWalls(scene);
 
   // Farola: poste fino con brazo y luminaria; y el brillo de la bombilla de noche.
-  make(scene, 'lamp', 22, 70, (g) => {
+  makeHi(scene, 'lamp', 22, 70, (g) => {
     px(g, 3, 66, 8, 4, OUTLINE);
     px(g, 4, 66, 6, 3, 0x4a4f58);
     px(g, 5, 8, 4, 60, OUTLINE);
@@ -499,7 +337,7 @@ export function generateTextures(scene: Phaser.Scene): void {
     px(g, 14, 8, 6, 2, 0x3a3f47);
     px(g, 14, 10, 6, 1, 0xfff1b0);
   });
-  make(scene, 'lamp_glow', 24, 16, (g) => {
+  makeHi(scene, 'lamp_glow', 24, 16, (g) => {
     g.fillStyle(0xffe9a0, 0.35);
     g.fillEllipse(12, 8, 24, 16);
     g.fillStyle(0xfff6d0, 0.8);

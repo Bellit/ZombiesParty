@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { BUILDABLES } from '../sim/constants';
 import { Conn, type BuildKind } from '../sim/types';
 import { IsoPainter as Painter, type Colors } from './iso-paint';
-import { make, OUTLINE, px, type G } from './pixel';
+import { makeHi as make, OUTLINE, px, type G } from './pixel';
 
 /**
  * Gráficos provisionales de las defensas construidas. Todas usan una textura

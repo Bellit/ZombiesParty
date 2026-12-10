@@ -41,14 +41,24 @@ const HI_KEYS = new Set<string>();
  * siempre (se amplía ×2; los detalles finos van en medios píxeles: dot). Sin legacy, el
  * dibujo ya viene en coordenadas dobles. w y h son el tamaño de siempre.
  */
-export function makeHi(scene: Phaser.Scene, key: string, w: number, h: number, draw: (g: G) => void, legacy = true): void {
+export function makeHi(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  draw: (g: G) => void,
+  legacy = true,
+  finish = true,
+  post?: (ctx: CanvasRenderingContext2D, w: number, h: number) => void,
+): void {
   const g = scene.add.graphics();
   if (legacy) g.setScale(HI);
   draw(g);
   g.generateTexture(key, w * HI, h * HI);
   g.destroy();
   const tex = scene.textures.get(key) as Phaser.Textures.CanvasTexture;
-  if (tex.getContext) {
+  if (post && tex.getContext) post(tex.getContext(), w * HI, h * HI);
+  if (finish && tex.getContext) {
     refine(tex.getContext(), w * HI, h * HI);
     tex.refresh();
   }
@@ -129,4 +139,40 @@ export function refine(ctx: CanvasRenderingContext2D, w: number, h: number): voi
     }
   }
   ctx.putImageData(img, 0, 0);
+}
+
+/**
+ * Las imágenes con una textura a doble resolución se muestran a la mitad, sin tener que
+ * acordarse en cada sitio: al poner la textura se ajusta la escala, y setScale cuenta desde
+ * el tamaño de siempre (setScale(1) = tamaño normal).
+ */
+export function installHiScale(): void {
+  type Hi = Phaser.GameObjects.Image & { _hk?: number };
+  for (const Cls of [Phaser.GameObjects.Image, Phaser.GameObjects.Sprite]) {
+    const proto = Cls.prototype as unknown as {
+      setFrame: (this: Hi, ...a: unknown[]) => Hi;
+      setScale: (this: Hi, x?: number, y?: number) => Hi;
+    };
+    const setFrame = proto.setFrame;
+    proto.setFrame = function (this: Hi, ...a: unknown[]) {
+      const r = setFrame.apply(this, a);
+      const k = this.texture && HI_KEYS.has(this.texture.key) ? 1 / HI : 1;
+      const old = this._hk ?? 1;
+      if (k !== old) {
+        this._hk = k;
+        this.scaleX = (this.scaleX / old) * k;
+        this.scaleY = (this.scaleY / old) * k;
+      }
+      return r;
+    };
+    const setScale = proto.setScale;
+    proto.setScale = function (this: Hi, x = 1, y = x) {
+      const k = this._hk ?? 1;
+      return setScale.call(this, x * k, y * k);
+    };
+  }
+}
+
+export function isHi(key: string): boolean {
+  return HI_KEYS.has(key);
 }

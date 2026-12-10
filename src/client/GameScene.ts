@@ -21,7 +21,8 @@ import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
 import { type Hud, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
-import { CUBES, cubeOrigin, generateTextures, GROUND_KEYS } from './textures';
+import { CUBES, cubeOrigin, generateTextures } from './textures';
+import { GroundLayer, GROUND } from './ground';
 import { PROP_H, propLook } from './props';
 import { VEHICLES } from '../sim/constants';
 import { Face, type FaceId, ruinKey, WALL_H, wallKey, wallOrigin } from './walls';
@@ -29,7 +30,7 @@ import { Minimap } from './minimap';
 import { LEVEL_DEPTH, Roofs } from './roofs';
 import { ZOMBIE_SCALE, zombieKey } from './zombies';
 import { lookPreview, type PlayerKeys, playerTextures } from './players';
-import { HI, hiFilter } from './pixel';
+import { hiFilter } from './pixel';
 import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, validOptions } from './progress';
@@ -143,7 +144,7 @@ export class GameScene extends Phaser.Scene {
   private searchPrompt!: Phaser.GameObjects.Text;
   private wallImages: { img: Phaser.GameObjects.Image; l: number }[] = [];
   /** Suelos de las plantas de arriba (índice = planta) y escaleras dibujadas. */
-  private slabs: Phaser.GameObjects.RenderTexture[] = [];
+  private slabs: Phaser.GameObjects.Container[] = [];
   private stairGfx: { g: Phaser.GameObjects.Graphics; l: number }[] = [];
   /** Opacidad de cada planta: las de encima de la tuya se ocultan cuando estás dentro del bloque. */
   private levelAlpha: number[] = [];
@@ -425,63 +426,53 @@ export class GameScene extends Phaser.Scene {
 
   private drawGround(): void {
     const { width: W, height: H } = this.world;
-    const ox = -H * (TILE_W / 2);
-    const rt = this.add
-      .renderTexture(ox, 0, (W + H) * (TILE_W / 2), (W + H) * (TILE_H / 2))
-      .setOrigin(0)
-      .setDepth(-1000);
-    rt.beginDraw();
+    const ground = new GroundLayer(this, -1000);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const s = toScreen(x, y);
-        rt.batchDrawFrame(this.groundKey(x, y), undefined, s.x - TILE_W / 2 - ox, s.y);
+        ground.put(s.x, s.y, this.groundKey(x, y));
       }
     }
-    rt.endDraw();
     // Suelos de las plantas de arriba, cada uno en su franja de profundidad.
     for (let l = 1; l < this.world.map.levels; l++) {
-      const slab = this.add
-        .renderTexture(ox, -l * FH, (W + H) * (TILE_W / 2), (W + H) * (TILE_H / 2))
-        .setOrigin(0)
-        .setDepth(l * LV - 1000);
-      slab.beginDraw();
+      const slab = new GroundLayer(this, l * LV - 1000, -l * FH);
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           if (this.world.tileAt(x, y, l) !== Tile.Floor) continue;
           const sc = toScreen(x, y);
-          slab.batchDrawFrame(GROUND_KEYS.floor, undefined, sc.x - TILE_W / 2 - ox, sc.y);
+          slab.put(sc.x, sc.y, GROUND.floor);
         }
       }
-      slab.endDraw();
-      this.slabs[l] = slab;
+      this.slabs[l] = slab.box;
     }
   }
 
   private groundKey(x: number, y: number): string {
     const t = this.world.tileAt(x, y, 0);
+    const h = Math.abs((x * 73856093) ^ (y * 19349663));
+    const any = (list: string[]) => list[(h >>> 3) % list.length];
     switch (t) {
       case Tile.Road:
-        if (y === 23 && (x < 22 || x > 24)) return GROUND_KEYS.roadLineX;
-        if (x === 23 && (y < 22 || y > 24)) return GROUND_KEYS.roadLineY;
-        return GROUND_KEYS.road;
+        if (y === 23 && (x < 22 || x > 24)) return GROUND.roadLineX;
+        if (x === 23 && (y < 22 || y > 24)) return GROUND.roadLineY;
+        // Casi todo liso; las grietas y parches, de vez en cuando.
+        return h % 5 === 0 ? any(GROUND.road) : GROUND.road[0];
       case Tile.Sidewalk:
-        return GROUND_KEYS.sidewalk;
+        return any(GROUND.sidewalk);
       case Tile.Floor:
       case Tile.Wall:
       case Tile.Stairs:
       case Tile.StairUp:
       case Tile.StairDown:
-        return GROUND_KEYS.floor;
+        return GROUND.floor;
       case Tile.Asphalt:
-        return GROUND_KEYS.asphalt;
+        return h % 4 === 0 ? any(GROUND.asphalt) : GROUND.asphalt[0];
       case Tile.Dirt:
-        return GROUND_KEYS.dirt;
+        return any(GROUND.dirt);
       case Tile.Field:
-        return GROUND_KEYS.field;
-      default: {
-        const h = (x * 73856093) ^ (y * 19349663);
-        return GROUND_KEYS.grass[Math.abs(h) % 3];
-      }
+        return GROUND.field;
+      default:
+        return any(GROUND.grass);
     }
   }
 
@@ -1953,9 +1944,9 @@ export class GameScene extends Phaser.Scene {
   private makeActor(texture: string, withGun: boolean): ActorView {
     return {
       shadow: this.add.image(0, 0, 'shadow'),
-      // Cuerpos y lo que llevan en la mano van a doble resolución: se muestran a la mitad.
-      body: this.add.image(0, 0, texture).setOrigin(0.5, 1).setScale(1 / HI),
-      gun: withGun ? this.add.image(0, 0, 'gun').setOrigin(0.15, 0.5).setScale(1 / HI) : undefined,
+      // Las texturas a doble resolución se muestran a la mitad solas (installHiScale).
+      body: this.add.image(0, 0, texture).setOrigin(0.5, 1),
+      gun: withGun ? this.add.image(0, 0, 'gun').setOrigin(0.15, 0.5) : undefined,
     };
   }
 
@@ -1966,7 +1957,7 @@ export class GameScene extends Phaser.Scene {
         const keys = playerTextures(this, p.look);
         v = this.makeActor(keys.walk[0], true);
         v.keys = keys;
-        v.bag = this.add.image(0, 0, '__DEFAULT').setVisible(false).setScale(1 / HI);
+        v.bag = this.add.image(0, 0, '__DEFAULT').setVisible(false);
         this.players.set(p.id, v);
       }
       const s = this.scr(p.x, p.y, p.level);
@@ -2173,7 +2164,7 @@ export class GameScene extends Phaser.Scene {
       if (!v) {
         v = this.makeActor(zombieKey(z.kind, 0, mil), false);
         const scale = ZOMBIE_SCALE[z.kind];
-        v.body.setScale(scale / HI);
+        v.body.setScale(scale);
         v.shadow.setScale((z.r / 0.3) * Math.max(1, scale * 0.8));
         this.zombieViews.set(z.id, v);
       }

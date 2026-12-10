@@ -51,11 +51,13 @@ export class IsoPainter {
     this.poly([[u0, v1, z0], [u1, v1, z0], [u1, v1, zt], [u0, v1, zt]], c.left);
     this.poly([[u0, v0, zt], [u1, v0, zt], [u1, v1, zt], [u0, v1, zt]], c.top);
     if (!edges) return;
-    this.line([u0, v1, zt], [u1, v1, zt], shade(c.top, 1.18));
-    this.line([u1, v0, zt], [u1, v1, zt], shade(c.top, 1.18));
+    // Filos de luz finos (medio píxel: a doble resolución se ven).
+    this.line([u0, v1, zt], [u1, v1, zt], shade(c.top, 1.22), 0.5);
+    this.line([u1, v0, zt], [u1, v1, zt], shade(c.top, 1.22), 0.5);
     this.line([u0, v1, z0], [u1, v1, z0], OUTLINE);
     this.line([u1, v0, z0], [u1, v1, z0], OUTLINE);
-    this.line([u0, v1, z0], [u0, v1, zt], shade(c.left, 0.8));
+    this.line([u0, v1, z0], [u0, v1, zt], shade(c.left, 0.8), 0.5);
+    this.line([u1, v1, z0], [u1, v1, zt], shade(c.left, 1.12), 0.5);
   }
 
   /** Rectángulo sobre la cara sur (plano v) de un prisma: u0..u1, z0..z1. */

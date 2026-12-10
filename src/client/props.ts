@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
-import { propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
-import { make, OUTLINE, shade, type G } from './pixel';
+import { type IsoPainter, propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
+import { makeHi as make, OUTLINE, shade, type G } from './pixel';
 
 /**
  * Dibujos de los objetos del mapa (vehículos, cajas, muebles, cofres...). Cada
@@ -59,6 +59,38 @@ const TYRE: Colors = { top: 0x3a3a40, left: 0x26262b, right: 0x1c1c20 };
  * Convierte coordenadas de vehículo (a: a lo largo, b: a lo ancho) a (u, v)
  * según la orientación. alongU: el vehículo va en el eje u (de noroeste a sureste en pantalla).
  */
+/** Tapacubos en la cara de fuera de una rueda del lado que se ve. */
+function hub(P: IsoPainter, alongU: boolean, a0: number, a1: number, b1: number, h: number): void {
+  const am = (a0 + a1) / 2;
+  const ar = (a1 - a0) * 0.3;
+  const zc = h / 2;
+  const zr = h * 0.28;
+  const face = alongU ? P.south.bind(P) : P.east.bind(P);
+  face(b1, am - ar, am + ar, zc - zr, zc + zr, 0x8a9098);
+  face(b1, am - ar, am + ar * 0.2, zc, zc + zr, 0xb8bec6);
+  face(b1, am - ar * 0.35, am + ar * 0.35, zc - zr * 0.35, zc + zr * 0.35, 0x3a3e46);
+}
+
+/** Cristales con reflejos: dos franjas claras en diagonal sobre los colores de luna. */
+const GLASS_TONES = new Set([0x5a7fa8, 0x2b3a55, 0x22304a, 0x9ac0d8]);
+function glassShine(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] < 250 || !GLASS_TONES.has((d[i] << 16) | (d[i + 1] << 8) | d[i + 2])) continue;
+      const k = (((x + y * 2) % 40) + 40) % 40;
+      const t = k < 5 ? 0.42 : k > 8 && k < 11 ? 0.25 : 0;
+      if (!t) continue;
+      d[i] += (190 - d[i]) * t;
+      d[i + 1] += (215 - d[i + 1]) * t;
+      d[i + 2] += (235 - d[i + 2]) * t;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 function axis(alongU: boolean) {
   return (a0: number, b0: number, a1: number, b1: number): [number, number, number, number] =>
     alongU ? [a0, b0, a1, b1] : [b0, a0, b1, a1];
@@ -78,8 +110,8 @@ function drawCar(g: G, color: number, alongU: boolean, height = PROP_H.car!): vo
   box(0.1, 0.2, 0.28, 0.3, 7, TYRE);
   box(0.72, 0.2, 0.9, 0.3, 7, TYRE);
   box(-0.05, 0.23, 1.05, 0.77, 9, body, 3);
-  box(0.1, 0.7, 0.28, 0.8, 7, TYRE);
-  box(0.72, 0.7, 0.9, 0.8, 7, TYRE);
+  { box(0.1, 0.7, 0.28, 0.8, 7, TYRE); hub(P, alongU, 0.1, 0.28, 0.8, 7); }
+  { box(0.72, 0.7, 0.9, 0.8, 7, TYRE); hub(P, alongU, 0.72, 0.9, 0.8, 7); }
   // Cabina: lunas oscuras con techo del color del coche.
   box(0.27, 0.27, 0.7, 0.73, 7, { top: body.top, left: GLASS.left, right: GLASS.right }, 12);
   // Montantes de las puertas.
@@ -88,6 +120,21 @@ function drawCar(g: G, color: number, alongU: boolean, height = PROP_H.car!): vo
     P.east(0.7, 0.27, 0.73, 12, 13, body.right);
   } else {
     P.line([0.73, 0.48, 12], [0.73, 0.48, 19], body.right);
+  }
+  // Parachoques y rejilla delante, piloto rojo detrás y manilla en la puerta.
+  box(1.03, 0.25, 1.09, 0.75, 2, tones(0x44474f), 3);
+  if (alongU) {
+    P.east(1.05, 0.38, 0.62, 6, 9, 0x2a2c32);
+    for (let v = 0.41; v < 0.6; v += 0.05) P.line([1.05, v, 6], [1.05, v, 9], 0x5a5e66, 0.5);
+    P.south(0.77, -0.05, 0.03, 8, 11, 0xd03a3a);
+    P.south(0.77, 0.36, 0.42, 10, 11, shade(color, 0.6));
+    P.south(0.77, 0.56, 0.62, 10, 11, shade(color, 0.6));
+  } else {
+    P.south(1.05, 0.38, 0.62, 6, 9, 0x2a2c32);
+    for (let u = 0.41; u < 0.6; u += 0.05) P.line([u, 1.05, 6], [u, 1.05, 9], 0x5a5e66, 0.5);
+    P.east(0.77, -0.05, 0.03, 8, 11, 0xd03a3a);
+    P.east(0.77, 0.36, 0.42, 10, 11, shade(color, 0.6));
+    P.east(0.77, 0.56, 0.62, 10, 11, shade(color, 0.6));
   }
   // Faros delante (el extremo que se ve) y una franja en el lateral.
   if (alongU) {
@@ -115,8 +162,8 @@ function drawBus(g: G, alongU: boolean): void {
   box(-0.2, 0.13, 0.05, 0.22, 9, TYRE);
   box(0.95, 0.13, 1.2, 0.22, 9, TYRE);
   box(-0.4, 0.15, 1.4, 0.85, 28, yellow, 4);
-  box(-0.2, 0.78, 0.05, 0.87, 9, TYRE);
-  box(0.95, 0.78, 1.2, 0.87, 9, TYRE);
+  { box(-0.2, 0.78, 0.05, 0.87, 9, TYRE); hub(P, alongU, -0.2, 0.05, 0.87, 9); }
+  { box(0.95, 0.78, 1.2, 0.87, 9, TYRE); hub(P, alongU, 0.95, 1.2, 0.87, 9); }
   // Banda de ventanillas en las dos caras visibles, con montantes.
   const winLo = 18;
   const winHi = 28;
@@ -158,7 +205,7 @@ function drawTruck(g: G, color: number, alongU: boolean): void {
   box(-0.5, 0.14, 0.95, 0.86, 30, tones(color), 5);
   box(1.0, 0.18, 1.5, 0.82, 22, tones(0x5a5f6b), 4);
   box(1.0, 0.18, 1.5, 0.82, 6, { top: 0x5a7fa8, left: GLASS.left, right: GLASS.right }, 17);
-  for (const a of [-0.35, 0.05, 1.2]) box(a, 0.78, a + 0.22, 0.87, 9, TYRE);
+  for (const a of [-0.35, 0.05, 1.2]) { box(a, 0.78, a + 0.22, 0.87, 9, TYRE); hub(P, alongU, a, a + 0.22, 0.87, 9); }
   // Franja en el lateral del remolque y faros.
   if (alongU) {
     P.south(0.86, -0.45, 0.9, 12, 15, shade(color, 0.7));
@@ -199,8 +246,8 @@ function drawVan(g: G, alongU: boolean, own = false): void {
   box(0.0, 0.16, 0.2, 0.24, 8, TYRE);
   box(0.8, 0.16, 1.0, 0.24, 8, TYRE);
   box(-0.2, 0.18, 1.2, 0.82, 22, tones(own ? OWN_COLOR : 0xe8e4da), 4);
-  box(0.0, 0.76, 0.2, 0.84, 8, TYRE);
-  box(0.8, 0.76, 1.0, 0.84, 8, TYRE);
+  { box(0.0, 0.76, 0.2, 0.84, 8, TYRE); hub(P, alongU, 0.0, 0.2, 0.84, 8); }
+  { box(0.8, 0.76, 1.0, 0.84, 8, TYRE); hub(P, alongU, 0.8, 1.0, 0.84, 8); }
   if (!own) box(0.4, 0.4, 0.6, 0.6, 3, tones(0x3a6fd0), 26);
   const stripe = own ? [0x4a5a28, 0x3e4c22] : [0x2a4a9a, 0x1f3a7a];
   if (alongU) {
@@ -229,8 +276,8 @@ function drawAmbulance(g: G, alongU: boolean): void {
   box(0.8, 0.16, 1.0, 0.24, 8, TYRE);
   box(-0.25, 0.18, 0.9, 0.82, 24, tones(0xf0eee8), 4); // caja de atrás
   box(0.9, 0.2, 1.25, 0.8, 16, tones(0xf0eee8), 4); // cabina
-  box(0.0, 0.76, 0.2, 0.84, 8, TYRE);
-  box(0.8, 0.76, 1.0, 0.84, 8, TYRE);
+  { box(0.0, 0.76, 0.2, 0.84, 8, TYRE); hub(P, alongU, 0.0, 0.2, 0.84, 8); }
+  { box(0.8, 0.76, 1.0, 0.84, 8, TYRE); hub(P, alongU, 0.8, 1.0, 0.84, 8); }
   box(0.05, 0.4, 0.25, 0.6, 2, tones(0x4ab86a), 28); // cruz en el techo
   box(0.3, 0.45, 0.6, 0.55, 2, tones(0x4ab86a), 28);
   box(0.82, 0.3, 0.9, 0.42, 3, tones(0xd9483b), 28); // luces
@@ -306,11 +353,11 @@ function drawMoto(g: G, color: number, alongU: boolean): void {
   };
   const [su0, sv0, su1, sv1] = R(0.1, 0.38, 0.9, 0.62);
   P.shadow(su0, sv0, su1, sv1);
-  box(0.12, 0.45, 0.32, 0.55, 9, TYRE);
+  { box(0.12, 0.45, 0.32, 0.55, 9, TYRE); hub(P, alongU, 0.12, 0.32, 0.55, 9); }
   box(0.25, 0.44, 0.75, 0.56, 4, tones(0x5a5f6b), 5); // chasis
   box(0.48, 0.42, 0.72, 0.58, 4, c, 9); // depósito
   box(0.28, 0.43, 0.5, 0.57, 2, tones(0x2a2a2a), 10); // asiento
-  box(0.68, 0.45, 0.88, 0.55, 9, TYRE);
+  { box(0.68, 0.45, 0.88, 0.55, 9, TYRE); hub(P, alongU, 0.68, 0.88, 0.55, 9); }
   // Manillar.
   const [hu, hv] = alongU ? [0.78, 0.5] : [0.5, 0.78];
   P.line([hu, hv, 9], [hu, hv, 16], OUTLINE, 2);
@@ -674,7 +721,7 @@ export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolea
 export function generateProps(scene: Phaser.Scene): void {
   const sized = (kind: LootKind, key: string, draw: (g: G) => void) => {
     const s = propSize(PROP_H[kind]!);
-    make(scene, key, s.w, s.h, draw);
+    make(scene, key, s.w, s.h, draw, true, true, glassShine);
   };
   for (const dir of [true, false]) {
     const d = dir ? 'u' : 'v';

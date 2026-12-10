@@ -6,6 +6,7 @@ import './style.css';
 import Phaser from 'phaser';
 import { GameScene } from './client/GameScene';
 import { Hud } from './client/hud';
+import { installHiScale } from './client/pixel';
 
 async function boot(): Promise<void> {
   // Esperar a la fuente para que los textos de Phaser no salgan con la de reserva.
@@ -14,6 +15,7 @@ async function boot(): Promise<void> {
     new Promise((r) => setTimeout(r, 1500)),
   ]);
 
+  installHiScale();
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',

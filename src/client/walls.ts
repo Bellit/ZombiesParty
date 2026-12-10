@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { WallStyle, type WallStyleId } from '../sim/map';
 import { IsoPainter } from './iso-paint';
-import { make, OUTLINE, shade, type G } from './pixel';
+import { makeHi as make, OUTLINE, shade, type G } from './pixel';
 
 /**
  * Paredes de los edificios. Cada edificio tiene su estilo (ladrillo, yeso,

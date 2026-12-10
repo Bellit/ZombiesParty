@@ -422,6 +422,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 108. **Construir en la base sin asalto (decidido):** en la base, B abre el modo construir con los materiales del almacén y los planos aprendidos; vale todo el patio. Cada defensa construida, reparada o derribada se guarda al momento y lo gastado (o devuelto) se apunta en el almacén. Las defensas se quedan para el siguiente asalto (cuentan para las 6 gratis). Con los números se elige la defensa.
 
+109. **Pixel art a doble resolución, fase 2 (hecho):** suelos (hierba con briznas y flores, asfalto con grava, grietas y parches, acera con losas, tarima, tierra, surcos), árboles y arbustos con matas de hojas, vehículos (tapacubos, reflejos en los cristales, parachoques, rejilla, pilotos), muebles, muros, ruinas, defensas, vallas y farolas. El suelo va en una sola textura con variantes y se pinta con un Blitter (no ocupa el doble de memoria). Las imágenes con textura doble se muestran a la mitad solas. Quedan: iconos de objetos y del HUD, tejados.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
