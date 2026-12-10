@@ -1,5 +1,5 @@
 import type { HomeDef } from './home-map';
-import { HOUSE_FURNITURE, houseRows } from './houses';
+import { houseRows, mirrorPlan, planCells, planFurniture, PLANS } from './houses';
 import { Rng } from './rng';
 import { Tile, type LootKind, type TileId, type Vec } from './types';
 
@@ -36,6 +36,8 @@ export const WallStyle = {
   Ruin: 10,
   /** Hospital: blanco con una franja verde. */
   Hospital: 11,
+  /** Cafetería de carretera: rojo con una franja blanca. */
+  Diner: 12,
 } as const;
 export type WallStyleId = (typeof WallStyle)[keyof typeof WallStyle];
 
@@ -101,12 +103,31 @@ interface Building {
   fence?: boolean;
   /** Plantas (1 si no se dice). */
   floors?: number;
+  chimney?: boolean;
   /** Sitios donde rebuscar propios del edificio (en cada planta): armarios, estanterías... */
   extra?: [LootKind, number][];
   /** Sitio con nombre (para las misiones): varios edificios pueden compartirlo. */
   place?: PlaceId;
-  /** Casa con habitaciones: plano (houses.ts), puerta arriba (flipY) y al revés (mirror). */
-  house?: { model: string; flipY?: boolean; mirror?: boolean };
+  /** Edificio con plano (houses.ts): una lista de filas por planta. */
+  plan?: string[][];
+  /** Valla alrededor de este rectángulo en vez del del edificio (casa con garaje). */
+  fenceRect?: Rect;
+}
+
+/** Edificio con plano: el rectángulo sale del tamaño del plano y las puertas, de las D. */
+function planAt(x0: number, y0: number, floors: string[][], style: WallStyleId, chests = 0, place?: PlaceId): Building {
+  const doors: Vec[] = [];
+  floors[0].forEach((r, y) => [...r].forEach((ch, x) => ch === 'D' && doors.push({ x: x0 + x, y: y0 + y })));
+  return {
+    place,
+    r: { x0, y0, x1: x0 + floors[0][0].length - 1, y1: y0 + floors[0].length - 1 },
+    doors,
+    style,
+    furniture: 0,
+    chests,
+    floors: floors.length,
+    plan: floors,
+  };
 }
 
 /**
@@ -114,24 +135,12 @@ interface Building {
  * (x0, y0) es la esquina de arriba a la izquierda.
  */
 function houseAt(x0: number, y0: number, model: string, flipY: boolean, mirror: boolean, style: WallStyleId, chests = 0): Building {
-  const rows = houseRows(model, flipY, mirror);
-  const doors: Vec[] = [];
-  rows.forEach((r, y) => [...r].forEach((ch, x) => ch === 'D' && doors.push({ x: x0 + x, y: y0 + y })));
-  return {
-    place: 'casas',
-    r: { x0, y0, x1: x0 + rows[0].length - 1, y1: y0 + rows.length - 1 },
-    doors,
-    style,
-    furniture: 0,
-    chests,
-    fence: true,
-    house: { model, flipY, mirror },
-  };
+  return { ...planAt(x0, y0, [houseRows(model, flipY, mirror)], style, chests, 'casas'), fence: true };
 }
 
 /** Sitios con nombre del pueblo, para las misiones. */
 export type PlaceId =
-  | 'gasolinera' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero'
+  | 'gasolinera' | 'cafeteria' | 'comisaria' | 'super' | 'iglesia' | 'pisos' | 'casaNE' | 'casas' | 'taller' | 'granero'
   // Granja
   | 'casona' | 'establo' | 'cobertizo' | 'gallinero' | 'invernadero' | 'capataz' | 'campos' | 'frutales'
   // Polígono
@@ -146,6 +155,7 @@ export type PlaceId =
   | 'cuarteles' | 'comandancia' | 'hangar' | 'arsenal' | 'bunker' | 'patioArmas';
 export const PLACE_LABEL: Record<PlaceId, string> = {
   gasolinera: 'la gasolinera',
+  cafeteria: 'la cafetería de la gasolinera',
   comisaria: 'la comisaría',
   super: 'el supermercado',
   iglesia: 'la iglesia',
@@ -209,13 +219,6 @@ export interface PlaceDef {
   floors: number;
 }
 
-/** Lo que hay en una casa: un armario, un sofá y una tele. */
-const HOME: [LootKind, number][] = [
-  ['wardrobe', 1],
-  ['sofa', 1],
-  ['tv', 1],
-];
-
 /**
  * Pueblo de 80x80 casillas. Una cruz de carreteras lo divide en cuatro barrios:
  * gasolinera y bosque al noroeste, supermercado e iglesia al noreste, casas al
@@ -271,39 +274,21 @@ export function buildTownMap(): MapDef {
   fill({ x0: 64, y0: 64, x1: 75, y1: 66 }, Tile.Asphalt); // patio del taller
 
   const buildings: Building[] = [
-    // Tienda de la gasolinera (base A).
-    { place: 'gasolinera', r: { x0: 10, y0: 18, x1: 16, y1: 23 }, doors: [{ x: 12, y: 23 }, { x: 13, y: 23 }], style: WallStyle.Shop, furniture: 0, chests: 1, extra: [['shelf', 2], ['machine', 1]] },
+    // Tienda de la gasolinera (base A) y, al lado, la cafetería de carretera.
+    planAt(10, 18, PLANS.gasolinera, WallStyle.Shop, 1, 'gasolinera'),
+    planAt(18, 15, PLANS.cafeteria, WallStyle.Diner, 1, 'cafeteria'),
     // Comisaría (base B).
-    {
-      place: 'comisaria',
-      r: { x0: 51, y0: 49, x1: 61, y1: 57 },
-      doors: [
-        { x: 55, y: 49 },
-        { x: 56, y: 49 },
-        { x: 51, y: 53 },
-      ],
-      style: WallStyle.Police,
-      furniture: 3,
-      chests: 1,
-      extra: [['metalCrate', 2]],
-    },
-    // Supermercado.
-    { place: 'super', r: { x0: 48, y0: 4, x1: 60, y1: 12 }, doors: [{ x: 53, y: 12 }, { x: 54, y: 12 }, { x: 55, y: 12 }], style: WallStyle.Market, furniture: 2, chests: 1, extra: [['shelf', 6], ['machine', 2]] },
-    // Iglesia.
-    { place: 'iglesia', r: { x0: 66, y0: 25, x1: 74, y1: 33 }, doors: [{ x: 70, y: 25 }], style: WallStyle.Stone, furniture: 6, chests: 1 },
-    // Bloque de pisos (base C): tres plantas junto al cruce principal.
-    {
-      place: 'pisos',
-      r: { x0: 44, y0: 25, x1: 55, y1: 34 },
-      doors: [{ x: 49, y: 34 }, { x: 50, y: 34 }, { x: 44, y: 31 }],
-      style: WallStyle.Flats,
-      furniture: 2,
-      extra: HOME,
-      chests: 1,
-      floors: 3,
-    },
-    // Casa del barrio noreste (pequeña).
-    { ...houseAt(66, 5, 'c', false, false, WallStyle.Blue, 1), place: 'casaNE' },
+    planAt(51, 49, PLANS.comisaria, WallStyle.Police, 0, 'comisaria'),
+    planAt(48, 4, PLANS.super, WallStyle.Market, 0, 'super'),
+    planAt(66, 25, PLANS.iglesia, WallStyle.Stone, 0, 'iglesia'),
+    // Bloques de pisos (base C): el grande de tres plantas y, al este, dos más juntos.
+    planAt(44, 25, PLANS.pisos, WallStyle.Flats, 1, 'pisos'),
+    planAt(57, 23, PLANS.bloqueB, WallStyle.Brick),
+    planAt(57, 29, PLANS.bloqueC, WallStyle.Cream),
+    // Casa del barrio noreste: dos plantas y garaje (la valla rodea las dos cosas).
+    // El garaje, a la derecha: delante de la casa en la vista, que su tejado no lo tape.
+    { ...planAt(66, 3, mirrorPlan(PLANS.casa2), WallStyle.Blue, 1, 'casaNE'), chimney: true },
+    { ...planAt(73, 3, mirrorPlan(PLANS.garaje), WallStyle.Blue), fence: true, fenceRect: { x0: 66, y0: 3, x1: 77, y1: 11 } },
     // Casas del suroeste, a los dos lados de su calle: cada una con su plano.
     houseAt(1, 51, 'a', false, false, WallStyle.Cream),
     houseAt(14, 51, 'b', false, true, WallStyle.Brick, 1),
@@ -311,10 +296,9 @@ export function buildTownMap(): MapDef {
     houseAt(1, 67, 'b', true, false, WallStyle.Blue),
     houseAt(14, 67, 'a', true, true, WallStyle.Cream, 1),
     houseAt(27, 67, 'c', true, true, WallStyle.Brick),
-    // Taller mecánico.
-    { place: 'taller', r: { x0: 66, y0: 68, x1: 75, y1: 75 }, doors: [{ x: 69, y: 68 }, { x: 70, y: 68 }, { x: 71, y: 68 }], style: WallStyle.Metal, furniture: 0, chests: 1, extra: [['metalCrate', 3], ['machine', 2]] },
+    planAt(66, 68, PLANS.taller, WallStyle.Metal, 0, 'taller'),
     // Granero junto al bosque.
-    { place: 'granero', r: { x0: 26, y0: 6, x1: 32, y1: 11 }, doors: [{ x: 29, y: 11 }], style: WallStyle.Brick, furniture: 2, chests: 1, extra: [['metalCrate', 1], ['shelf', 1]] },
+    planAt(26, 6, PLANS.granero, WallStyle.Brick, 0, 'granero'),
   ];
 
   // Casas derrumbadas: suelo, trozos de pared y escombros por dentro.
@@ -327,19 +311,19 @@ export function buildTownMap(): MapDef {
   const blocked = new Set<number>(); // casillas que deben quedar libres (puertas, escaleras y su entorno)
   const keepFree = (x: number, y: number, l = 0) => blocked.add(at(x, y, l));
   const doors: Vec[] = [];
+  const planStairs: StairDef[] = [];
   for (const b of buildings) {
-    if (b.house) {
-      // Casa con plano: tabiques donde marca y la puerta de la calle.
-      houseRows(b.house.model, !!b.house.flipY, !!b.house.mirror).forEach((r, y) =>
-        [...r].forEach((ch, x) => {
-          const wall = ch === '#';
-          set(b.r.x0 + x, b.r.y0 + y, wall ? Tile.Wall : Tile.Floor);
-          if (wall && inside(b.r.x0 + x, b.r.y0 + y)) wallStyle[at(b.r.x0 + x, b.r.y0 + y)] = b.style;
-        }),
-      );
+    if (b.plan) {
+      // Edificio con plano: tabiques donde marca, suelo y escaleras.
+      for (const c of planCells(b.plan, b.r.x0, b.r.y0)) {
+        const wall = c.ch === '#';
+        set(c.x, c.y, wall ? Tile.Wall : Tile.Floor, c.l);
+        if (inside(c.x, c.y)) wallStyle[at(c.x, c.y, c.l)] = wall ? b.style : 0;
+        if (c.ch === '^') planStairs.push({ l: c.l, x: c.x, y: c.y });
+      }
     }
     // Cada planta: suelo dentro y pared alrededor (las puertas, solo en la calle).
-    for (let l = 0; l < (b.house ? 0 : (b.floors ?? 1)); l++) {
+    for (let l = 0; l < (b.plan ? 0 : (b.floors ?? 1)); l++) {
       for (let y = b.r.y0; y <= b.r.y1; y++) {
         for (let x = b.r.x0; x <= b.r.x1; x++) {
           const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
@@ -386,23 +370,7 @@ export function buildTownMap(): MapDef {
     }
     keepFree(x, y + 1, l);
   };
-  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[]) => {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        if (gaps.some((g) => g.x === x && g.y === y)) continue;
-        set(x, y, Tile.Wall, l);
-        wallStyle[at(x, y, l)] = WallStyle.Flats;
-      }
-    }
-    for (const g of gaps) for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) keepFree(g.x + j, g.y + k, l);
-  };
-  // Planta baja: portal abierto. Escalera al oeste, junto a la puerta lateral.
-  stair(0, 46, 31);
-  // Primera planta: dos pisos separados por un tabique con dos pasos; la escalera al ático, al este.
-  innerWall(1, 50, 26, 50, 33, [{ x: 50, y: 27 }, { x: 50, y: 32 }]);
-  stair(1, 53, 32);
-  // Ático: un dormitorio al suroeste.
-  innerWall(2, 45, 30, 49, 30, [{ x: 47, y: 30 }]);
+  for (const s of planStairs) stair(s.l, s.x, s.y);
 
   const bases: BaseDef[] = [
     {
@@ -446,6 +414,16 @@ export function buildTownMap(): MapDef {
     objects.push({ x, y, l, kind });
     return true;
   };
+  // ---- Muebles de los edificios con plano (cada cosa en su sitio).
+  for (const b of buildings) {
+    if (!b.plan) continue;
+    for (const o of planFurniture(planCells(b.plan, b.r.x0, b.r.y0), b.chests ?? 0)) {
+      const i = at(o.x, o.y, o.l);
+      if (taken.has(i)) continue;
+      taken.add(i);
+      objects.push(o);
+    }
+  }
   const onGrass = (x: number, y: number, kind: LootKind) => inside(x, y) && get(x, y) === Tile.Grass && place(x, y, kind);
   const inBase = (x: number, y: number) =>
     bases.some((b) => x >= b.zone.x0 - 1 && x <= b.zone.x1 + 1 && y >= b.zone.y0 - 1 && y <= b.zone.y1 + 1);
@@ -454,7 +432,8 @@ export function buildTownMap(): MapDef {
   const fences = new Set<number>();
   for (const b of buildings) {
     if (!b.fence) continue;
-    const f = { x0: b.r.x0 - 2, y0: b.r.y0 - 2, x1: b.r.x1 + 2, y1: b.r.y1 + 2 };
+    const fr = b.fenceRect ?? b.r;
+    const f = { x0: fr.x0 - 2, y0: fr.y0 - 2, x1: fr.x1 + 2, y1: fr.y1 + 2 };
     const door = b.doors[0];
     const openN = door.y === b.r.y0;
     const openS = door.y === b.r.y1;
@@ -499,10 +478,16 @@ export function buildTownMap(): MapDef {
   for (const [x, y] of [
     [49, 15], [52, 15], [55, 17], [58, 15], [61, 17], [50, 18],
     [9, 25], [20, 29], [22, 25],
-    [65, 65], [67, 65], [73, 65], [67, 71], [70, 73], [72, 70],
+    [65, 65], [67, 65], [73, 65],
   ]) {
     place(x, y, 'car');
   }
+  // Coches de policía delante de la comisaría y uno cruzado en la carretera.
+  for (const [x, y] of [[53, 46], [58, 46], [61, 39]]) place(x, y, 'patrol');
+  // Cartel alto de la cafetería, junto a la explanada (se ve desde lejos).
+  place(25, 25, 'dinerSign');
+  // Delante del garaje de la casa del noreste: asfalto.
+  fill({ x0: 74, y0: 12, x1: 76, y1: 13 }, Tile.Asphalt);
   // Autobuses: parada en la carretera principal y uno averiado al oeste.
   for (const [x, y] of [
     [44, 39], [47, 39], [24, 39], [39, 70],
@@ -541,34 +526,14 @@ export function buildTownMap(): MapDef {
   scatter('ammoBox', 9, [Tile.Grass, Tile.Sidewalk]);
   scatter('scrap', 14, [Tile.Grass, Tile.Asphalt]);
   for (const [x, y] of [
-    [67, 74], [73, 72], [66, 70], [12, 28],
+    [12, 28],
   ]) {
     place(x, y, 'scrap');
   }
 
-  // ---- Muebles de las casas con plano (cada cosa en su sitio; en la C, un cofre si la casa lo lleva).
-  for (const b of buildings) {
-    if (!b.house) continue;
-    let chests = b.chests ?? 0;
-    houseRows(b.house.model, !!b.house.flipY, !!b.house.mirror).forEach((r, y) =>
-      [...r].forEach((ch, x) => {
-        let kind = HOUSE_FURNITURE[ch];
-        if (!kind) return;
-        if (ch === 'C' && chests > 0) {
-          kind = 'chest';
-          chests--;
-        }
-        const i = at(b.r.x0 + x, b.r.y0 + y);
-        if (taken.has(i)) return;
-        taken.add(i);
-        objects.push({ x: b.r.x0 + x, y: b.r.y0 + y, l: 0, kind });
-      }),
-    );
-  }
-
   // ---- Muebles y cofres dentro de los edificios (en cada planta).
   for (const b of buildings) {
-    if (b.house) continue;
+    if (b.plan) continue;
     for (let l = 0; l < (b.floors ?? 1); l++) {
       const fillInside = (kind: LootKind, count: number) => {
         let placed = 0;
@@ -684,7 +649,7 @@ export function buildTownMap(): MapDef {
     stairs,
     doors,
     places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1 })),
-    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1 })),
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney })),
     objects,
     bases,
     zombieSpawns,

@@ -800,6 +800,24 @@ export const LOOT: Record<LootKind, { hp: number; search?: number; noise?: numbe
     label: 'librería',
     drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.7 }],
   },
+  desk: {
+    hp: 60,
+    search: 2,
+    noise: 2,
+    label: 'escritorio',
+    drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.6 }],
+  },
+  register: {
+    hp: 50,
+    search: 1.5,
+    noise: 3,
+    label: 'caja registradora',
+    drops: [{ kind: 'parts', min: 1, max: 1, chance: 0.5 }],
+  },
+  booth: { hp: 70, label: 'mesa con bancos', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.6 }] },
+  pew: { hp: 60, label: 'banco', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.9 }] },
+  altar: { hp: 140, label: 'altar', drops: [{ kind: 'wood', min: 1, max: 2, chance: 0.5 }] },
+  dinerSign: { hp: 600, label: 'cartel', drops: [{ kind: 'metal', min: 2, max: 3, chance: 1 }] },
   // Tus vehículos: el maletero se abre al momento (la vida de verdad la pone la salida).
   ownCar: { hp: 300, search: 0.3, label: 'tu coche', drops: [] },
   ownVan: { hp: 450, search: 0.3, label: 'tu furgoneta', drops: [] },
@@ -987,6 +1005,15 @@ export const RAID_DROPS: Partial<Record<LootKind, { item: ItemId; min: number; m
     { item: 'bandage', min: 1, max: 2, chance: 0.4 },
     { item: 'cleaner', min: 1, max: 1, chance: 0.3 },
     { item: 'adrenaline', min: 1, max: 1, chance: 0.04 },
+  ],
+  desk: [
+    { item: 'battery', min: 1, max: 1, chance: 0.12 },
+    { item: 'radio', min: 1, max: 1, chance: 0.06 },
+    { item: 'bandage', min: 1, max: 1, chance: 0.15 },
+  ],
+  register: [
+    { item: 'battery', min: 1, max: 1, chance: 0.15 },
+    { item: 'food', min: 1, max: 1, chance: 0.2 },
   ],
   bookshelf: [
     { item: 'radio', min: 1, max: 1, chance: 0.08 },

@@ -93,6 +93,13 @@ export type LootKind =
   | 'diningTable'
   | 'plant'
   | 'bookshelf'
+  /** Edificios: escritorio, caja registradora, mesa con bancos (cafetería), banco y altar (iglesia) y el cartel de la cafetería. */
+  | 'desk'
+  | 'register'
+  | 'booth'
+  | 'pew'
+  | 'altar'
+  | 'dinerSign'
   /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */
   | 'ownCar'
   | 'ownVan'

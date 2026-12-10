@@ -121,6 +121,17 @@ const STYLES: Record<WallStyleId, Style> = {
       }
     },
   },
+  [WallStyle.Diner]: {
+    top: 0x9a3a32,
+    south: 0xd24a3e,
+    east: 0xa8382e,
+    inside: 0xf0e8d8,
+    // Rojo con una franja blanca y un zócalo de chapa brillante.
+    detail: (P, face) => {
+      band(30, 36, 0xf4f0e8, 0xd4d0c8)(P, face);
+      band(0, 5, 0xc8ccd4, 0x9aa0a8)(P, face);
+    },
+  },
   [WallStyle.Shop]: {
     top: 0x2f6a3e,
     south: 0xe8e4da,

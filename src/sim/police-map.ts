@@ -6,6 +6,7 @@
  * tiendas y bloques de pisos. Aquí los brutos llevan chaleco.
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, type StairDef, WallStyle, type WallStyleId } from './map';
+import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
 import { type LootKind, Tile, type TileId, type Vec } from './types';
 
@@ -14,12 +15,12 @@ interface Block {
   r: Rect;
   doors: Vec[];
   style: WallStyleId;
-  inside: [LootKind, number][];
+  inside: [LootKind, number][] | Interior;
   floors?: number;
 }
 
-const SHOP: [LootKind, number][] = [['shelf', 3], ['chest', 1], ['furniture', 1]];
-const FLATS: [LootKind, number][] = [['furniture', 2], ['wardrobe', 1], ['sofa', 1], ['tv', 1], ['chest', 1]];
+const SHOP: Interior = 'shop';
+const FLATS: Interior = 'flat';
 
 export function buildPoliceMap(): MapDef {
   const W = 72;
@@ -57,7 +58,7 @@ export function buildPoliceMap(): MapDef {
 
   const blocks: Block[] = [
     { place: 'comisariaCentral', r: station, doors: [{ x: 35, y: 16 }, { x: 36, y: 16 }, { x: 35, y: 31 }, { x: 36, y: 31 }], style: WallStyle.Police, inside: [], floors: 2 },
-    { place: 'garajePolicia', r: garaje, doors: [{ x: 48, y: 46 }, { x: 49, y: 46 }, { x: 50, y: 46 }], style: WallStyle.Metal, inside: [['metalCrate', 2], ['machine', 1], ['chest', 1], ['ammoBox', 1]] },
+    { place: 'garajePolicia', r: garaje, doors: [{ x: 48, y: 46 }, { x: 49, y: 46 }, { x: 50, y: 46 }], style: WallStyle.Metal, inside: 'store' },
     // Norte.
     { place: 'tiendas', r: { x0: 0, y0: 0, x1: 6, y1: 6 }, doors: [{ x: 3, y: 6 }], style: WallStyle.Shop, inside: SHOP },
     { place: 'tiendas', r: { x0: 13, y0: 1, x1: 20, y1: 6 }, doors: [{ x: 16, y: 6 }], style: WallStyle.Shop, inside: SHOP },
@@ -217,7 +218,11 @@ export function buildPoliceMap(): MapDef {
   place(40, 29, 'tv', 1);
 
   // ---- Garaje, tiendas y pisos.
-  for (const b of blocks) for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  // Tiendas y pisos: amueblados con su plano; lo demás, repartido.
+  for (const b of blocks) {
+    if (typeof b.inside === 'string') furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style);
+    else for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  }
 
   // ---- Patio: valla con la verja al sur y un paso a la puerta trasera; coches patrulla y furgones.
   for (let x = patio.x0; x <= patio.x1; x++) {

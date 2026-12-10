@@ -205,7 +205,7 @@ export function buildMilitaryMap(): MapDef {
   // ---- Arsenal: cajas de munición en fila y cajas metálicas.
   for (const x of [42, 44, 46, 48, 50]) place(x, 43, 'ammoBox');
   for (const x of [42, 45, 48]) place(x, 46, 'metalCrate');
-  for (const x of [41, 43, 47, 49]) place(x, 45, 'ammoBox');
+  for (const x of [43, 46, 50]) place(x, 45, 'ammoBox');
   place(50, 46, 'chest');
   place(50, 41, 'ammoBox');
   // ---- Búnker (a oscuras): pasillo con cajas; al este, la sala de mando.

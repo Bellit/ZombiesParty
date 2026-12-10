@@ -8,6 +8,7 @@
  * Alrededor, calles con tiendas y pisos.
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, type StairDef, WallStyle, type WallStyleId } from './map';
+import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
 import { type LootKind, Tile, type TileId, type Vec } from './types';
 
@@ -16,14 +17,14 @@ interface Block {
   r: Rect;
   doors: Vec[];
   style: WallStyleId;
-  inside: [LootKind, number][];
+  inside: [LootKind, number][] | Interior;
   floors?: number;
   windows?: boolean;
 }
 
-const SHOP: [LootKind, number][] = [['shelf', 3], ['chest', 1], ['furniture', 1]];
-const FLATS: [LootKind, number][] = [['furniture', 2], ['wardrobe', 1], ['sofa', 1], ['tv', 1], ['chest', 1]];
-const FLATS_SMALL: [LootKind, number][] = [['furniture', 1], ['wardrobe', 1], ['tv', 1]];
+const SHOP: Interior = 'shop';
+const FLATS: Interior = 'flat';
+const FLATS_SMALL: Interior = 'flat';
 
 export function buildMallMap(): MapDef {
   const W = 72;
@@ -246,7 +247,11 @@ export function buildMallMap(): MapDef {
   for (const [x, y] of [[55, 37], [53, 39]]) place(x, y, 'chest', 1);
 
   // ---- Tiendas y pisos de alrededor.
-  for (const b of blocks) for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  // Tiendas y pisos: amueblados con su plano; lo demás, repartido.
+  for (const b of blocks) {
+    if (typeof b.inside === 'string') furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style);
+    else for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  }
 
   // ---- Muelle: camiones aparcados, palés y contenedores.
   for (const x of [18, 26, 44, 56]) place(x, 14, 'truck');

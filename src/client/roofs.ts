@@ -27,6 +27,7 @@ const ROOF: Record<WallStyleId, RoofStyle> = {
   [WallStyle.Shop]: { color: 0x2f6a3e, flat: false },
   [WallStyle.Flats]: { color: 0x9a948a, flat: true },
   [WallStyle.Hospital]: { color: 0xd8dcdf, flat: true },
+  [WallStyle.Diner]: { color: 0xc8463c, flat: true },
   [WallStyle.Ruin]: { color: 0xa8483a, flat: true }, // sin tejado: no es un edificio
 };
 

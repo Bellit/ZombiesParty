@@ -428,6 +428,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 111. **Muebles contra la pared y vallas (hecho):** los muebles de pared (nevera, cocina, encimera, armario, librería, cama, sofá, tele, váter, bañera, lavabo, botiquín) se pegan al tabique que tienen detrás y miran hacia la habitación; contra el muro de abajo o el de la derecha se ven de espaldas. Las vallas de dos casas vecinas se comparten en vez de ir dobles (salían cuadraditos).
 
+112. **Edificios con plano en todas las zonas (hecho, fase 1):** en el pueblo, cada edificio tiene su plano (gasolinera con caja y estanterías, súper con pasillos y neveras, iglesia con bancos y altar, taller con un coche, granero, comisaría con recepción, despacho y armería). Nueva cafetería de carretera junto a la gasolinera con el cartel alto «Starlight Diner». La casa azul del noreste tiene dos plantas y garaje con coche. En la zona del bloque hay tres bloques juntos (3, 2 y 3 plantas, con escaleras y pisos). Coches de policía delante de la comisaría. En la granja, el polígono, la comisaría central, el hospital y el centro comercial, las tiendas, farmacias, pisos, oficinas y almacenes se amueblan con un plano hecho a su medida y girado hacia su puerta (interiors.ts). Comprobado: en todos los edificios se llega a todo. Fase 2: sótano de la comisaría con celdas y armería con llave rara. Fase 3: el sheriff y la llave del calabozo.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -7,6 +7,7 @@
  * o por la puerta que da al hospital. Alrededor, calles con tiendas y pisos.
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, type StairDef, WallStyle, type WallStyleId } from './map';
+import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
 import { type LootKind, Tile, type TileId, type Vec } from './types';
 
@@ -15,16 +16,15 @@ interface Block {
   r: Rect;
   doors: Vec[];
   style: WallStyleId;
-  inside: [LootKind, number][];
+  inside: [LootKind, number][] | Interior;
   floors?: number;
   windows?: boolean;
 }
 
-const SHOP: [LootKind, number][] = [['shelf', 3], ['chest', 1], ['furniture', 1]];
-const FLATS: [LootKind, number][] = [['furniture', 2], ['wardrobe', 1], ['sofa', 1], ['tv', 1], ['chest', 1]];
-/** Pisos pequeños (esquinas): menos muebles, para que no quede ningún rincón cerrado. */
-const FLATS_SMALL: [LootKind, number][] = [['furniture', 1], ['wardrobe', 1], ['tv', 1]];
-const PHARMACY: [LootKind, number][] = [['shelf', 2], ['medCabinet', 2]];
+const SHOP: Interior = 'shop';
+const FLATS: Interior = 'flat';
+const FLATS_SMALL: Interior = 'flat';
+const PHARMACY: Interior = 'pharmacy';
 
 export function buildHospitalMap(): MapDef {
   const W = 72;
@@ -268,7 +268,11 @@ export function buildHospitalMap(): MapDef {
   place(40, 48, 'chest');
 
   // ---- Tiendas y pisos de alrededor.
-  for (const b of blocks) for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  // Tiendas y pisos: amueblados con su plano; lo demás, repartido.
+  for (const b of blocks) {
+    if (typeof b.inside === 'string') furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style);
+    else for (const [kind, n] of b.inside) scatterIn(b.r, kind, n);
+  }
 
   // ---- Aparcamiento: valla con dos verjas, ambulancias en fila, coches y cajas.
   for (let x = parking.x0; x <= parking.x1; x++) {

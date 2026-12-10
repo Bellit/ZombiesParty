@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
-import { drawOriented, type IsoPainter, type Orient, propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
+import { drawOriented, type IsoPainter, type Orient, PROP_W, propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
 import { makeHi as make, OUTLINE, shade, type G } from './pixel';
 
 /**
@@ -52,6 +52,12 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   diningTable: 18,
   plant: 26,
   bookshelf: 34,
+  desk: 26,
+  register: 24,
+  booth: 20,
+  pew: 18,
+  altar: 28,
+  dinerSign: 150,
   ownCar: 22,
   ownVan: 30,
   ownTruck: 40,
@@ -634,6 +640,121 @@ function drawPlant(g: G): void {
   leaf([0.5, 0.52, 9], [0.36, 0.66, 17], 0x58a44a);
 }
 
+/** Escritorio con cajonera, pantalla, teclado y papeles. */
+function drawDesk(g: G): void {
+  const P = propPainter(g, PROP_H.desk!);
+  P.shadow(0.1, 0.2, 0.9, 0.74, 0.2);
+  P.prism(0.14, 0.26, 0.2, 0.7, 13, WOOD); // pata
+  P.prism(0.58, 0.26, 0.86, 0.7, 13, WOOD); // cajonera
+  P.south(0.7, 0.6, 0.84, 9, 9.6, 0x6a4a2e);
+  P.south(0.7, 0.6, 0.84, 4.5, 5.1, 0x6a4a2e);
+  P.dot(0.72, 0.7, 11, 0xd4b06a, 1);
+  P.dot(0.72, 0.7, 6.5, 0xd4b06a, 1);
+  P.prism(0.1, 0.22, 0.9, 0.74, 2, tones(0xb07a4a), 13); // tablero
+  P.prism(0.44, 0.38, 0.52, 0.44, 3, tones(0x3a3a40), 15); // pie de la pantalla
+  P.prism(0.3, 0.3, 0.66, 0.36, 10, tones(0x2a2c32), 17); // pantalla
+  P.south(0.36, 0.33, 0.63, 18.5, 25.5, 0x3a6a8a);
+  P.prism(0.32, 0.5, 0.64, 0.6, 0.8, tones(0xd8d8d0), 15); // teclado
+  P.poly([[0.68, 0.48, 15.2], [0.84, 0.48, 15.2], [0.84, 0.66, 15.2], [0.68, 0.66, 15.2]], 0xf4f0e4); // papeles
+}
+
+/** Caja registradora sobre un mostrador. */
+function drawRegister(g: G): void {
+  const P = propPainter(g, PROP_H.register!);
+  P.shadow(0.14, 0.22, 0.9, 0.82, 0.2);
+  P.prism(0.16, 0.25, 0.86, 0.78, 15, tones(0x7a5a8a));
+  P.prism(0.14, 0.23, 0.88, 0.8, 1.5, tones(0xd8d4cc), 15);
+  P.prism(0.34, 0.34, 0.66, 0.6, 5, tones(0x5a5f6b), 16.5); // caja
+  P.prism(0.36, 0.3, 0.64, 0.36, 5, tones(0x3a3e46), 21.5); // pantalla
+  P.south(0.36, 0.4, 0.6, 23, 25.5, 0x6ad48a);
+  for (const u of [0.4, 0.48, 0.56]) P.dot(u, 0.48, 21.6, 0xe8e4da, 1); // teclas
+  P.south(0.6, 0.36, 0.64, 17, 19, 0x8a909c); // cajón del dinero
+}
+
+/** Mesa de cafetería con dos bancos rojos acolchados, uno a cada lado. */
+function drawBooth(g: G): void {
+  const P = propPainter(g, PROP_H.booth!);
+  P.shadow(0.08, 0.04, 0.92, 0.96, 0.2);
+  const red = tones(0xc8463c);
+  P.prism(0.1, 0.02, 0.9, 0.1, 18, red); // respaldo de atrás
+  P.prism(0.1, 0.1, 0.9, 0.28, 8, red);
+  P.prism(0.46, 0.44, 0.54, 0.56, 10, tones(0x9aa0a8)); // pie
+  P.prism(0.16, 0.34, 0.84, 0.66, 1.5, tones(0xf0ece4), 10); // tablero
+  P.line([0.16, 0.66, 10.5], [0.84, 0.66, 10.5], 0xb8bcc4);
+  P.dot(0.34, 0.48, 12, 0xd9483b, 2); // kétchup
+  P.dot(0.42, 0.5, 12, 0xe6c84a, 2); // mostaza
+  P.prism(0.6, 0.44, 0.72, 0.56, 1, tones(0xffffff), 11.5); // plato
+  P.prism(0.1, 0.72, 0.9, 0.9, 8, red);
+  P.prism(0.1, 0.9, 0.9, 0.98, 18, red); // respaldo de delante
+}
+
+/** Banco de iglesia: asiento y respaldo de madera oscura (se mira al altar, al sur). */
+function drawPew(g: G): void {
+  const P = propPainter(g, PROP_H.pew!);
+  P.shadow(0.02, 0.28, 0.98, 0.66, 0.2);
+  const wood = tones(0x6a4428);
+  P.prism(0.02, 0.28, 0.08, 0.64, 12, wood); // lado
+  P.prism(0.02, 0.3, 0.98, 0.36, 17, wood); // respaldo
+  P.prism(0.02, 0.36, 0.98, 0.62, 7, wood); // asiento
+  P.line([0.02, 0.62, 6.5], [0.98, 0.62, 6.5], shade(0x6a4428, 0.7));
+  P.prism(0.92, 0.28, 0.98, 0.64, 12, wood);
+}
+
+/** Altar: mesa de piedra con mantel blanco, velas y una cruz. */
+function drawAltar(g: G): void {
+  const P = propPainter(g, PROP_H.altar!);
+  P.shadow(0.12, 0.26, 0.9, 0.78, 0.22);
+  P.prism(0.16, 0.3, 0.84, 0.72, 14, tones(0xc8c0b0));
+  P.prism(0.14, 0.28, 0.86, 0.74, 1.5, tones(0xf4f2ec), 14); // mantel
+  P.south(0.74, 0.42, 0.58, 6, 15.5, 0xa83a3a); // tira roja
+  P.prism(0.47, 0.34, 0.53, 0.4, 13, tones(0xd4b06a), 15.5); // cruz
+  P.prism(0.4, 0.34, 0.6, 0.4, 2.5, tones(0xd4b06a), 24);
+  for (const u of [0.24, 0.76]) {
+    P.prism(u - 0.03, 0.5, u + 0.03, 0.56, 5, tones(0xf4f0e0), 15.5); // vela
+    P.dot(u, 0.53, 21.5, 0xffc84a, 1);
+  }
+}
+
+/** Cartel alto de la cafetería: poste de chapa y un letrero grande con el nombre. */
+const SIGN = { u0: -0.25, u1: 1.25, v: 0.54, z0: 104, z1: 146 };
+function drawDinerSign(g: G): void {
+  const P = propPainter(g, PROP_H.dinerSign!);
+  P.shadow(0.3, 0.3, 0.7, 0.7, 0.25);
+  P.prism(0.36, 0.36, 0.64, 0.64, 4, tones(0x8a8f98)); // base
+  P.prism(0.44, 0.44, 0.56, 0.56, SIGN.z0, tones(0xb8bcc4)); // poste
+  P.prism(SIGN.u0, 0.46, SIGN.u1, SIGN.v, SIGN.z1 - SIGN.z0, tones(0xd24a3e), SIGN.z0);
+  P.south(SIGN.v, SIGN.u0 + 0.06, SIGN.u1 - 0.06, SIGN.z0 + 3, SIGN.z1 - 3, 0x2a2440);
+  // Bombillas alrededor del letrero.
+  for (let u = SIGN.u0 + 0.08; u < SIGN.u1 - 0.04; u += 0.12) {
+    P.dot(u, SIGN.v, SIGN.z1 - 1.5, 0xffe08a, 1);
+    P.dot(u, SIGN.v, SIGN.z0 + 1.5, 0xffe08a, 1);
+  }
+}
+
+/** El nombre del cartel, escrito sobre la cara que se ve (inclinada como el letrero). */
+function signText(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  glassShine(ctx, w, h);
+  const H = PROP_H.dinerSign!;
+  const hi = w / PROP_W;
+  const x0 = PROP_W / 2 + (SIGN.u0 + 0.06 - SIGN.v) * 32;
+  const y0 = 24 + H + (SIGN.u0 + 0.06 + SIGN.v) * 16 - (SIGN.z1 - 3);
+  const width = (SIGN.u1 - SIGN.u0 - 0.12) * 32;
+  ctx.save();
+  ctx.setTransform(hi, 0.5 * hi, 0, hi, x0 * hi, y0 * hi);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#ff7ab8';
+  ctx.font = 'bold 8px sans-serif';
+  ctx.fillText('STARLIGHT', width / 2, 10, width - 4);
+  ctx.fillStyle = '#ffe08a';
+  ctx.font = 'bold 15px sans-serif';
+  ctx.fillText('DINER', width / 2, 24, width - 6);
+  ctx.fillStyle = '#7ae0ff';
+  ctx.font = 'bold 5px sans-serif';
+  ctx.fillText('ABIERTO 24 H', width / 2, 33.5, width - 8);
+  ctx.restore();
+}
+
 /** Librería de madera con libros de colores. */
 function drawBookshelf(g: G): void {
   const P = propPainter(g, PROP_H.bookshelf!);
@@ -810,7 +931,7 @@ function hash(cx: number, cy: number): number {
  * en el eje u; si no se sabe, se decide por la casilla.
  */
 /** Muebles que van contra la pared: se giran y se pegan al muro que tengan detrás. */
-export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet']);
+export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet', 'desk', 'register']);
 
 /** Con orient, la versión pegada al muro de ese lado (0 N, 1 O, 2 S, 3 E). */
 export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean, orient?: Orient): PropLook | null {
@@ -870,6 +991,12 @@ function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean):
     case 'diningTable':
     case 'plant':
     case 'bookshelf':
+    case 'desk':
+    case 'register':
+    case 'booth':
+    case 'pew':
+    case 'altar':
+    case 'dinerSign':
       return look(kind, `prop_${kind}`);
     case 'machine':
       return look(kind, `prop_machine_${h % 2}_${(h >>> 3) % MACHINE_COLORS.length}`);
@@ -938,6 +1065,15 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('plant', 'prop_plant', drawPlant);
   sizedO('bookshelf', 'prop_bookshelf', drawBookshelf);
   sized('bench', 'prop_bench', drawBench);
+  sizedO('desk', 'prop_desk', drawDesk);
+  sizedO('register', 'prop_register', drawRegister);
+  sized('booth', 'prop_booth', drawBooth);
+  sized('pew', 'prop_pew', drawPew);
+  sized('altar', 'prop_altar', drawAltar);
+  {
+    const sz = propSize(PROP_H.dinerSign!);
+    make(scene, 'prop_dinerSign', sz.w, sz.h, drawDinerSign, true, true, signText);
+  }
   for (let i = 0; i < 3; i++) sized('wreck', `prop_wreck_${i}`, (g) => drawWreck(g, 500 + i * 31));
   FURNITURE_TYPES.forEach((t, i) =>
     SOFA_COLORS.forEach((c, j) => sized('furniture', `prop_furniture_${i}_${j}`, (g) => drawFurniture(g, t, c))),

@@ -6,6 +6,7 @@
  * Los bidones rojos explotan al romperlos (a tiros o a golpes).
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, WallStyle, type WallStyleId } from './map';
+import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
 import { type LootKind, Tile, type TileId, type Vec } from './types';
 
@@ -14,7 +15,7 @@ interface Hall {
   r: Rect;
   doors: Vec[];
   style: WallStyleId;
-  inside: [LootKind, number][];
+  inside: [LootKind, number][] | Interior;
   /** Filas de estanterías altas (cada tantas casillas, de norte a sur). */
   aisles?: number;
 }
@@ -62,7 +63,7 @@ export function buildIndustrialMap(): MapDef {
   const halls: Hall[] = [
     { place: 'naveNorte', r: { x0: 4, y0: 4, x1: 22, y1: 18 }, doors: [{ x: 12, y: 18 }, { x: 13, y: 18 }, { x: 14, y: 18 }, { x: 22, y: 10 }], style: WallStyle.Metal, inside: [['chest', 2], ['metalCrate', 2], ['machine', 1], ['barrel', 4]], aisles: 4 },
     { place: 'naveEste', r: { x0: 42, y0: 4, x1: 62, y1: 16 }, doors: [{ x: 50, y: 16 }, { x: 51, y: 16 }, { x: 52, y: 16 }], style: WallStyle.Metal, inside: [['machine', 3], ['metalCrate', 1], ['chest', 1], ['barrel', 4]], aisles: 4 },
-    { place: 'oficinas', r: { x0: 42, y0: 20, x1: 52, y1: 29 }, doors: [{ x: 42, y: 25 }, { x: 47, y: 29 }], style: WallStyle.Police, inside: [['furniture', 4], ['chest', 2], ['tv', 1], ['shelf', 2], ['wardrobe', 1], ['sofa', 1]] },
+    { place: 'oficinas', r: { x0: 42, y0: 20, x1: 52, y1: 29 }, doors: [{ x: 42, y: 25 }, { x: 47, y: 29 }], style: WallStyle.Police, inside: 'office' },
     { place: 'naveSur', r: { x0: 44, y0: 44, x1: 62, y1: 57 }, doors: [{ x: 51, y: 44 }, { x: 52, y: 44 }, { x: 53, y: 44 }], style: WallStyle.Brick, inside: [['machine', 3], ['metalCrate', 2], ['chest', 1], ['barrel', 5], ['scrap', 2]] },
   ];
 
@@ -112,6 +113,10 @@ export function buildIndustrialMap(): MapDef {
       for (let x = b.r.x0 + 2; x <= b.r.x1 - 2; x += b.aisles) {
         for (let y = b.r.y0 + 2; y <= b.r.y1 - 4; y++) place(x, y, 'shelf');
       }
+    }
+    if (typeof b.inside === 'string') {
+      furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style, 2);
+      continue;
     }
     for (const [kind, n] of b.inside) {
       for (let placed = 0, tries = 0; placed < n && tries < 120; tries++) {

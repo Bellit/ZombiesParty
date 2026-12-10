@@ -5,6 +5,7 @@
  * carretera asfaltada cruza por el norte; por ella se entra y se sale.
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, WallStyle, type WallStyleId } from './map';
+import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
 import { type LootKind, Tile, type TileId, type Vec } from './types';
 
@@ -14,7 +15,7 @@ interface FarmBuilding {
   doors: Vec[];
   style: WallStyleId;
   /** Lo que hay dentro: tipo y cuántos. */
-  inside: [LootKind, number][];
+  inside: [LootKind, number][] | Interior;
   chimney?: boolean;
 }
 
@@ -55,17 +56,17 @@ export function buildFarmMap(): MapDef {
 
   const buildings: FarmBuilding[] = [
     // Casona: la casa grande de la familia, con chimenea.
-    { place: 'casona', r: { x0: 22, y0: 9, x1: 29, y1: 16 }, doors: [{ x: 25, y: 16 }, { x: 26, y: 16 }], style: WallStyle.Cream, inside: [['wardrobe', 2], ['sofa', 1], ['tv', 1], ['chest', 1], ['shelf', 1], ['furniture', 2]], chimney: true },
+    { place: 'casona', r: { x0: 22, y0: 9, x1: 29, y1: 16 }, doors: [{ x: 25, y: 16 }, { x: 26, y: 16 }], style: WallStyle.Cream, inside: 'flat', chimney: true },
     // Establo: el edificio grande, de ladrillo.
-    { place: 'establo', r: { x0: 34, y0: 8, x1: 45, y1: 16 }, doors: [{ x: 39, y: 16 }, { x: 40, y: 16 }], style: WallStyle.Brick, inside: [['chest', 2], ['furniture', 3], ['metalCrate', 1], ['machine', 1]] },
+    { place: 'establo', r: { x0: 34, y0: 8, x1: 45, y1: 16 }, doors: [{ x: 39, y: 16 }, { x: 40, y: 16 }], style: WallStyle.Brick, inside: 'store' },
     // Cobertizo de herramientas.
-    { place: 'cobertizo', r: { x0: 21, y0: 24, x1: 26, y1: 30 }, doors: [{ x: 26, y: 27 }], style: WallStyle.Metal, inside: [['machine', 2], ['metalCrate', 1], ['shelf', 1]] },
+    { place: 'cobertizo', r: { x0: 21, y0: 24, x1: 26, y1: 30 }, doors: [{ x: 26, y: 27 }], style: WallStyle.Metal, inside: 'store' },
     // Gallinero, pequeño y azul.
-    { place: 'gallinero', r: { x0: 4, y0: 38, x1: 9, y1: 42 }, doors: [{ x: 9, y: 40 }], style: WallStyle.Blue, inside: [['chest', 2], ['shelf', 1], ['furniture', 1]] },
+    { place: 'gallinero', r: { x0: 4, y0: 38, x1: 9, y1: 42 }, doors: [{ x: 9, y: 40 }], style: WallStyle.Blue, inside: 'store' },
     // Invernadero: paredes blancas de mercado.
-    { place: 'invernadero', r: { x0: 8, y0: 45, x1: 15, y1: 49 }, doors: [{ x: 12, y: 45 }, { x: 13, y: 45 }], style: WallStyle.Market, inside: [['shelf', 4], ['chest', 1]] },
+    { place: 'invernadero', r: { x0: 8, y0: 45, x1: 15, y1: 49 }, doors: [{ x: 12, y: 45 }, { x: 13, y: 45 }], style: WallStyle.Market, inside: 'shop' },
     // Casa del capataz.
-    { place: 'capataz', r: { x0: 48, y0: 47, x1: 54, y1: 52 }, doors: [{ x: 51, y: 47 }], style: WallStyle.Brick, inside: [['wardrobe', 1], ['sofa', 1], ['tv', 1], ['chest', 1]], chimney: true },
+    { place: 'capataz', r: { x0: 48, y0: 47, x1: 54, y1: 52 }, doors: [{ x: 51, y: 47 }], style: WallStyle.Brick, inside: 'flat', chimney: true },
   ];
 
   const blocked = new Set<number>();
@@ -115,6 +116,10 @@ export function buildFarmMap(): MapDef {
 
   // ---- Lo de dentro de cada edificio.
   for (const b of buildings) {
+    if (typeof b.inside === 'string') {
+      furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style);
+      continue;
+    }
     for (const [kind, n] of b.inside) {
       for (let placed = 0, tries = 0; placed < n && tries < 80; tries++) {
         if (place(rng.int(b.r.x0 + 1, b.r.x1 - 1), rng.int(b.r.y0 + 1, b.r.y1 - 1), kind)) placed++;
