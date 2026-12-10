@@ -387,7 +387,14 @@ export class World {
     const rects = this.placeRects(def);
     const place = rects.length > 0 ? rects[Math.floor(this.rng.next() * rects.length)] : null;
     if (place) ms.mark = { x: (place.r.x0 + place.r.x1 + 1) / 2, y: (place.r.y0 + place.r.y1 + 1) / 2 };
-    if (def.kind === 'fetch') {
+    // Uno de los zombies encerrados lleva el objeto (si no queda ninguno, se esconde como siempre).
+    const prisoners = def.carrier ? this.zombies.filter((z) => z.caged && z.hp > 0 && !z.carries) : [];
+    if (def.carrier && prisoners.length > 0) {
+      const z = prisoners[Math.floor(this.rng.next() * prisoners.length)];
+      z.hp = z.maxHp = Math.round(z.maxHp * ELITE_HP);
+      z.elite = def.carrier;
+      z.carries = def.item;
+    } else if (def.kind === 'fetch') {
       // El objeto, dentro de algo que se rebusca del sitio (en cualquier planta).
       const options = [...this.objects.entries()].filter(
         ([i, o]) => !used.has(i) && !o.built && !o.searched && !o.decor && LOOT[o.kind as LootKind].search !== undefined && !LOCKS[o.kind as LootKind] && this.inPlace(i, def) &&
@@ -403,6 +410,15 @@ export class World {
       }
     }
     if (def.kind === 'rescue' && def.survivor && place) this.spawnEscort(def.survivor, place.r, def.level ?? 0);
+    // El que lleva la llave ronda por la zona, lejos de los jugadores.
+    if (def.keyHolder) {
+      const players = [...this.players.values()];
+      const far = this.map.wanderSpots.filter((s) => players.every((p) => Math.hypot(p.x - s.x, p.y - s.y) > 15));
+      const spots = far.length > 0 ? far : this.map.wanderSpots;
+      const s = spots[Math.floor(this.rng.next() * spots.length)];
+      const id = this.spawnElite(s.x, s.y, def.keyHolder.kind, def.keyHolder.name);
+      this.zombies.find((z) => z.id === id)!.carries = def.keyHolder.item;
+    }
     if (def.guard && place) {
       // En su planta (los de arriba, en la planta de la misión) y en un sitio libre.
       const l = def.level ?? 0;
@@ -569,6 +585,8 @@ export class World {
   }
 
   private missionKill(z: ZombieState): void {
+    // Lo que llevaba (la llave del sheriff, la nota del atracador) se cae al suelo.
+    if (z.carries) this.dropItem({ id: z.carries, n: 1 }, z.x, z.y, z.level);
     for (const ms of this.missions) {
       if (!ms.found || ms.done) continue;
       if (ms.def.kind === 'hunt' && ms.guardId === z.id) this.completeMission(ms, undefined);
@@ -2302,10 +2320,10 @@ export class World {
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
     const kind = o.kind as LootKind;
     p.searchLatch = true;
-    // Una cerradura con su llave: se abre (y la llave se queda puesta).
+    // Una cerradura con su llave: se abre. La de la armería se queda puesta; la del calabozo abre todas las celdas.
     const key = LOCKS[kind]?.key;
     if (key) {
-      if (p.bag) bagRemove(p.bag, key, 1);
+      if (p.bag && ITEMS[key].kind === 'key') bagRemove(p.bag, key, 1);
       this.syncBag(p);
       this.objects.delete(this.idx(cx, cy, p.level));
       this.flowTimer = 0;

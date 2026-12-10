@@ -144,11 +144,11 @@ export const CHEST_WEAPON_CHANCE = 0.55;
 
 /**
  * Cerraduras: la puerta de la armería de la comisaría del pueblo se abre con su llave (que se
- * gasta); las rejas de las celdas, con la llave del calabozo (más adelante, la lleva el sheriff).
+ * gasta); las rejas de las celdas, con la llave del calabozo que lleva el sheriff (no se gasta).
  */
 export const LOCKS: Partial<Record<LootKind, { key: ItemId | null; closed: string }>> = {
   armoryDoor: { key: 'armoryKey', closed: 'Cerrada: hace falta la llave de la armería' },
-  cellBars: { key: null, closed: 'La celda está cerrada con llave' },
+  cellBars: { key: 'q_jailkey', closed: 'La celda está cerrada: la llave la lleva el sheriff' },
 };
 /** La llave de la armería: sale muy de vez en cuando al rebuscar, en cualquier zona. */
 export const ARMORY_KEY_CHANCE = 0.0015;

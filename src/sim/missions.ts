@@ -40,6 +40,10 @@ export interface MissionDef {
   n?: number;
   /** fetch: solo dentro de estas cosas (si no, en cualquiera que se rebusque del sitio). */
   in?: LootKind[];
+  /** fetch: el objeto no está escondido, lo lleva uno de los zombies encerrados (con este nombre). */
+  carrier?: string;
+  /** Un zombi duro ronda la zona con algo que hace falta (la llave de las celdas). */
+  keyHolder?: { kind: ZombieKind; name: string; item: QuestId };
   /** rescue: a quién hay que sacar de la zona. */
   survivor?: SurvivorId;
   reward: { xp: number; items: ItemStack[] };
@@ -129,6 +133,15 @@ export const TOWN_MISSIONS: MissionDef[] = [
     id: 'sprinter', title: 'El atleta', kind: 'hunt', place: 'gasolinera', guard: 'runner', guardName: 'El atleta',
     clue: 'Un dorsal de maratón: «Corre más que nadie. Lo vimos por la gasolinera».',
     reward: { xp: 35, items: [{ id: 'adrenaline', n: 1 }, { id: 'fuel', n: 4 }] },
+  },
+  {
+    id: 'robber', title: 'El atracador', kind: 'fetch', place: 'calabozos', item: 'q_robbernote', carrier: 'El atracador',
+    keyHolder: { kind: 'walker', name: 'El sheriff', item: 'q_jailkey' },
+    clue: 'Un cartel de «Se busca»: «Atracó el banco y escondió el botín antes de que lo cogieran. Está en los calabozos de la comisaría; la llave la lleva el sheriff».',
+    reward: {
+      xp: 70,
+      items: [{ id: 'metal', n: 25 }, { id: 'wood', n: 25 }, { id: 'parts', n: 8 }, { id: 'ammo', n: 60 }, { id: 'shells', n: 12 }, { id: 'armoryKey', n: 1 }],
+    },
   },
   {
     id: 'cleanup', title: 'Limpiar el barrio', kind: 'kills', target: 'any', n: 15,

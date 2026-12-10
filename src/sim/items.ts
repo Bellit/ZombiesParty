@@ -21,7 +21,8 @@ export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' 
   | 'q_badge' | 'q_evidence' | 'q_cellkeys' | 'q_cctv' | 'q_ledger' | 'q_pills' | 'q_patrolradio' | 'q_dispatch'
   | 'q_genkey' | 'q_antibiotics' | 'q_defib' | 'q_chart' | 'q_teddy' | 'q_notes' | 'q_ambradio' | 'q_bloodbags' | 'q_keycard'
   | 'q_masterkey' | 'q_babyfood' | 'q_walkman' | 'q_ticket' | 'q_dress' | 'q_console' | 'q_tent' | 'q_payroll'
-  | 'q_bunkerkey' | 'q_dogtags' | 'q_orders' | 'q_codebook' | 'q_medkit' | 'q_flare' | 'q_logmil' | 'q_map2';
+  | 'q_bunkerkey' | 'q_dogtags' | 'q_orders' | 'q_codebook' | 'q_medkit' | 'q_flare' | 'q_logmil' | 'q_map2'
+  | 'q_jailkey' | 'q_robbernote';
 export const QUEST_LABEL: Record<QuestId, string> = {
   q_insulin: 'Insulina',
   q_photo: 'Foto de familia',
@@ -83,6 +84,8 @@ export const QUEST_LABEL: Record<QuestId, string> = {
   q_flare: 'Pistola de bengalas',
   q_logmil: 'Diario de guardia',
   q_map2: 'Mapa de evacuación',
+  q_jailkey: 'Llave del calabozo',
+  q_robbernote: 'Nota del atracador',
 };
 export const QUEST_IDS = Object.keys(QUEST_LABEL) as QuestId[];
 export type ArmorId = 'jacket' | 'helmet' | 'vest';

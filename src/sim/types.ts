@@ -340,6 +340,8 @@ export interface ZombieState {
   scream?: number;
   /** Encerrado en una celda de los calabozos: no sale hasta que se abra la reja. */
   caged?: boolean;
+  /** Lo que suelta al morir (la llave del sheriff, la nota del atracador). */
+  carries?: ItemId;
 }
 
 /** Escupitajo de ácido en el aire: va de (x0, y0) a (x1, y1) por encima de todo. */
