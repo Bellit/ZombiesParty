@@ -78,6 +78,8 @@ export interface MapDef {
     chimney?: boolean;
     /** La última planta es una azotea al aire libre (suelo, pretil bajo y nada de tejado). */
     terrace?: boolean;
+    /** Bajo tierra (el sótano): sin tejado. */
+    underground?: boolean;
   }[];
   objects: { x: number; y: number; l: number; kind: LootKind }[];
   bases: BaseDef[];
@@ -97,6 +99,12 @@ export interface MapDef {
   caged?: Vec[];
   /** Vehículos colocados a mano con su orientación (u: a lo largo del eje x); los demás, según la calle. */
   vehicleAxes?: { x: number; y: number; u: boolean }[];
+  /**
+   * Escaleras que llevan a un sitio aparte (el sótano): al pisar a, apareces junto a b, y al revés.
+   * Lo que hay más allá de surfaceWidth es ese sitio aparte (fuera del minimapa).
+   */
+  portals?: { a: Vec; b: Vec }[];
+  surfaceWidth?: number;
   /** Filas de plazas de aparcamiento (rayas pintadas): cada columna es una plaza, con el coche a lo largo de y. */
   parking?: Rect[];
   /** Solo en el mapa de la base principal: parcelas, puerta y dónde apareces. */
@@ -126,6 +134,8 @@ interface Building {
   windows?: boolean;
   /** La última planta del plano es una azotea. */
   terrace?: boolean;
+  /** Bajo tierra: sin tejado. */
+  underground?: boolean;
 }
 
 /** Edificio con plano: el rectángulo sale del tamaño del plano y las puertas, de las D. */
@@ -231,6 +241,8 @@ export interface PlaceDef {
   id: PlaceId;
   r: Rect;
   floors: number;
+  /** Sitio bajo tierra (aparte del pueblo): la marca de la misión va a la escalera que baja. */
+  markAt?: Vec;
 }
 
 /**
@@ -244,7 +256,11 @@ export function buildTownMap(): MapDef {
   const H = 80;
   const rng = new Rng(1337);
   // La calle es hierba; las plantas altas, vacío salvo donde hay edificio.
-  const kit = new MapKit(W, H, Tile.Grass, rng);
+  // A la derecha del pueblo, aparte y rodeado de vacío, el sótano de la comisaría.
+  // (Lejos, para que desde allí no se vea el borde del pueblo.)
+  const MW = W + 50;
+  const kit = new MapKit(MW, H, Tile.Grass, rng);
+  for (let y = 0; y < H; y++) for (let x = W; x < MW; x++) kit.set(x, y, Tile.Void);
   const { tiles, wallStyle, objects, taken, blocked, stairs, doors, inside, at, get, set, fill, keepFree, place } = kit;
 
   // ---- Carreteras: cruz principal y calles de barrio.
@@ -262,7 +278,7 @@ export function buildTownMap(): MapDef {
   // ---- Explanadas de asfalto.
   fill({ x0: 8, y0: 24, x1: 23, y1: 30 }, Tile.Asphalt); // gasolinera
   fill({ x0: 47, y0: 14, x1: 63, y1: 19 }, Tile.Asphalt); // aparcamiento del súper
-  fill({ x0: 47, y0: 42, x1: 61, y1: 47 }, Tile.Asphalt); // aparcamiento de la comisaría
+  fill({ x0: 42, y0: 42, x1: 61, y1: 47 }, Tile.Asphalt); // aparcamiento de la comisaría (de acera a acera)
   fill({ x0: 64, y0: 64, x1: 75, y1: 66 }, Tile.Asphalt); // patio del taller
 
   const buildings: Building[] = [
@@ -270,9 +286,10 @@ export function buildTownMap(): MapDef {
     planAt(10, 18, PLANS.gasolinera, WallStyle.Shop, 1, 'gasolinera'),
     planAt(18, 15, PLANS.cafeteria, WallStyle.Diner, 1, 'cafeteria'),
     // Comisaría (base B).
-    planAt(51, 49, PLANS.comisaria, WallStyle.Police, 0, 'comisaria'),
-    // Detrás, los calabozos: sin ventanas y a oscuras; se entra por el despacho.
-    { ...planAt(51, 57, PLANS.calabozo, WallStyle.Police, 0, 'calabozos'), windows: false },
+    // Comisaría de acera a acera, con su aparcamiento delante.
+    planAt(42, 48, PLANS.comisaria, WallStyle.Police, 0, 'comisaria'),
+    // Su sótano con los calabozos: aparte del pueblo, a oscuras; se baja por la escalera.
+    { ...planAt(106, 34, PLANS.calabozo, WallStyle.Police, 0, 'calabozos'), windows: false, underground: true },
     planAt(48, 4, PLANS.super, WallStyle.Market, 0, 'super'),
     planAt(66, 25, PLANS.iglesia, WallStyle.Stone, 0, 'iglesia'),
     // Bloques de pisos (base C): el grande de tres plantas y, al este, dos más juntos.
@@ -304,6 +321,11 @@ export function buildTownMap(): MapDef {
   ];
 
   const planStairs: StairDef[] = [];
+  const portalAt = (ch: string): Vec => {
+    for (const b of buildings) if (b.plan) for (const c of planCells(b.plan, b.r.x0, b.r.y0)) if (c.ch === ch) return { x: c.x, y: c.y };
+    throw new Error('sin escalera ' + ch);
+  };
+  const portals = [{ a: portalAt('b'), b: portalAt('s') }];
   for (const b of buildings) {
     if (!b.plan) kit.building({ ...b, doors: [] });
     // Edificio con plano: tabiques donde marca, suelo y escaleras.
@@ -346,8 +368,8 @@ export function buildTownMap(): MapDef {
       name: 'Comisaría',
       pros: ['Muros de ladrillo de serie', 'Solo tres entradas que tapar'],
       cons: ['Poco espacio dentro del edificio', 'Lejos del bosque (madera)'],
-      zone: { x0: 45, y0: 44, x1: 62, y1: 61 },
-      spawn: { x: 56.5, y: 53.5 },
+      zone: { x0: 41, y0: 41, x1: 62, y1: 61 },
+      spawn: { x: 51.5, y: 51.5 },
     },
     {
       id: 'bloque',
@@ -420,17 +442,18 @@ export function buildTownMap(): MapDef {
     { x0: 48, y0: 14, x1: 52, y1: 15 },
     { x0: 56, y0: 14, x1: 62, y1: 15 },
     { x0: 48, y0: 18, x1: 62, y1: 19 },
-    { x0: 48, y0: 42, x1: 60, y1: 43 },
-    { x0: 48, y0: 46, x1: 53, y1: 47 },
-    { x0: 58, y0: 46, x1: 60, y1: 47 },
+    { x0: 42, y0: 42, x1: 61, y1: 43 },
+    { x0: 42, y0: 46, x1: 49, y1: 47 },
+    { x0: 54, y0: 46, x1: 61, y1: 47 },
     { x0: 8, y0: 24, x1: 11, y1: 24 },
   ];
   for (const x of [49, 51, 57, 60, 62]) vehicle(x, 15, 'car', false);
   for (const x of [48, 50, 53, 54, 58, 61]) vehicle(x, 18, 'car', false);
-  for (const x of [49, 52, 55, 58]) vehicle(x, 43, 'patrol', false);
-  vehicle(50, 46, 'patrol', false);
-  vehicle(52, 46, 'van', false);
-  vehicle(59, 46, 'patrol', false);
+  for (const x of [43, 46, 49, 53, 56, 60]) vehicle(x, 43, 'patrol', false);
+  vehicle(44, 46, 'patrol', false);
+  vehicle(47, 46, 'van', false);
+  vehicle(55, 46, 'patrol', false);
+  vehicle(59, 46, 'car', false);
   // Motos juntas: en su sitio de la gasolinera, en la acera del súper y delante de los pisos.
   for (const x of [8, 9, 10, 11]) vehicle(x, 24, 'moto', false);
   for (const x of [41, 42, 43, 45]) vehicle(x, 19, 'moto', false);
@@ -630,17 +653,19 @@ export function buildTownMap(): MapDef {
   }
 
   return {
-    width: W,
+    width: MW,
     height: H,
     levels: LEVELS,
     tiles,
     wallStyle,
     stairs,
     doors,
-    places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1 })),
-    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney, windows: b.windows, terrace: b.terrace })),
-    // Los calabozos de la comisaría, a oscuras (sin el muro que comparten con ella).
-    dark: [{ x0: 51, y0: 58, x1: 60, y1: 63 }],
+    places: buildings.filter((b) => b.place).map((b) => ({ id: b.place!, r: b.r, floors: b.floors ?? 1, markAt: b.underground ? portals[0].a : undefined })),
+    buildings: buildings.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.chimney, windows: b.windows, terrace: b.terrace, underground: b.underground })),
+    // El sótano de la comisaría, a oscuras.
+    dark: buildings.filter((b) => b.underground).map((b) => b.r),
+    portals,
+    surfaceWidth: W,
     // Zombies encerrados en las celdas (las z de los planos).
     caged: buildings.flatMap((b) => (b.plan ? planCells(b.plan, b.r.x0, b.r.y0).filter((c) => c.ch === 'z').map((c) => ({ x: c.x + 0.5, y: c.y + 0.5 })) : [])),
     objects,

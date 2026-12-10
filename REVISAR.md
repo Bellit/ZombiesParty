@@ -459,6 +459,15 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
    - Sueltos por las carreteras quedan solo 8 coches y 3 motos.
    - Hay un vehículo nuevo, el coche quemado: se rebusca y da algo de metal y piezas.
 
+120. **Comisaría grande con sótano (hecho):**
+   - La comisaría del pueblo va ahora de acera a acera, y el aparcamiento de delante también. Tiene recepción, despachos, armería con llave, sala de descanso, aseos, interrogatorios y una escalera que baja.
+   - El sótano con los calabozos va aparte del pueblo (el juego solo tiene plantas hacia arriba), en el mismo mapa pero lejos y rodeado de vacío. Al pisar la escalera, de frente, hay un fundido a negro y apareces abajo; para volver, otra escalera.
+   - Abajo, a oscuras y con la linterna, hay una sala de guardia, un cuarto de pruebas y cuatro celdas: tres cerradas con zombies y una abierta.
+   - Los supervivientes que te siguen bajan y suben contigo. En el minimapa, estando abajo, sales en la escalera.
+   - Las misiones de los calabozos marcan la escalera.
+
+121. **Callejones entre bloques (hecho):** en la calle, detrás de un edificio de varias plantas (donde sus plantas altas te tapan en pantalla), esas plantas se vuelven casi transparentes. Así se te ve al pasar por el callejón entre los bloques de pisos.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -58,7 +58,7 @@ export class Roofs {
       const style = ROOF[b.style];
       const z = b.floors * WALL_H;
       // Bloque con azotea: su última planta ya es el techo (sin tejado encima).
-      if (b.terrace) {
+      if (b.terrace || b.underground) {
         this.roofs.push({ g, x0: b.r.x0, y0: b.r.y0, x1: b.r.x1, y1: b.r.y1, doors: b.doors, floors: b.floors });
         continue;
       }
@@ -73,6 +73,23 @@ export class Roofs {
   /** Estás dentro (o en la puerta) de un edificio de varias plantas: se cortan las de encima. */
   insideTall(px: number, py: number): boolean {
     return this.roofs.some((r) => r.floors > 1 && this.open(r, px, py));
+  }
+
+  /**
+   * En la calle, detrás de un edificio de varias plantas (al norte o al oeste, donde sus plantas
+   * altas te tapan en pantalla): se transparentan, como al entrar.
+   */
+  behindTall(px: number, py: number, level: number): boolean {
+    if (level !== 0) return false;
+    return this.roofs.some((r) => {
+      if (r.floors < 2 || (px >= r.x0 && py >= r.y0)) return false;
+      if (px > r.x1 + 1 || py > r.y1 + 1) return false;
+      // Columna de pantalla dentro del edificio y, hacia atrás, tan lejos como su altura.
+      const d = px - py;
+      if (d < r.x0 - r.y1 - 1.5 || d > r.x1 + 1 - r.y0 + 0.5) return false;
+      const reach = r.floors * (WALL_H / 16);
+      return px + py > r.x0 + r.y0 - reach;
+    });
   }
 
   private open(r: Roof, px: number, py: number): boolean {

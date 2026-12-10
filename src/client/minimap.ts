@@ -14,8 +14,9 @@ export class Minimap {
     canvas: HTMLCanvasElement,
     private readonly world: World,
   ) {
-    const W = world.width + world.height;
-    const H = (world.width + world.height) / 2;
+    // Solo el pueblo: lo que queda aparte (el sótano) no sale.
+    const W = this.surfaceW + world.height;
+    const H = (this.surfaceW + world.height) / 2;
     canvas.width = W;
     canvas.height = H;
     this.ctx = canvas.getContext('2d')!;
@@ -25,7 +26,19 @@ export class Minimap {
     this.drawBackground();
   }
 
-  private pos(x: number, y: number): { x: number; y: number } {
+  private get surfaceW(): number {
+    return this.world.map.surfaceWidth ?? this.world.width;
+  }
+
+  /** En el sótano (aparte), en el minimapa sales en la escalera que baja a él. */
+  private onSurface(x: number, y: number): { x: number; y: number } {
+    if (x < this.surfaceW) return { x, y };
+    const pt = this.world.map.portals?.[0];
+    return pt ? { x: pt.a.x + 0.5, y: pt.a.y + 0.5 } : { x, y };
+  }
+
+  private pos(x0: number, y0: number): { x: number; y: number } {
+    const { x, y } = this.onSurface(x0, y0);
     return { x: x - y + this.world.height, y: (x + y) / 2 };
   }
 
@@ -45,7 +58,7 @@ export class Minimap {
       [Tile.Field]: '#6e5034',
     };
     for (let y = 0; y < w.height; y++) {
-      for (let x = 0; x < w.width; x++) {
+      for (let x = 0; x < this.surfaceW; x++) {
         c.fillStyle = colors[w.tileAt(x, y, 0)] ?? '#000';
         const p = this.pos(x, y);
         c.fillRect(Math.floor(p.x), Math.floor(p.y), 2, 1);
@@ -109,6 +122,7 @@ export class Minimap {
     c.fillStyle = '#e05050';
     for (const zb of w.zombies) {
       if (w.raid && meNow && w.phase !== 'horde' && Math.hypot(zb.x - meNow.x, zb.y - meNow.y) > 14) continue;
+      if (zb.x >= this.surfaceW) continue;
       const p = this.pos(zb.x, zb.y);
       c.fillRect(Math.floor(p.x) - 1, Math.floor(p.y), 2, 2);
     }

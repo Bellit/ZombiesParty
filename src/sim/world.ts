@@ -387,7 +387,7 @@ export class World {
     const def = ms.def;
     const rects = this.placeRects(def);
     const place = rects.length > 0 ? rects[Math.floor(this.rng.next() * rects.length)] : null;
-    if (place) ms.mark = { x: (place.r.x0 + place.r.x1 + 1) / 2, y: (place.r.y0 + place.r.y1 + 1) / 2 };
+    if (place) ms.mark = place.markAt ? { x: place.markAt.x + 0.5, y: place.markAt.y + 0.5 } : { x: (place.r.x0 + place.r.x1 + 1) / 2, y: (place.r.y0 + place.r.y1 + 1) / 2 };
     // Uno de los zombies encerrados lleva el objeto (si no queda ninguno, se esconde como siempre).
     const prisoners = def.carrier ? this.zombies.filter((z) => z.caged && z.hp > 0 && !z.carries) : [];
     if (def.carrier && prisoners.length > 0) {
@@ -407,7 +407,7 @@ export class World {
         used.add(ms.cell);
         const [cx, cy] = this.cellOf(ms.cell);
         const own = rects.find((p) => cx >= p.r.x0 && cx <= p.r.x1 && cy >= p.r.y0 && cy <= p.r.y1);
-        if (own) ms.mark = { x: (own.r.x0 + own.r.x1 + 1) / 2, y: (own.r.y0 + own.r.y1 + 1) / 2 };
+        if (own) ms.mark = own.markAt ? { x: own.markAt.x + 0.5, y: own.markAt.y + 0.5 } : { x: (own.r.x0 + own.r.x1 + 1) / 2, y: (own.r.y0 + own.r.y1 + 1) / 2 };
       }
     }
     if (def.kind === 'rescue' && def.survivor && place) this.spawnEscort(def.survivor, place.r, def.level ?? 0);
@@ -1628,6 +1628,7 @@ export class World {
     this.resolveCollision(p, PLAYER.radius, 'player');
     this.pushOutOfVehicles(p, PLAYER.radius);
     this.takeStairs(p);
+    this.takePortal(p, my);
 
     p.aimX = input.aimX;
     p.aimY = input.aimY;
@@ -4163,6 +4164,45 @@ export class World {
       p.vehicle = null;
       this.resolveCollision(p, PLAYER.radius, 'player');
       this.hurtPlayer(p, VEHICLE_BLAST.driverDamage);
+    }
+  }
+
+  /**
+   * Escalera al sótano: al pisar una de las dos subiendo hacia el norte, apareces al pie de la otra (una casilla al sur),
+   * y contigo los supervivientes que te siguen de cerca.
+   */
+  /** Escalera por la que acabas de pasar: no vuelve a llevarte hasta que dejas de avanzar fuera de ella. */
+  private portalLock = new Map<string, { x: number; y: number }>();
+
+  private takePortal(p: PlayerState, my: number): void {
+    if (p.level !== 0 || !this.map.portals) return;
+    // Tras pasar, hay que soltar el avance fuera de la escalera para volver a usarla (si no, rebotarías).
+    const lock = this.portalLock.get(p.id);
+    if (lock) {
+      const on = Math.floor(p.x) === Math.floor(lock.x) && Math.floor(p.y) === Math.floor(lock.y);
+      if (on || my <= -0.3) return;
+      this.portalLock.delete(p.id);
+    }
+    // Como las escaleras: se entra de frente, andando hacia el norte.
+    if (my > -0.3) return;
+    const cx = Math.floor(p.x);
+    const cy = Math.floor(p.y);
+    for (const pt of this.map.portals) {
+      const from = pt.a.x === cx && pt.a.y === cy ? pt.a : pt.b.x === cx && pt.b.y === cy ? pt.b : null;
+      if (!from) continue;
+      const to = from === pt.a ? pt.b : pt.a;
+      const ox = p.x;
+      const oy = p.y;
+      p.x = to.x + 0.5;
+      p.y = to.y + 1.5;
+      this.portalLock.set(p.id, { x: to.x + 0.5, y: to.y + 0.5 });
+      for (const e of this.escorts) {
+        if (e.state !== 'following' || e.leader !== p.id || e.level !== 0 || Math.hypot(e.x - ox, e.y - oy) > 6) continue;
+        e.x = p.x + (this.rng.next() - 0.5) * 0.6;
+        e.y = p.y + 0.6;
+      }
+      this.events.push({ type: 'portal', playerId: p.id, down: to === pt.b });
+      return;
     }
   }
 

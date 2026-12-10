@@ -504,6 +504,8 @@ export type GameEvent =
   | { type: 'weaponsRepaired'; playerId: string }
   | { type: 'searched'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
   | { type: 'unlocked'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
+  /** Ha bajado al sótano (down) o ha subido de él por su escalera. */
+  | { type: 'portal'; playerId: string; down: boolean }
   | { type: 'searchStopped'; playerId: string }
   | { type: 'playerHurt'; playerId: string }
   | { type: 'playerDied'; playerId: string }

@@ -13,6 +13,7 @@ import type { LootKind } from './types';
  *   J  banco de iglesia                       L  altar             G  coche (garaje, taller)
  *   u  mueble cualquiera                      I  vitrina de medicinas
  *   =  reja de celda (cerrada)  !  puerta de la armería (con llave)  g  armero  z  zombi encerrado
+ *   b  escalera que baja al sótano  s  escalera que sube del sótano (se pasa de una a otra)
  * Los huecos de una casilla en un tabique son las puertas de dentro. En la escalera, el plano
  * de arriba tiene suelo donde llega (la casilla de encima del último escalón), y el hueco se
  * abre solo.
@@ -120,30 +121,39 @@ export const PLANS: Record<string, string[][]> = {
     ],
   ],
   // Comisaría del pueblo: recepción a la entrada, despacho y armería al fondo.
+  // Comisaría del pueblo, de acera a acera: recepción, despachos, armería (con llave), sala de
+  // descanso, aseos, interrogatorios y la escalera que baja al sótano (b).
   comisaria: [
     [
-      '####DD#####',
-      '#P.......P#',
-      '#...ZKK...#',
-      '#.........#',
-      'D.........#',
-      '###.####!##',
-      '#E..E#g..g#',
-      '#H...#Q..O#',
-      '##.########',
+      '#########DD#########',
+      '#E.E.#P.......#g..Q#',
+      '#H...#..ZKK...#g..O#',
+      '#E.E..........#....#',
+      '#H...#........#u..H#',
+      '##.###P......P###!##',
+      'D..................D',
+      '###.####.###.####.##',
+      '#E..M.#A.V#T.W#....#',
+      '#.....#...#...#....#',
+      '#H....#...#...#..b.#',
+      '#....O#KSF#T.W#....#',
+      '####################',
     ],
   ],
-  // Calabozos, detrás de la comisaría (comparten su muro de atrás): un pasillo y tres celdas
-  // con rejas; dos cerradas con zombies dentro y la del medio abierta.
+  // Sótano de la comisaría, aparte del pueblo y a oscuras: se llega por la escalera (s sube).
+  // Sala de guardia, cuarto de pruebas y cuatro celdas con rejas; tres cerradas con zombies.
   calabozo: [
     [
-      '##.#######',
-      '#H......E#',
-      '#........#',
-      '#==#=.#==#',
-      '#z.#..#z.#',
-      '#..#BT#.z#',
-      '##########',
+      '####################',
+      '#....#E..H#O.Q..QQ.#',
+      '#.s..#....#........#',
+      '#....#E...#H......H#',
+      '##.####.####.#######',
+      '#..................#',
+      '#===#=.=#===#===#..#',
+      '#z..#...#.z.#..z#..#',
+      '#.BT#BT.#T.B#B.T#HQ#',
+      '####################',
     ],
   ],
   // Supermercado: neveras al fondo, pasillos de estanterías y las cajas.

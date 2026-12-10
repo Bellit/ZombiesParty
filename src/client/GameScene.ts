@@ -491,12 +491,14 @@ export class GameScene extends Phaser.Scene {
     const ground = new GroundLayer(this, -1000);
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
+        // Fuera del pueblo (alrededor del sótano) no hay suelo: negro.
+        if (this.world.tileAt(x, y, 0) === Tile.Void) continue;
         const s = toScreen(x, y);
         const cut = this.wallFloor(x, y, 0);
         if (cut === null) ground.put(s.x, s.y, this.groundKey(x, y));
         else {
           // Bajo un muro fino: el suelo de fuera y, encima, el de dentro.
-          ground.put(s.x, s.y, cut.under);
+          if (cut.under) ground.put(s.x, s.y, cut.under);
           ground.put(s.x, s.y, GROUND.floorCut(cut.outside));
         }
       }
@@ -533,12 +535,15 @@ export class GameScene extends Phaser.Scene {
     let outside = 0;
     let under: string = GROUND.floor;
     const dirs: [number, number, number][] = [[0, -1, 1], [1, 0, 2], [0, 1, 4], [-1, 0, 8]];
+    let voidOut = l === 0;
     for (const [dx, dy, bit] of dirs) {
       if (indoor(x + dx, y + dy)) continue;
       outside |= bit;
-      if (l === 0 && under === GROUND.floor && w.inBounds(x + dx, y + dy)) under = this.groundKey(x + dx, y + dy);
+      if (!w.inBounds(x + dx, y + dy) || w.tileAt(x + dx, y + dy, 0) !== Tile.Void) voidOut = false;
+      if (l === 0 && under === GROUND.floor && w.inBounds(x + dx, y + dy) && w.tileAt(x + dx, y + dy, 0) !== Tile.Void) under = this.groundKey(x + dx, y + dy);
     }
-    return { outside, under };
+    // Muro que da al vacío (el sótano): fuera no hay suelo.
+    return { outside, under: outside && voidOut ? '' : under };
   }
 
   private groundKey(x: number, y: number): string {
@@ -737,6 +742,10 @@ export class GameScene extends Phaser.Scene {
         }
       }
     }
+    for (const pt of w.map.portals ?? []) {
+      this.drawStairsDown(pt.a.x, pt.a.y);
+      this.drawStairsUp(pt.b.x, pt.b.y);
+    }
     for (const st of w.map.stairs) {
       this.stairGfx.push({ g: this.drawStair(st.l, st.x, st.y), l: st.l });
       // La que sube a una azotea sale por una caseta que tapa el hueco.
@@ -747,6 +756,71 @@ export class GameScene extends Phaser.Scene {
       const s = toScreen(d.x, d.y);
       this.add.image(s.x, s.y, 'doormat').setOrigin(0.5, 0).setDepth(-690);
     }
+  }
+
+  /** Escalera que baja al sótano: un hueco en el suelo con escalones que se pierden en lo oscuro. */
+  private drawStairsDown(x: number, y: number): void {
+    const g = this.add.graphics().setDepth(-640);
+    const pt = (px: number, py: number, z = 0) => {
+      const s = toScreen(px, py);
+      return new Phaser.Math.Vector2(s.x, s.y - z);
+    };
+    const quad = (pts: [number, number][], color: number) => {
+      g.fillStyle(color, 1);
+      g.fillPoints(pts.map(([a, b]) => pt(a, b)), true);
+    };
+    quad([[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], 0x0c0d12);
+    // Escalones: del borde sur hacia el norte, cada vez más oscuros (bajan).
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const v0 = y + 1 - (i + 1) / n;
+      const v1 = v0 + 0.6 / n;
+      const c = Phaser.Display.Color.GetColor(150 - i * 22, 124 - i * 19, 96 - i * 15);
+      quad([[x + 0.1, v0], [x + 0.9, v0], [x + 0.9, v1], [x + 0.1, v1]], c);
+    }
+    // Barandillas a los lados.
+    const rail = this.add.graphics().setDepth(this.dep(x + 0.5, y + 1, 0));
+    rail.lineStyle(2, 0x3a3c48, 1);
+    for (const u of [x + 0.04, x + 0.96]) {
+      const a = pt(u, y + 1, 16);
+      const b = pt(u, y, 16);
+      rail.lineBetween(a.x, a.y, b.x, b.y);
+      for (const v of [y + 1, y + 0.5, y]) {
+        const p0 = pt(u, v, 0);
+        const p1 = pt(u, v, 16);
+        rail.lineBetween(p0.x, p0.y, p1.x, p1.y);
+      }
+    }
+  }
+
+  /** Escalera del sótano que sube a la comisaría: tramo hacia el norte que acaba en la oscuridad. */
+  private drawStairsUp(x: number, y: number): void {
+    const g = this.add.graphics().setDepth(this.dep(x + 0.5, y + 0.5, 0));
+    const pt = (px: number, py: number, z: number) => {
+      const s = toScreen(px, py);
+      return new Phaser.Math.Vector2(s.x, s.y - z);
+    };
+    const quad = (pts: [number, number, number][], color: number) => {
+      g.fillStyle(color, 1);
+      g.fillPoints(pts.map(([a, b, c]) => pt(a, b, c)), true);
+    };
+    const steps = 6;
+    const run = 1 / steps;
+    const rise = 30 / steps;
+    for (let i = 0; i < steps; i++) {
+      const ya = y + 1 - i * run;
+      quad([[x + 1, ya, 0], [x + 1, ya - run, 0], [x + 1, ya - run, (i + 1) * rise], [x + 1, ya, (i + 1) * rise]], 0x5a5048);
+    }
+    for (let i = steps - 1; i >= 0; i--) {
+      const ya = y + 1 - i * run;
+      const z = (i + 1) * rise;
+      quad([[x, ya - run, z], [x + 1, ya - run, z], [x + 1, ya, z], [x, ya, z]], i % 2 ? 0x8a8478 : 0x9a9488);
+      quad([[x, ya, z - rise], [x + 1, ya, z - rise], [x + 1, ya, z], [x, ya, z]], 0x6a645a);
+    }
+    g.lineStyle(2, 0x3a3c48, 1);
+    const a = pt(x + 0.06, y + 1, 18);
+    const b = pt(x + 0.06, y, 48);
+    g.lineBetween(a.x, a.y, b.x, b.y);
   }
 
   /** Caseta de la escalera en una azotea (planta l): tapa el hueco y se abre al norte, por donde sales. */
@@ -1614,6 +1688,19 @@ export class GameScene extends Phaser.Scene {
           sound.play('unlock');
           this.hud.banner(`¡Nivel ${now}!`, 'Vuelve con vida para quedártelo y gastar el punto en la base');
         }
+        break;
+      }
+      case 'portal': {
+        if (e.playerId !== this.localId) break;
+        // Fundido a negro corto y la cámara salta al otro lado (sin cruzar el mapa deslizándose).
+        const me = this.world.players.get(this.localId);
+        const cam = this.cameras.main;
+        if (me) {
+          const s = this.scr(me.x, me.y, me.level);
+          cam.centerOn(s.x, s.y - 20);
+        }
+        cam.fadeIn(450, 0, 0, 0);
+        this.hud.toast(e.down ? 'Bajas al sótano de la comisaría' : 'Subes a la comisaría');
         break;
       }
       case 'unlocked': {
@@ -2751,9 +2838,11 @@ export class GameScene extends Phaser.Scene {
   private updateLevels(dt: number): void {
     const me = this.world.players.get(this.localId);
     const cut = me ? this.roofs.insideTall(me.x, me.y) : false;
+    // Detrás de un bloque alto (en un callejón): sus plantas de arriba casi transparentes.
+    const behind = !cut && me ? this.roofs.behindTall(me.x, me.y, me.level) : false;
     const k = Math.min(1, dt * 10);
     for (let l = 0; l < this.world.map.levels; l++) {
-      const target = l <= this.viewLevel || !cut ? 1 : 0;
+      const target = l <= this.viewLevel ? 1 : cut ? 0 : behind ? 0.22 : 1;
       const a = this.levelAlpha[l] ?? 1;
       this.levelAlpha[l] = dt > 0 ? a + (target - a) * k : target;
       const show = this.levelAlpha[l] > 0.02;
