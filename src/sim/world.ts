@@ -2447,6 +2447,7 @@ export class World {
       const d = Math.hypot(zx, zy);
       if (d > SHOVE.range + hitRadius(z)) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
+      if (this.wallBetween(p.level, p.x, p.y, z.x, z.y)) continue;
       // Hacia fuera desde el jugador (no solo hacia donde apunta), en pasos cortos para no atravesar paredes.
       const ux = d > 0.2 ? zx / d : dx;
       const uy = d > 0.2 ? zy / d : dy;
@@ -2552,6 +2553,7 @@ export class World {
       const d = Math.hypot(zx, zy);
       if (d > m.range + hitRadius(z)) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
+      if (this.wallBetween(p.level, p.x, p.y, z.x, z.y)) continue;
       this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
       if (item.weapon === 'hammer' && z.hp > 0) z.stun = z.kind === 'boss' || z.elite ? HAMMER_STUN.boss : HAMMER_STUN.normal;
       hit = true;
@@ -3017,7 +3019,7 @@ export class World {
       const near = (this.raid || this.assault) && this.escorts.length > 0 ? this.nearestEscort(z) : null;
       if (near && !keepAway && near.d < (p ? d : Infinity) && (z.aggro || z.hunt || near.d < 3)) {
         const e = near.e;
-        if (near.d <= ZOMBIE.attackRange + ESCORT.radius + (z.r - 0.3)) {
+        if (near.d <= ZOMBIE.attackRange + ESCORT.radius + (z.r - 0.3) && !this.wallBetween(z.level, z.x, z.y, e.x, e.y)) {
           z.vx = 0;
           z.vy = 0;
           z.attacking = true;
@@ -3042,7 +3044,8 @@ export class World {
         }
       }
 
-      if (p && !keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3)) {
+      // Solo muerde si no hay una pared en medio (al otro lado de un tabique sigue buscando camino).
+      if (p && !keepAway && d <= ZOMBIE.attackRange + PLAYER.radius + (z.r - 0.3) && !this.wallBetween(z.level, z.x, z.y, p.x, p.y)) {
         z.vx = 0;
         z.vy = 0;
         z.attacking = true;
@@ -3831,6 +3834,16 @@ export class World {
       best = Math.min(best, Math.hypot(x - px, y - py));
     }
     return best;
+  }
+
+  /** ¿Hay un muro (fino o entero) entre dos puntos cercanos? Para los golpes: no se pega a través de una pared. */
+  private wallBetween(l: number, x0: number, y0: number, x1: number, y1: number): boolean {
+    const steps = Math.max(2, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 0.05));
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      if (this.solidAt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, l)) return true;
+    }
+    return false;
   }
 
   private lineOfSight(l: number, x0: number, y0: number, x1: number, y1: number): boolean {

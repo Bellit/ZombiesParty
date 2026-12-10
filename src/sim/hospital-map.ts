@@ -89,13 +89,13 @@ export function buildHospitalMap(): MapDef {
   innerWall(0, 22, 15, 22, 19, []);
   innerWall(0, 44, 15, 44, 32, [{ x: 44, y: 19 }, { x: 44, y: 20 }, { x: 44, y: 28 }]);
   innerWall(0, 45, 24, 54, 24, [{ x: 49, y: 24 }]);
-  stair(0, 31, 32);
+  stair(0, 31, 31);
   // Primera planta: habitaciones al norte y al sur de un pasillo.
   innerWall(1, 17, 21, 54, 21, [{ x: 19, y: 21 }, { x: 24, y: 21 }, { x: 29, y: 21 }, { x: 34, y: 21 }, { x: 39, y: 21 }, { x: 44, y: 21 }, { x: 49, y: 21 }, { x: 53, y: 21 }]);
   for (const x of [22, 27, 32, 37, 42, 47, 51]) innerWall(1, x, 15, x, 20, []);
   innerWall(1, 17, 26, 54, 26, [{ x: 19, y: 26 }, { x: 24, y: 26 }, { x: 31, y: 26 }, { x: 41, y: 26 }, { x: 48, y: 26 }, { x: 53, y: 26 }]);
   for (const x of [22, 27, 36, 46, 51]) innerWall(1, x, 27, x, 32, []);
-  stair(1, 41, 32);
+  stair(1, 41, 31);
   // Segunda planta: dos quirófanos al oeste, el pasillo en medio, otro quirófano y el almacén al este.
   innerWall(2, 29, 15, 29, 32, [{ x: 29, y: 18 }, { x: 29, y: 28 }]);
   innerWall(2, 17, 23, 28, 23, []);

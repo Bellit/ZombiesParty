@@ -442,6 +442,12 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 116. **Menú principal nuevo (hecho):** solo el logo y tres botones: Jugar (lleva directamente a la base), Opciones (dificultad, sonido y controles) y Créditos (un juego de DBellido; Phaser, las letras, la ayuda de Claude y el sonido hecho en el código). Lo demás ya estaba en la base (salir a saquear, almacén, entrenar y edificios), y lo que faltaba se ha llevado allí: una taquilla junto a Entrenar para el personaje (elegirlo, su aspecto y sus mejoras; avisa si hay mejoras por gastar) y un tablón con los logros. De fondo, el pueblo con un velo oscuro y sin la cuadrícula de construir.
 
+117. **Fallos encontrados jugando (10-12-2026).** Arreglados: el interior que se veía sobre el tejado, las 8 escaleras a las que no se llegaba (2 bloques del pueblo y las zonas generadas), y los golpes a través de las paredes (mordisco, golpe y empujón). Queda por revisar: los muros invisibles junto a los muebles.
+   - Una casa (la iglesia) tiene el tejado puesto pero se ve el interior (bancos, altar, estantería) por encima.
+   - En un bloque de pisos, la escalera para subir está muy pegada a la pared de abajo y no se puede llegar a ella.
+   - Los zombies te hacen daño desde el otro lado de una pared, y tú les puedes pegar cuerpo a cuerpo a través de ella.
+   - Dentro de las casas hay muros invisibles, sobre todo junto a los muebles pegados a la pared.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

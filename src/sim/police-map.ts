@@ -73,7 +73,7 @@ export function buildPoliceMap(): MapDef {
   innerWall(0, 27, 17, 27, 20, []);
   innerWall(0, 42, 17, 42, 30, [{ x: 42, y: 27 }]);
   innerWall(0, 43, 23, 50, 23, [{ x: 46, y: 23 }]);
-  stair(0, 32, 30);
+  stair(0, 32, 29);
   // Primera planta: despachos a los dos lados de un pasillo.
   innerWall(1, 30, 17, 30, 30, [{ x: 30, y: 21 }, { x: 30, y: 28 }]);
   innerWall(1, 42, 17, 42, 30, [{ x: 42, y: 21 }, { x: 42, y: 28 }]);

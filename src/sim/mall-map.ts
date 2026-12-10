@@ -90,8 +90,8 @@ export function buildMallMap(): MapDef {
   for (const x of [33, 39]) innerWall(0, x, 19, x, 22, [], WallStyle.Shop);
   innerWall(0, 44, 19, 44, 40, [{ x: 44, y: 25 }, { x: 44, y: 34 }, { x: 44, y: 35 }]);
   innerWall(0, 45, 29, 56, 29, [], WallStyle.Metal);
-  stair(0, 30, 40);
-  stair(0, 42, 40);
+  stair(0, 30, 39);
+  stair(0, 42, 39);
   // Primera planta: ropa al oeste, la galería, el cine (noreste, sin ventanas) y deportes (sureste).
   innerWall(1, 28, 19, 28, 40, [{ x: 28, y: 24 }, { x: 28, y: 25 }, { x: 28, y: 32 }]);
   innerWall(1, 15, 29, 27, 29, [{ x: 21, y: 29 }]);

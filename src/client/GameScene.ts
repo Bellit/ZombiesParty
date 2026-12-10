@@ -460,13 +460,18 @@ export class GameScene extends Phaser.Scene {
     const H = this.world.height;
     const out = new Float32Array(W * H);
     const R = 8;
+    // Lo que está dentro de otro edificio lo tapa su propio tejado: no se sube por encima.
+    const indoor = new Uint8Array(W * H);
+    for (const b of this.world.map.buildings) {
+      for (let y = Math.max(0, b.r.y0); y <= Math.min(H - 1, b.r.y1); y++) for (let x = Math.max(0, b.r.x0); x <= Math.min(W - 1, b.r.x1); x++) indoor[y * W + x] = 1;
+    }
     for (const b of this.world.map.buildings) {
       const { x0, y0, x1, y1 } = b.r;
       const roof = (b.floors - 1) * LV + depthOf(x1 + 1, y1 + 1) + 6;
       for (let y = y0; y <= Math.min(H - 1, y1 + R); y++) {
         for (let x = x0; x <= Math.min(W - 1, x1 + R); x++) {
-          if (x <= x1 && y <= y1) continue;
           const i = y * W + x;
+          if ((x <= x1 && y <= y1) || indoor[i]) continue;
           if (roof > out[i]) out[i] = roof;
         }
       }

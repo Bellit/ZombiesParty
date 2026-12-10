@@ -62,7 +62,7 @@ export function buildMilitaryMap(): MapDef {
   // Comandancia: abajo, la sala de radio (oeste) y las oficinas (este); arriba, los despachos
   // (norte) y el despacho del coronel (sureste).
   innerWall(0, 49, 14, 49, 25, [{ x: 49, y: 18 }, { x: 49, y: 22 }]);
-  stair(0, 43, 25);
+  stair(0, 43, 24);
   innerWall(1, 41, 19, 57, 19, [{ x: 45, y: 19 }, { x: 52, y: 19 }]);
   innerWall(1, 50, 20, 50, 25, [{ x: 50, y: 22 }]);
   // Búnker: la sala de mando al este, tras una pared con una sola puerta.
