@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
-import { type IsoPainter, propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
+import { drawOriented, type IsoPainter, type Orient, propOrigin, propPainter, propSize, tones, type Colors } from './iso-paint';
 import { makeHi as make, OUTLINE, shade, type G } from './pixel';
 
 /**
@@ -521,25 +521,25 @@ const BLANKETS = [0x4a6a9a, 0x9a4a5a, 0x5a8a5a];
 /** Cama: patas y cabecero de madera, colchón, manta de color y almohada. */
 function drawBed(g: G, blanket: number): void {
   const P = propPainter(g, PROP_H.bed!);
-  P.shadow(0.06, 0.2, 0.96, 0.84, 0.2);
-  P.prism(0.08, 0.22, 0.94, 0.82, 5, WOOD);
-  P.prism(0.1, 0.24, 0.92, 0.8, 4, WHITE, 5);
-  P.prism(0.36, 0.24, 0.92, 0.8, 1.5, tones(blanket), 9); // manta
-  P.line([0.36, 0.8, 7], [0.92, 0.8, 7], shade(blanket, 0.7));
-  P.prism(0.13, 0.3, 0.32, 0.74, 2, tones(0xffffff), 9); // almohada
-  P.prism(0.06, 0.2, 0.1, 0.84, 14, WOOD); // cabecero
+  P.shadow(0.16, 0.06, 0.84, 0.96, 0.2);
+  P.prism(0.06 + 0.12, 0.08, 0.82, 0.94, 5, WOOD);
+  P.prism(0.2, 0.1, 0.8, 0.92, 4, WHITE, 5);
+  P.prism(0.2, 0.36, 0.8, 0.92, 1.5, tones(blanket), 9); // manta
+  P.line([0.2, 0.92, 7], [0.8, 0.92, 7], shade(blanket, 0.7));
+  P.prism(0.26, 0.13, 0.74, 0.3, 2, tones(0xffffff), 9); // almohada
+  P.prism(0.18, 0.06, 0.82, 0.1, 14, WOOD); // cabecero, contra la pared
 }
 
 /** Nevera: alta y blanca, con dos puertas y tiradores. */
 function drawFridge(g: G): void {
   const P = propPainter(g, PROP_H.fridge!);
-  P.shadow(0.18, 0.22, 0.86, 0.82, 0.22);
-  P.prism(0.2, 0.25, 0.82, 0.78, 34, WHITE);
-  P.stripe(0.2, 0.25, 0.82, 0.78, 22, 0xb8b8b0, 0x9a9a92);
-  P.east(0.82, 0.3, 0.34, 24, 31, 0x8a909c); // tiradores
-  P.east(0.82, 0.3, 0.34, 12, 19, 0x8a909c);
-  P.dot(0.82, 0.62, 28, 0xd9483b, 1); // imán
-  P.dot(0.82, 0.5, 15, 0x3a7ad9, 1);
+  P.shadow(0.18, 0.2, 0.84, 0.82, 0.22);
+  P.prism(0.2, 0.22, 0.8, 0.78, 34, WHITE);
+  P.south(0.78, 0.2, 0.8, 21.5, 22.5, 0xb8b8b0); // junta entre puertas
+  P.south(0.78, 0.66, 0.7, 24, 31, 0x8a909c); // tiradores
+  P.south(0.78, 0.66, 0.7, 12, 19, 0x8a909c);
+  P.south(0.78, 0.3, 0.36, 26, 29, 0xd9483b); // imanes
+  P.south(0.78, 0.42, 0.46, 15, 17, 0x3a7ad9);
 }
 
 /** Cocina de gas: fogones negros encima y horno con cristal. */
@@ -550,11 +550,11 @@ function drawStove(g: G): void {
   P.prism(0.22, 0.27, 0.8, 0.76, 0.5, tones(0x2a2c32), 16);
   for (const [u, v] of [[0.36, 0.4], [0.64, 0.4], [0.36, 0.64], [0.64, 0.64]]) {
     P.poly([[u - 0.07, v - 0.07, 16.6], [u + 0.07, v - 0.07, 16.6], [u + 0.07, v + 0.07, 16.6], [u - 0.07, v + 0.07, 16.6]], 0x4a4e56);
-    P.dot(u, v, 16.6, 0x8a909c, 1);
   }
-  P.east(0.82, 0.32, 0.72, 4, 12, 0x2a2c32); // horno
-  P.east(0.82, 0.36, 0.68, 5.5, 10.5, 0x4a3a2a);
-  P.east(0.82, 0.34, 0.7, 13, 14, 0x8a909c); // asa
+  P.south(0.78, 0.28, 0.74, 3, 11, 0x2a2c32); // horno
+  P.south(0.78, 0.32, 0.7, 4.5, 9.5, 0x4a3a2a);
+  P.south(0.78, 0.3, 0.72, 12, 13, 0x8a909c); // asa
+  for (const u of [0.32, 0.44, 0.56, 0.68]) P.south(0.78, u, u + 0.05, 14, 15.5, 0x2a2c32); // mandos
 }
 
 /** Encimera con fregadero: armario de madera, encimera gris, pila y grifo. */
@@ -809,7 +809,17 @@ function hash(cx: number, cy: number): number {
  * Textura de un objeto del mapa en (cx, cy). alongU indica si un vehículo va
  * en el eje u; si no se sabe, se decide por la casilla.
  */
-export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean): PropLook | null {
+/** Muebles que van contra la pared: se giran y se pegan al muro que tengan detrás. */
+export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet']);
+
+/** Con orient, la versión pegada al muro de ese lado (0 N, 1 O, 2 S, 3 E). */
+export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean, orient?: Orient): PropLook | null {
+  const base = propLookBase(kind, cx, cy, alongU);
+  if (!base || orient === undefined || !WALL_FURNITURE.has(kind)) return base;
+  return { ...base, key: `${base.key}_o${orient}` };
+}
+
+function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean): PropLook | null {
   const h = hash(cx, cy);
   const dir = alongU ?? (h & 1) === 0;
   switch (kind) {
@@ -882,6 +892,11 @@ export function generateProps(scene: Phaser.Scene): void {
     const s = propSize(PROP_H[kind]!);
     make(scene, key, s.w, s.h, draw, true, true, glassShine);
   };
+  // Muebles de pared: el normal (suelto) y uno pegado a cada muro posible, girado.
+  const sizedO = (kind: LootKind, key: string, draw: (g: G) => void) => {
+    sized(kind, key, draw);
+    for (const o of [0, 1, 2, 3] as Orient[]) sized(kind, `${key}_o${o}`, (g) => drawOriented(o, true, () => draw(g)));
+  };
   for (const dir of [true, false]) {
     const d = dir ? 'u' : 'v';
     CAR_COLORS.forEach((c, i) => sized('car', `prop_car_${i}_${d}`, (g) => drawCar(g, c, dir)));
@@ -901,27 +916,27 @@ export function generateProps(scene: Phaser.Scene): void {
   sized('chest', 'prop_chest', drawChest);
   sized('pump', 'prop_pump', drawPump);
   for (let i = 0; i < 3; i++) sized('scrap', `prop_scrap_${i}`, (g) => drawScrap(g, 100 + i * 17));
-  WARDROBE_WOOD.forEach((c, i) => sized('wardrobe', `prop_wardrobe_${i}`, (g) => drawWardrobe(g, c)));
-  SOFA_COLORS.forEach((c, i) => sized('sofa', `prop_sofa_${i}`, (g) => drawSofa(g, c)));
-  sized('tv', 'prop_tv', drawTv);
+  WARDROBE_WOOD.forEach((c, i) => sizedO('wardrobe', `prop_wardrobe_${i}`, (g) => drawWardrobe(g, c)));
+  SOFA_COLORS.forEach((c, i) => sizedO('sofa', `prop_sofa_${i}`, (g) => drawSofa(g, c)));
+  sizedO('tv', 'prop_tv', drawTv);
   sized('shelf', 'prop_shelf', drawShelf);
   sized('metalCrate', 'prop_metalCrate', drawMetalCrate);
   sized('hospitalBed', 'prop_hospitalBed', drawHospitalBed);
   sized('tent', 'prop_tent', drawTent);
-  sized('medCabinet', 'prop_medCabinet', drawMedCabinet);
+  sizedO('medCabinet', 'prop_medCabinet', drawMedCabinet);
   for (let k = 0; k < 2; k++) MACHINE_COLORS.forEach((c, i) => sized('machine', `prop_machine_${k}_${i}`, (g) => drawMachine(g, c, k)));
   for (let i = 0; i < 3; i++) sized('rubble', `prop_rubble_${i}`, (g) => drawRubble(g, 300 + i * 29));
   sized('barrel', 'prop_barrel', drawBarrel);
-  BLANKETS.forEach((c, i) => sized('bed', `prop_bed_${i}`, (g) => drawBed(g, c)));
-  sized('fridge', 'prop_fridge', drawFridge);
-  sized('stove', 'prop_stove', drawStove);
-  sized('counter', 'prop_counter', drawCounter);
-  sized('toilet', 'prop_toilet', drawToilet);
-  sized('bathtub', 'prop_bathtub', drawBathtub);
-  sized('washbasin', 'prop_washbasin', drawWashbasin);
+  BLANKETS.forEach((c, i) => sizedO('bed', `prop_bed_${i}`, (g) => drawBed(g, c)));
+  sizedO('fridge', 'prop_fridge', drawFridge);
+  sizedO('stove', 'prop_stove', drawStove);
+  sizedO('counter', 'prop_counter', drawCounter);
+  sizedO('toilet', 'prop_toilet', drawToilet);
+  sizedO('bathtub', 'prop_bathtub', drawBathtub);
+  sizedO('washbasin', 'prop_washbasin', drawWashbasin);
   sized('diningTable', 'prop_diningTable', drawDiningTable);
   sized('plant', 'prop_plant', drawPlant);
-  sized('bookshelf', 'prop_bookshelf', drawBookshelf);
+  sizedO('bookshelf', 'prop_bookshelf', drawBookshelf);
   sized('bench', 'prop_bench', drawBench);
   for (let i = 0; i < 3; i++) sized('wreck', `prop_wreck_${i}`, (g) => drawWreck(g, 500 + i * 31));
   FURNITURE_TYPES.forEach((t, i) =>

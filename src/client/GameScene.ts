@@ -23,6 +23,7 @@ import { type Hud, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures } from './textures';
 import { GroundLayer, GROUND } from './ground';
+import type { Orient } from './iso-paint';
 import { TREE_VARIANTS } from './nature';
 
 /** Clase de árbol de una casilla: casi la mitad el de siempre, el resto repartido. */
@@ -32,7 +33,7 @@ function treeVariant(cx: number, cy: number): number {
   const r = ((h ^ (h >>> 15)) >>> 0) % 100;
   return r < 40 ? 0 : r < 55 ? 1 : r < 72 ? 2 : r < 86 ? 3 : 4;
 }
-import { PROP_H, propLook } from './props';
+import { PROP_H, propLook , WALL_FURNITURE } from './props';
 import { VEHICLES } from '../sim/constants';
 import { ensureThinWall, Face, type FaceId, ruinKey, WALL_H, wallOrigin } from './walls';
 import { Minimap } from './minimap';
@@ -1986,12 +1987,25 @@ export class GameScene extends Phaser.Scene {
       const o = fenceOrigin();
       return { key: fenceKey(this.fenceMask(cx, cy, l)), ox: o.x, oy: o.y };
     }
-    const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy));
+    const prop = propLook(kind as LootKind, cx, cy, this.vehicleAxis(cx, cy), WALL_FURNITURE.has(kind as LootKind) ? this.wallBehind(cx, cy, l) : undefined);
     if (prop) return prop;
     // Árboles de varias clases, según la casilla.
     const t = kind === 'tree' ? TREE_VARIANTS[treeVariant(cx, cy)] : CUBES[kind as LootKind]!;
     const o = cubeOrigin(t);
     return { key: t.key, ox: o.x, oy: o.y };
+  }
+
+  /**
+   * Muro que tiene detrás un mueble (0 N, 1 O, 2 S, 3 E): uno pegado que no tenga otro muro
+   * enfrente (así el mueble mira hacia la habitación). Sin muro al lado, undefined.
+   */
+  private wallBehind(cx: number, cy: number, l: number): Orient | undefined {
+    const wall = (x: number, y: number) => this.world.inBounds(x, y) && this.world.tileAt(x, y, l) === Tile.Wall;
+    const sides: [Orient, number, number][] = [[0, 0, -1], [1, -1, 0], [2, 0, 1], [3, 1, 0]];
+    const touching = sides.filter(([, dx, dy]) => wall(cx + dx, cy + dy));
+    if (touching.length === 0) return undefined;
+    const open = touching.find(([, dx, dy]) => !wall(cx - dx, cy - dy));
+    return (open ?? touching[0])[0];
   }
 
   /** Los vehículos se orientan según la carretera: true si va en el eje x del mundo. */

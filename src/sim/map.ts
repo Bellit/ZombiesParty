@@ -451,6 +451,7 @@ export function buildTownMap(): MapDef {
     bases.some((b) => x >= b.zone.x0 - 1 && x <= b.zone.x1 + 1 && y >= b.zone.y0 - 1 && y <= b.zone.y1 + 1);
 
   // ---- Vallas de jardín: rodean la casa a 2 casillas, abiertas por el lado de la puerta.
+  const fences = new Set<number>();
   for (const b of buildings) {
     if (!b.fence) continue;
     const f = { x0: b.r.x0 - 2, y0: b.r.y0 - 2, x1: b.r.x1 + 2, y1: b.r.y1 + 2 };
@@ -458,20 +459,26 @@ export function buildTownMap(): MapDef {
     const openN = door.y === b.r.y0;
     const openS = door.y === b.r.y1;
     for (let x = f.x0; x <= f.x1; x++) {
-      if (!openN) onFence(x, f.y0);
-      if (!openS) onFence(x, f.y1);
+      if (!openN) onFence(x, f.y0, false);
+      if (!openS) onFence(x, f.y1, false);
     }
     for (let y = f.y0; y <= f.y1; y++) {
       if (openN && y === f.y0) continue;
       if (openS && y === f.y1) continue;
-      onFence(f.x0, y);
-      onFence(f.x1, y);
+      onFence(f.x0, y, true);
+      onFence(f.x1, y, true);
     }
   }
-  function onFence(x: number, y: number) {
+  /**
+   * Un tramo de valla. Si la casa de al lado ya tiene uno pegado y paralelo, se comparte
+   * (dos vallas juntas se unían formando cuadraditos).
+   */
+  function onFence(x: number, y: number, vertical: boolean) {
     if (!inside(x, y)) return;
+    const near = vertical ? [[x - 1, y], [x + 1, y]] : [[x, y - 1], [x, y + 1]];
+    if (near.some(([nx, ny]) => fences.has(ny * W + nx))) return;
     const t = get(x, y);
-    if (t === Tile.Grass || t === Tile.Sidewalk) place(x, y, 'fence');
+    if ((t === Tile.Grass || t === Tile.Sidewalk) && place(x, y, 'fence')) fences.add(y * W + x);
   }
 
   // ---- Vehículos.

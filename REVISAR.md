@@ -426,6 +426,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 110. **Casas por dentro, muros finos y botín (hecho):** los muros de los edificios son tabiques de un cuarto de casilla (se choca con el tabique, no con la casilla; las balas pasan junto a él; los zombis siguen buscando camino por casillas). Bajo el muro se ve el suelo de dentro y, fuera, la hierba o la acera. Casas del pueblo con plano (3 modelos, algunos al revés): dormitorio, baño, cocina y salón, con cama, nevera, cocina, encimera, váter, bañera, lavabo, mesa, planta y librería. Lo que hay delante de un edificio se pinta encima de su tejado. Cinco clases de árbol (el de siempre, chopo, pino, abedul y roble). Los planos solo salen al rebuscar (nunca al romper) y muy de vez en cuando (1 % que sube un 0,4 % por rebusca sin plano); ya no salen los que tienes. En las salidas, un 30 % de los muebles y vehículos son de adorno (no se rebuscan), salvo en los sitios de las misiones. Pendiente: planos de casa en otras zonas (granja, comisaría, bloques).
 
+111. **Muebles contra la pared y vallas (hecho):** los muebles de pared (nevera, cocina, encimera, armario, librería, cama, sofá, tele, váter, bañera, lavabo, botiquín) se pegan al tabique que tienen detrás y miran hacia la habitación; contra el muro de abajo o el de la derecha se ven de espaldas. Las vallas de dos casas vecinas se comparten en vez de ir dobles (salían cuadraditos).
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).
