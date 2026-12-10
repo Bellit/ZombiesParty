@@ -1,3 +1,4 @@
+import { WALL_FURNITURE_BOX } from '../sim/constants';
 import Phaser from 'phaser';
 import { Rng } from '../sim/rng';
 import type { LootKind } from '../sim/types';
@@ -1042,7 +1043,7 @@ function hash(cx: number, cy: number): number {
  * en el eje u; si no se sabe, se decide por la casilla.
  */
 /** Muebles que van contra la pared: se giran y se pegan al muro que tengan detrás. */
-export const WALL_FURNITURE = new Set<LootKind>(['wardrobe', 'sofa', 'tv', 'bed', 'fridge', 'stove', 'counter', 'toilet', 'bathtub', 'washbasin', 'bookshelf', 'medCabinet', 'desk', 'register', 'gunRack']);
+export const WALL_FURNITURE = new Set<LootKind>(Object.keys(WALL_FURNITURE_BOX) as LootKind[]);
 
 /** Con orient, la versión pegada al muro de ese lado (0 N, 1 O, 2 S, 3 E). */
 export function propLook(kind: LootKind, cx: number, cy: number, alongU?: boolean, orient?: Orient): PropLook | null {

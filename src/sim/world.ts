@@ -5,6 +5,7 @@ import {
   BUILDABLES,
   FINAL_WAVE,
   LOOT,
+  WALL_FURNITURE_BOX,
   LOOT_RESPAWN,
   PLAYER,
   REPAIR_FRACTION,
@@ -3798,9 +3799,13 @@ export class World {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
     if (!this.solid(cx, cy, l)) return false;
-    if (!this.thinWall(cx, cy, l)) return true;
     const u = x - cx;
     const v = y - cy;
+    if (!this.thinWall(cx, cy, l)) {
+      const o = this.objects.get(this.idx(cx, cy, l));
+      const boxes = o && !o.built ? this.furnitureBoxes(cx, cy, l, o.kind as LootKind) : null;
+      return !boxes || boxes.some(([u0, v0, u1, v1]) => u >= u0 && u <= u1 && v >= v0 && v <= v1);
+    }
     return wallBoxes(this.wallMask(cx, cy, l)).some(([u0, v0, u1, v1]) => u >= u0 && u <= u1 && v >= v0 && v <= v1);
   }
 
@@ -3809,7 +3814,8 @@ export class World {
     if (!this.inBounds(cx, cy)) return FULL;
     if (this.thinWall(cx, cy, l)) return wallBoxes(this.wallMask(cx, cy, l));
     const o = this.objects.get(this.idx(cx, cy, l));
-    if (!o?.built) return FULL;
+    if (!o) return FULL;
+    if (!o.built) return this.furnitureBoxes(cx, cy, l, o.kind as LootKind) ?? FULL;
     const def = BUILDABLES[o.kind as BuildKind];
     const a = def.inset;
     const b = 1 - a;
@@ -3823,6 +3829,25 @@ export class World {
     if (m & Conn.W) boxes.push([0, a, a, b]);
     if (m & Conn.E) boxes.push([b, a, 1, b]);
     return boxes;
+  }
+
+  /**
+   * Mueble pegado a la pared: solo la franja junto al muro (como se dibuja), no la casilla entera.
+   * Mismo criterio que el dibujo para saber qué muro tiene detrás. null si no es de pared.
+   */
+  private furnitureBoxes(cx: number, cy: number, l: number, kind: LootKind): Box[] | null {
+    const box = WALL_FURNITURE_BOX[kind];
+    if (!box) return null;
+    const wall = (x: number, y: number) => this.inBounds(x, y) && this.tileAt(x, y, l) === Tile.Wall;
+    const sides: [number, number, number][] = [[0, 0, -1], [1, -1, 0], [2, 0, 1], [3, 1, 0]];
+    const touching = sides.filter(([, dx, dy]) => wall(cx + dx, cy + dy));
+    if (touching.length === 0) return null;
+    const side = (touching.find(([, dx, dy]) => !wall(cx - dx, cy - dy)) ?? touching[0])[0];
+    const [a0, a1, d] = box;
+    if (side === 0) return [[a0, 0, a1, d]];
+    if (side === 2) return [[a0, 1 - d, a1, 1]];
+    if (side === 1) return [[0, a0, d, a1]];
+    return [[1 - d, a0, 1, a1]];
   }
 
   /** Distancia de un punto a lo que ocupa la casilla. */

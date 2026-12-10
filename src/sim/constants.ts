@@ -1189,3 +1189,26 @@ export function costLabel(cost: Partial<Record<Resource, number>>): string {
 
 /** Distancia a la que se ve y se coge lo que hay en el suelo desde la mochila abierta. */
 export const GROUND_REACH = 2.2;
+
+/**
+ * Muebles que van contra la pared: se dibujan pegados al tabique (medio metidos en su casilla)
+ * y solo ocupan esa franja de su casilla. [desde, hasta] a lo largo del muro y fondo desde el
+ * muro, en casillas (lo que sale del dibujo).
+ */
+export const WALL_FURNITURE_BOX: Partial<Record<LootKind, [number, number, number]>> = {
+  fridge: [0.2, 0.8, 0.2],
+  stove: [0.2, 0.82, 0.17],
+  sofa: [0.14, 0.86, 0.15],
+  tv: [0.22, 0.8, 0.15],
+  bed: [0.18, 0.82, 0.5],
+  wardrobe: [0.18, 0.84, 0.15],
+  counter: [0.14, 0.88, 0.21],
+  toilet: [0.28, 0.7, 0.15],
+  bathtub: [0.08, 0.94, 0.17],
+  washbasin: [0.28, 0.76, 0.15],
+  bookshelf: [0.2, 0.86, 0.15],
+  medCabinet: [0.2, 0.85, 0.15],
+  desk: [0.1, 0.9, 0.16],
+  register: [0.14, 0.88, 0.21],
+  gunRack: [0.1, 0.9, 0.15],
+};
