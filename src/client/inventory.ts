@@ -39,6 +39,7 @@ const ICON: Record<ItemId, string> = {
   toaster: '🍞', radio: '📻', sheets: '🛏', pipe: '🔧', battery: '🔋', cleaner: '🧴', oldClothes: '👕', tools: '🧰',
   fanny: '👝',
   armoryKey: '🔑',
+  doorKey: '🗝️',
   sport1: '🎒', sport2: '🎒', sport3: '🎒', tactical1: '🎒', tactical2: '🎒', tactical3: '🎒',
   hiker1: '🏔', hiker2: '🏔', hiker3: '🏔', military1: '🧳', military2: '🧳', military3: '🧳',
   plan_machete: '📜', plan_axe: '📜', plan_shotgun: '📜', plan_rifle: '📜',

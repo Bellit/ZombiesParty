@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type { LootKind } from '../sim/types';
 import { generateDefenseTextures } from './defenses';
+import { generateDoorTextures } from './doors';
 import { generateProps } from './props';
 import { generateZombieTextures } from './zombies';
 import { generateWalls } from './walls';
@@ -320,6 +321,7 @@ export function generateTextures(scene: Phaser.Scene): void {
 
   generateItemIcons(scene);
   generateDefenseTextures(scene);
+  generateDoorTextures(scene);
   generateZombieTextures(scene);
   generateProps(scene);
   generateWalls(scene);

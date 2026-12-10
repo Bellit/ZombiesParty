@@ -50,6 +50,7 @@ import {
   DIFFICULTY,
   type GameOptions,
   LOCKS,
+  DOORS,
   RAID_DROPS,
   GROUND_REACH,
 } from './constants';
@@ -84,7 +85,7 @@ import {
 import { FlowField } from './flowfield';
 import { TINKER, XP } from './skills';
 import { DEFAULT_LOADOUT, type Loadout, modsFor } from './characters';
-import type { BaseDef, MapDef } from './map';
+import { type BaseDef, type MapDef, WallStyle } from './map';
 import { Rng } from './rng';
 import {
   Tile,
@@ -94,6 +95,7 @@ import {
   type BuildAction,
   type BuildKind,
   type CellObject,
+  type DoorState,
   Conn,
   type GameEvent,
   type GunId,
@@ -153,6 +155,11 @@ export class World {
   readonly players = new Map<string, PlayerState>();
   zombies: ZombieState[] = [];
   pickups: PickupState[] = [];
+  /** Puertas de los edificios (solo en las salidas). */
+  doors: DoorState[] = [];
+  private doorCells = new Map<number, DoorState>();
+  /** Llaves de puertas que lleva cada jugador en esta salida (no ocupan sitio en la mochila). */
+  private keyring = new Map<string, Set<number>>();
   /** Escupitajos de ácido en el aire. */
   spits: SpitState[] = [];
   /** Granadas en el aire o en el suelo a punto de explotar. */
@@ -304,6 +311,239 @@ export class World {
     this.setupMissions(storyStep, entry, rescue);
     this.setupEvent(entry);
     this.markDecor();
+    this.setupDoors(entry);
+  }
+
+  // ---------------------------------------------------------------- puertas
+
+  /** Pone una puerta en cada entrada de los edificios: abiertas, cerradas o con llave (y la llave, a veces, cerca). */
+  private setupDoors(entry: Vec): void {
+    this.doors = [];
+    this.doorCells.clear();
+    this.keyring.clear();
+    const wall = (x: number, y: number) => this.inBounds(x, y) && this.tileAt(x, y, 0) === Tile.Wall;
+    for (const b of this.map.buildings) {
+      if (b.underground) continue;
+      const left = b.doors.filter((d) => this.inBounds(d.x, d.y) && this.tileAt(d.x, d.y, 0) === Tile.Floor && !this.objects.has(this.idx(d.x, d.y, 0)) && !this.doorCells.has(this.idx(d.x, d.y, 0)));
+      while (left.length > 0) {
+        // Las hojas contiguas van juntas (puertas dobles).
+        const g = [left.shift()!];
+        for (let k = 0; k < g.length; k++) {
+          for (let j = left.length - 1; j >= 0; j--) {
+            if (Math.abs(left[j].x - g[k].x) + Math.abs(left[j].y - g[k].y) === 1) g.push(...left.splice(j, 1));
+          }
+        }
+        const horiz = g.some((c) => c.y === g[0].y && c.x !== g[0].x) || wall(g[0].x - 1, g[0].y) || wall(g[0].x + 1, g[0].y);
+        const shop = b.style === WallStyle.Shop || b.style === WallStyle.Market || b.style === WallStyle.Diner;
+        const glass = shop || b.style === WallStyle.Hospital || (b.style === WallStyle.Cream && g.length >= 3);
+        const lockP = glass ? DOORS.lockShop : b.style === WallStyle.Police ? DOORS.lockSecure : DOORS.lock;
+        const d: DoorState = {
+          id: this.doors.length,
+          cells: g.map((c) => this.idx(c.x, c.y, 0)),
+          axis: horiz ? 'x' : 'y',
+          glass,
+          open: false,
+          locked: this.rng.next() < lockP,
+          broken: false,
+          hp: glass ? 1 : DOORS.hp,
+          maxHp: glass ? 1 : DOORS.hp,
+        };
+        this.doors.push(d);
+        for (const c of d.cells) this.doorCells.set(c, d);
+        if (d.locked && this.rng.next() < (glass ? DOORS.keyNearShop : DOORS.keyNear)) d.keyNear = this.hideKey(d, entry);
+      }
+    }
+    this.flowTimer = 0;
+  }
+
+  /** La llave, cerca de la puerta: en algo de fuera que se rebusca (coche, cubo, buzón…) o encima de un zombie que ronda. */
+  private hideKey(d: DoorState, entry: Vec): boolean {
+    const [dx, dy] = this.cellOf(d.cells[0]);
+    const outside = (x: number, y: number) => !this.map.buildings.some((b) => x >= b.r.x0 && x <= b.r.x1 && y >= b.r.y0 && y <= b.r.y1);
+    const n = this.width * this.height;
+    const spots: CellObject[] = [];
+    for (const [i, o] of this.objects) {
+      if (i >= n || o.built || o.searched || o.doorKey !== undefined || LOCKS[o.kind as LootKind] || LOOT[o.kind as LootKind].search === undefined) continue;
+      const [x, y] = this.cellOf(i);
+      if (Math.hypot(x - dx, y - dy) < 10 && outside(x, y)) spots.push(o);
+    }
+    if (spots.length > 0 && this.rng.next() < 0.65) {
+      const o = this.rng.pick(spots);
+      o.doorKey = d.id;
+      o.decor = false;
+      return true;
+    }
+    // El dueño (o el encargado): un zombie que ronda la puerta, con la llave encima.
+    for (let t = 0; t < 40; t++) {
+      const x = dx + this.rng.int(-6, 6);
+      const y = dy + this.rng.int(-6, 6);
+      if (!this.inBounds(x, y) || !outside(x, y) || Math.hypot(x - dx, y - dy) < 2 || Math.hypot(x - entry.x, y - entry.y) < 12) continue;
+      if (this.blocks(x, y, 0, 'zombie') || this.objects.has(this.idx(x, y, 0))) continue;
+      this.spawnZombie(x + 0.5, y + 0.5, false);
+      this.zombies[this.zombies.length - 1].doorKey = d.id;
+      return true;
+    }
+    return false;
+  }
+
+  /** Casilla de la puerta cerrada cuya hoja corta el segmento, o -1. */
+  doorCrossed(l: number, x0: number, y0: number, x1: number, y1: number): number {
+    if (l !== 0 || this.doors.length === 0) return -1;
+    for (let cy = Math.floor(Math.min(y0, y1)); cy <= Math.floor(Math.max(y0, y1)); cy++) {
+      for (let cx = Math.floor(Math.min(x0, x1)); cx <= Math.floor(Math.max(x0, x1)); cx++) {
+        const d = this.closedDoor(cx, cy, 0);
+        if (!d) continue;
+        // La hoja es la línea de en medio de la casilla.
+        const [a0, a1, b0, b1, m] = d.axis === 'x' ? [x0, x1, y0, y1, cy + 0.5] : [y0, y1, x0, x1, cx + 0.5];
+        if ((b0 - m) * (b1 - m) > 0 || b0 === b1) continue;
+        const a = a0 + ((a1 - a0) * (m - b0)) / (b1 - b0);
+        const lo = d.axis === 'x' ? cx : cy;
+        if (a >= lo && a <= lo + 1) return this.idx(cx, cy, 0);
+      }
+    }
+    return -1;
+  }
+
+  /** Puerta cerrada (ni abierta ni rota) en esa casilla. */
+  closedDoor(cx: number, cy: number, l: number): DoorState | null {
+    if (l !== 0 || !this.inBounds(cx, cy)) return null;
+    const d = this.doorCells.get(this.idx(cx, cy, 0));
+    return d && !d.open && !d.broken ? d : null;
+  }
+
+  doorAt(cx: number, cy: number, l: number): DoorState | null {
+    if (l !== 0 || !this.inBounds(cx, cy)) return null;
+    return this.doorCells.get(this.idx(cx, cy, 0)) ?? null;
+  }
+
+  hasDoorKey(p: PlayerState, d: DoorState): boolean {
+    return this.keyring.get(p.id)?.has(d.id) ?? false;
+  }
+
+  /** Puerta al alcance para abrirla o cerrarla (la más cercana). */
+  doorTarget(p: PlayerState): { door: DoorState; cell: number; d: number } | null {
+    if (!this.raid || p.level !== 0 || this.doors.length === 0) return null;
+    let best: { door: DoorState; cell: number; d: number } | null = null;
+    for (let cy = Math.floor(p.y) - 1; cy <= Math.floor(p.y) + 1; cy++) {
+      for (let cx = Math.floor(p.x) - 1; cx <= Math.floor(p.x) + 1; cx++) {
+        const door = this.doorAt(cx, cy, 0);
+        if (!door || door.broken) continue;
+        const d = Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+        if (d < DOORS.reach && (!best || d < best.d)) best = { door, cell: this.idx(cx, cy, 0), d };
+      }
+    }
+    return best;
+  }
+
+  /** ¿Hay alguien en el hueco de la puerta? (Entonces no se puede cerrar.) */
+  private doorBusy(d: DoorState): boolean {
+    const movers: { x: number; y: number; level: number }[] = [...[...this.players.values()].filter((p) => p.alive), ...this.zombies.filter((z) => z.hp > 0), ...this.escorts];
+    // Alguien que toca la hoja cerrada (la franja de en medio de la casilla).
+    const [[u0, v0, u1, v1]] = d.axis === 'x' ? DOOR_X : DOOR_Y;
+    return d.cells.some((c) => {
+      const [cx, cy] = this.cellOf(c);
+      return movers.some((e) => {
+        if (e.level !== 0) return false;
+        const px = Math.max(cx + u0, Math.min(e.x, cx + u1));
+        const py = Math.max(cy + v0, Math.min(e.y, cy + v1));
+        return Math.hypot(e.x - px, e.y - py) < 0.32;
+      });
+    });
+  }
+
+  private forceTool(p: PlayerState): boolean {
+    return DOORS.force.tools.includes(this.heldMelee(p).weapon);
+  }
+
+  /** E junto a una puerta: abrir, cerrar, abrir con su llave o empezar a forzarla. */
+  private useDoor(p: PlayerState, t: { door: DoorState; cell: number }): void {
+    const d = t.door;
+    const [cx, cy] = this.cellOf(t.cell);
+    p.searchLatch = true;
+    const ev = (what: 'open' | 'close' | 'unlock' | 'locked') => this.events.push({ type: 'door', playerId: p.id, cx, cy, what, glass: d.glass });
+    if (d.open) {
+      if (this.doorBusy(d)) {
+        this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'No se puede cerrar: hay algo en medio' });
+        return;
+      }
+      d.open = false;
+      this.flowTimer = 0;
+      ev('close');
+      return;
+    }
+    if (!d.locked) {
+      d.open = true;
+      this.flowTimer = 0;
+      ev('open');
+      return;
+    }
+    if (this.hasDoorKey(p, d)) {
+      d.locked = false;
+      d.open = true;
+      this.flowTimer = 0;
+      ev('unlock');
+      return;
+    }
+    if (d.glass) {
+      ev('locked');
+      return;
+    }
+    // Forzar la cerradura: mantener E, haciendo ruido.
+    p.searchLatch = false;
+    const total = (this.forceTool(p) ? DOORS.force.toolTime : DOORS.force.time) / p.mods.search;
+    p.search = { cell: t.cell, t: 0, total, door: true };
+  }
+
+  /** Forzando una puerta: se corta si te alejas; ruido cada segundo; al acabar, abierta para siempre. */
+  private updateForce(p: PlayerState, dt: number): void {
+    const s = p.search!;
+    const d = this.doorCells.get(s.cell);
+    const [cx, cy] = this.cellOf(s.cell);
+    if (!d || !d.locked || d.open || d.broken || p.level !== 0 || Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y) > DOORS.reach + 0.3) {
+      p.search = null;
+      this.events.push({ type: 'searchStopped', playerId: p.id });
+      return;
+    }
+    const loud = (this.forceTool(p) ? DOORS.force.toolNoise : DOORS.force.noise) * p.mods.quiet;
+    if (s.t === 0 || Math.floor(s.t) !== Math.floor(s.t + dt)) {
+      this.noise(cx + 0.5, cy + 0.5, 0, loud);
+      this.events.push({ type: 'door', playerId: p.id, cx, cy, what: 'hit', glass: false });
+    }
+    s.t += dt;
+    if (s.t < s.total) return;
+    p.search = null;
+    p.searchLatch = true;
+    d.locked = false;
+    d.forced = true;
+    d.open = true;
+    this.flowTimer = 0;
+    this.events.push({ type: 'door', playerId: p.id, cx, cy, what: 'forced', glass: false });
+  }
+
+  /** Golpe a una puerta cerrada. El cristal revienta al primero; la madera aguanta unos cuantos. */
+  private damageDoor(d: DoorState, i: number, dmg: number, byPlayer: boolean): void {
+    if (d.open || d.broken) return;
+    const [cx, cy] = this.cellOf(i);
+    d.hp -= d.glass ? d.hp : dmg;
+    if (d.hp > 0) {
+      this.events.push({ type: 'door', cx, cy, what: 'hit', glass: d.glass });
+      if (byPlayer) this.noise(cx + 0.5, cy + 0.5, 0, DOORS.hitNoise);
+      return;
+    }
+    d.broken = true;
+    d.open = true;
+    d.locked = false;
+    this.flowTimer = 0;
+    this.events.push({ type: 'door', cx, cy, what: 'broken', glass: d.glass });
+    this.noise(cx + 0.5, cy + 0.5, 0, d.glass ? (byPlayer ? DOORS.glassNoise : DOORS.glassNoise * 0.5) : DOORS.breakNoise);
+  }
+
+  /** Te guardas la llave de una puerta (va al llavero de la salida, no a la mochila). */
+  private giveKey(p: PlayerState, door: number, x: number, y: number): void {
+    let ring = this.keyring.get(p.id);
+    if (!ring) this.keyring.set(p.id, (ring = new Set()));
+    ring.add(door);
+    this.events.push({ type: 'keyFound', playerId: p.id, x, y });
   }
 
   /** Parte de los muebles y vehículos se quedan de adorno (salvo los de las misiones y el tuyo). */
@@ -507,6 +747,15 @@ export class World {
       }
       const t = e.trail[0];
       if (!t) continue;
+      // Si le has cerrado la puerta, la abre para seguirte.
+      const dc = this.doorCrossed(e.level, e.x, e.y, t.x, t.y);
+      const shut = dc >= 0 ? this.doorCells.get(dc)! : null;
+      if (shut && !shut.locked) {
+        shut.open = true;
+        this.flowTimer = 0;
+        const [cx, cy] = this.cellOf(dc);
+        this.events.push({ type: 'door', cx, cy, what: 'open', glass: shut.glass });
+      }
       const dx = t.x - e.x;
       const dy = t.y - e.y;
       const m = Math.hypot(dx, dy) || 1;
@@ -588,6 +837,11 @@ export class World {
   private missionKill(z: ZombieState): void {
     // Lo que llevaba (la llave del sheriff, la nota del atracador) se cae al suelo.
     if (z.carries) this.dropItem({ id: z.carries, n: 1 }, z.x, z.y, z.level);
+    // El dueño de la casa llevaba la llave encima.
+    if (z.doorKey !== undefined) {
+      this.pickups.push({ id: this.nextId++, kind: 'item', item: 'doorKey', door: z.doorKey, amount: 1, x: z.x, y: z.y, level: z.level });
+      z.doorKey = undefined;
+    }
     for (const ms of this.missions) {
       if (!ms.found || ms.done) continue;
       if (ms.def.kind === 'hunt' && ms.guardId === z.id) this.completeMission(ms, undefined);
@@ -2272,6 +2526,10 @@ export class World {
       }
       return;
     }
+    if (p.search?.door) {
+      this.updateForce(p, dt);
+      return;
+    }
     if (p.search) {
       const o = this.objects.get(p.search.cell);
       const [cx, cy, l] = this.cellOf(p.search.cell);
@@ -2303,6 +2561,12 @@ export class World {
       return;
     }
     const target = this.searchTarget(p);
+    // Una puerta más cerca que lo que haya para rebuscar: se abre, se cierra o se fuerza.
+    const door = this.doorTarget(p);
+    if (door && (target === null || door.d <= this.targetDist(p, target))) {
+      this.useDoor(p, door);
+      return;
+    }
     if (target === null) return;
     const o = this.objects.get(target)!;
     // Una cerradura: sin su llave en la mochila no se abre.
@@ -2319,9 +2583,20 @@ export class World {
     p.search = { cell: target, t: 0, total };
   }
 
+  /** Distancia del jugador al centro de la casilla de lo que va a rebuscar (para compararla con la de una puerta). */
+  targetDist(p: PlayerState, cell: number): number {
+    const [cx, cy] = this.cellOf(cell);
+    return Math.hypot(cx + 0.5 - p.x, cy + 0.5 - p.y);
+  }
+
   private finishSearch(p: PlayerState, cx: number, cy: number, o: CellObject): void {
     const kind = o.kind as LootKind;
     p.searchLatch = true;
+    // Aquí estaba escondida la llave de una puerta.
+    if (this.raid && o.doorKey !== undefined) {
+      this.giveKey(p, o.doorKey, cx + 0.5, cy + 0.5);
+      o.doorKey = undefined;
+    }
     // Una cerradura con su llave: se abre. La de la armería se queda puesta; la del calabozo abre todas las celdas.
     const key = LOCKS[kind]?.key;
     if (key) {
@@ -2465,6 +2740,17 @@ export class World {
       if (z.hp > 0) z.stun = Math.max(z.stun ?? 0, SHOVE.stun[lv] * (big ? 0.3 : 1));
       hit = true;
     }
+    // Con la culata también se revienta un cristal (y se golpea una puerta).
+    for (const reach of [0.55, 0.95]) {
+      const cx = Math.floor(p.x + dx * reach);
+      const cy = Math.floor(p.y + dy * reach);
+      if (this.closedDoor(cx, cy, p.level)) {
+        this.damageObject(this.idx(cx, cy, p.level), SHOVE.damage);
+        hit = true;
+        break;
+      }
+      if (this.solid(cx, cy, p.level)) break;
+    }
     this.events.push({ type: 'shove', playerId: p.id, x: p.x, y: p.y, l: p.level, angle: Math.atan2(dy, dx), hit });
   }
 
@@ -2485,6 +2771,7 @@ export class World {
       const cy = Math.floor(oy + dy * t);
       if (this.solidAt(ox + dx * t, oy + dy * t, p.level)) {
         tStop = t;
+        if (this.closedDoor(cx, cy, p.level)) objCell = this.idx(cx, cy, p.level);
         break;
       }
       const o = this.objects.get(this.idx(cx, cy, p.level));
@@ -2566,6 +2853,11 @@ export class World {
       const cy = Math.floor(p.y + dy * reach);
       if (!this.inBounds(cx, cy)) break;
       const i = this.idx(cx, cy, p.level);
+      if (this.closedDoor(cx, cy, p.level)) {
+        this.damageObject(i, m.damage * m.objects);
+        hit = true;
+        break;
+      }
       const o = this.objects.get(i);
       if (o && !o.built) {
         this.damageObject(i, m.damage * m.objects);
@@ -2856,6 +3148,8 @@ export class World {
     field.compute(targets, (i) => {
       const t = this.tiles[i];
       if (t === Tile.Wall || t === Tile.Void) return Infinity;
+      const door = this.doorCells.get(i);
+      if (door && !door.open && !door.broken) return DOORS.flowCost;
       const o = this.objects.get(i);
       if (!o) return 1;
       return o.built ? BUILDABLES[o.kind as BuildKind].flowCost : Infinity;
@@ -3107,6 +3401,9 @@ export class World {
           ty = by + 0.5;
           const o = this.objects.get(this.idx(bx, by, l));
           if (o?.built && BUILDABLES[o.kind as BuildKind].blocksZombies) wallCell = this.idx(bx, by, l);
+          else if (this.closedDoor(bx, by, l)) wallCell = this.idx(bx, by, l);
+          // Pegado a una puerta cerrada (ya en su casilla): la aporrea si tiene que cruzarla.
+          if (wallCell < 0) wallCell = this.doorCrossed(l, z.x, z.y, tx, ty);
         }
       }
 
@@ -3123,7 +3420,9 @@ export class World {
           }
           if (z.attackCd === 0) {
             z.attackCd = def.attackCooldown;
-            this.damageObject(wallCell, def.wallDamage);
+            const door = this.doorCells.get(wallCell);
+            if (door) this.damageDoor(door, wallCell, def.wallDamage, false);
+            else this.damageObject(wallCell, def.wallDamage);
           }
           continue;
         }
@@ -3297,7 +3596,7 @@ export class World {
         if (!this.inBounds(cx, cy) || this.distToCell(cx, cy, l, x, y) > r) continue;
         const i = this.idx(cx, cy, l);
         const o = this.objects.get(i);
-        if (o && (o.built || o.kind === 'barrel')) this.damageObject(i, dmg);
+        if ((o && (o.built || o.kind === 'barrel')) || this.closedDoor(cx, cy, l)) this.damageObject(i, dmg);
       }
     }
   }
@@ -3515,6 +3814,11 @@ export class World {
   // ------------------------------------------------------ objetos y botín
 
   private damageObject(i: number, dmg: number): void {
+    const door = this.doorCells.get(i);
+    if (door && !door.open && !door.broken) {
+      this.damageDoor(door, i, dmg, true);
+      return;
+    }
     const o = this.objects.get(i);
     if (!o) return;
     const [cx, cy, l] = this.cellOf(i);
@@ -3600,6 +3904,12 @@ export class World {
       if (k.manual) {
         if (d > PLAYER.magnetRadius + 1) k.manual = false;
         return true;
+      }
+      // La llave de una puerta va al llavero, no a la mochila.
+      if (k.door !== undefined) {
+        if (d >= PLAYER.pickupRadius) return true;
+        this.giveKey(p, k.door, k.x, k.y);
+        return false;
       }
       // Con la mochila llena, lo que no cabe se queda en el suelo.
       if (p.bag && k.kind !== 'blueprint' && this.roomFor(p, k) === 0) {
@@ -3725,6 +4035,7 @@ export class World {
   /** ¿La casilla frena a este tipo de entidad? (Algo ocupa al menos parte de ella.) */
   blocks(cx: number, cy: number, l: number, mover: Mover): boolean {
     if (this.solid(cx, cy, l)) return true;
+    if (this.closedDoor(cx, cy, l)) return true;
     const i = this.idx(cx, cy, l);
     const o = this.objects.get(i);
     if (!o) return false;
@@ -3799,6 +4110,13 @@ export class World {
   solidAt(x: number, y: number, l: number): boolean {
     const cx = Math.floor(x);
     const cy = Math.floor(y);
+    const door = this.closedDoor(cx, cy, l);
+    if (door) {
+      const [[u0, v0, u1, v1]] = door.axis === 'x' ? DOOR_X : DOOR_Y;
+      const u = x - cx;
+      const v = y - cy;
+      return u >= u0 && u <= u1 && v >= v0 && v <= v1;
+    }
     if (!this.solid(cx, cy, l)) return false;
     const u = x - cx;
     const v = y - cy;
@@ -3814,6 +4132,8 @@ export class World {
   private cellBoxes(cx: number, cy: number, l: number): Box[] {
     if (!this.inBounds(cx, cy)) return FULL;
     if (this.thinWall(cx, cy, l)) return wallBoxes(this.wallMask(cx, cy, l));
+    const door = this.closedDoor(cx, cy, l);
+    if (door) return door.axis === 'x' ? DOOR_X : DOOR_Y;
     const o = this.objects.get(this.idx(cx, cy, l));
     if (!o) return FULL;
     if (!o.built) return this.furnitureBoxes(cx, cy, l, o.kind as LootKind) ?? FULL;
@@ -3873,6 +4193,7 @@ export class World {
   }
 
   private lineOfSight(l: number, x0: number, y0: number, x1: number, y1: number): boolean {
+    if (this.doorCrossed(l, x0, y0, x1, y1) >= 0) return false;
     const d = Math.hypot(x1 - x0, y1 - y0);
     const steps = Math.ceil(d / 0.25);
     const sx = Math.floor(x0);
@@ -4269,6 +4590,9 @@ export function wallBoxes(m: number): Box[] {
   WALL_BOXES[m] = boxes;
   return boxes;
 }
+/** Hoja de una puerta cerrada: en medio de la casilla, como los muros finos. */
+const DOOR_X: Box[] = [[0, WALL_A, 1, WALL_B]];
+const DOOR_Y: Box[] = [[WALL_A, 0, WALL_B, 1]];
 /** Barandillas (cajas sin grosor) a los lados de una escalera; arriba también cierra el norte. */
 const RAILS: Box[] = [[0, 0, 0, 1], [1, 0, 1, 1]];
 const RAILS_TOP: Box[] = [...RAILS, [0, 0, 1, 0]];

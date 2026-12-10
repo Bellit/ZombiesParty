@@ -19,6 +19,7 @@ import { freeSkillPoints, levelOf } from '../sim/skills';
 import { ICON_URL, showLoadout } from './inventory';
 import { itemIconKey, itemIconUrls } from './item-icons';
 import { defenseKey, DEFENSE_H, defenseOrigin, fenceKey, fenceOrigin, TURRET_GUN_Z } from './defenses';
+import { doorKey, doorLook, doorOrigin } from './doors';
 import { type Hud, showAchievements, showSkills } from './hud';
 import { depthOf, TILE_H, TILE_W, toScreen, toWorld } from './iso';
 import { CUBES, cubeOrigin, generateTextures } from './textures';
@@ -54,7 +55,7 @@ import { BARRACKS_BEDS, SURVIVOR_ORDER, SURVIVORS, type SurvivorId } from '../si
 import { ASSAULT, MELEE as MELEE_DEFS } from '../sim/constants';
 import { OWN_VEHICLES } from '../sim/garage';
 import { FEAST_HP } from '../sim/base';
-import { type MeleeId, type Resource, type SavedDefense, type Supply, SUPPLY_ORDER } from '../sim/types';
+import { type DoorState, type MeleeId, type Resource, type SavedDefense, type Supply, SUPPLY_ORDER } from '../sim/types';
 import { AMMO, AMMO_GUNS, ammoGun, GUN_ORDER } from '../sim/constants';
 import { stashTake } from './progress';
 import { bagKey, bagSize, heldGunKey, heldMeleeKey, heldOrigin, TWO_HANDS } from './held';
@@ -152,6 +153,8 @@ export class GameScene extends Phaser.Scene {
   /** Marcas en el suelo de lo saqueado que aún no ha vuelto. */
   private depletedViews = new Map<number, Phaser.GameObjects.Image>();
   private searchPrompt!: Phaser.GameObjects.Text;
+  /** Una imagen por hoja de puerta (en las salidas), con hacia dónde queda el interior. */
+  private doorViews: { img: Phaser.GameObjects.Image; door: DoorState; inward: number; right: boolean; key: string }[] | null = null;
   private wallImages: { img: Phaser.GameObjects.Image; l: number }[] = [];
   /** Suelos de las plantas de arriba (índice = planta) y escaleras dibujadas. */
   private slabs: Phaser.GameObjects.Container[] = [];
@@ -230,6 +233,7 @@ export class GameScene extends Phaser.Scene {
     this.ghostPreview = this.add.image(0, 0, defenseKey('barricade', 0)).setAlpha(0.55).setVisible(false);
     this.lighting = new Lighting(this, FX_DEPTH + 10);
     this.events.once('shutdown', () => this.lighting.destroy());
+    this.events.once('shutdown', () => (this.doorViews = null));
     this.createLamps();
     this.createEmitters();
     this.setupInput();
@@ -923,7 +927,7 @@ export class GameScene extends Phaser.Scene {
       boom: mk([0xffe08a, 0xff8a2a, 0xe0401f, 0x5a5050], { gravityY: 60, speed: { min: 60, max: 260 }, angle: { min: 0, max: 360 }, lifespan: { min: 300, max: 700 }, scale: { start: 4, end: 0 } }),
     };
     this.searchPrompt = this.add
-      .text(0, 0, '', { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '12px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 } })
+      .text(0, 0, '', { fontFamily: '"Chakra Petch", sans-serif', fontStyle: 'bold', fontSize: '12px', color: '#ffffff', backgroundColor: '#1a1c2ccc', padding: { x: 4, y: 2 }, align: 'center' })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 1)
       .setResolution(2)
@@ -1690,6 +1694,40 @@ export class GameScene extends Phaser.Scene {
         }
         break;
       }
+      case 'door': {
+        const x = e.cx + 0.5;
+        const y = e.cy + 0.5;
+        const mine = e.playerId === this.localId;
+        if (e.what === 'open' || e.what === 'unlock') this.sfx('doorOpen', x, y, 0);
+        else if (e.what === 'close') this.sfx('doorClose', x, y, 0);
+        else if (e.what === 'hit') this.sfx(e.glass ? 'metal' : 'wood', x, y, 0);
+        else if (e.what === 'forced') this.sfx('woodBreak', x, y, 0);
+        else if (e.what === 'broken') {
+          this.sfx(e.glass ? 'glassBreak' : 'woodBreak', x, y, 0);
+          if (this.shown(0)) {
+            const s = this.scr(x, y, 0);
+            if (e.glass) this.emitters.spark.explode(16, s.x, s.y - 18);
+            else this.emitters.wood.explode(18, s.x, s.y - 14);
+            this.emitters.dust.explode(8, s.x, s.y - 6);
+          }
+          const me = this.world.players.get(this.localId);
+          if (e.glass && me && Math.hypot(me.x - x, me.y - y) < 8) this.hud.toast('¡Cristal roto! Eso se ha oído desde lejos');
+        }
+        if (!mine) break;
+        if (e.what === 'unlock') this.hud.toast('Abres con la llave');
+        else if (e.what === 'forced') this.hud.toast('Cerradura forzada: ya está abierta');
+        else if (e.what === 'locked') {
+          sound.play('fail', undefined, 0.6);
+          this.hud.toast('Cerrada con llave: rómpela de un golpe (hará mucho ruido) o busca la llave');
+        }
+        break;
+      }
+      case 'keyFound': {
+        if (e.playerId !== this.localId) break;
+        sound.play('found', undefined, 0.8);
+        this.hud.toast('¡Una llave! Abre alguna puerta de por aquí');
+        break;
+      }
       case 'portal': {
         if (e.playerId !== this.localId) break;
         // Fundido a negro corto y la cámara salta al otro lado (sin cruzar el mapa deslizándose).
@@ -2069,7 +2107,41 @@ export class GameScene extends Phaser.Scene {
     this.updateLighting(time, dt);
   }
 
+  /** Puertas de los edificios: se crean al empezar la salida y cambian de dibujo con su estado. */
+  private syncDoors(): void {
+    const w = this.world;
+    if (!this.doorViews) {
+      if (w.doors.length === 0) return;
+      this.doorViews = [];
+      const o = doorOrigin();
+      for (const door of w.doors) {
+        for (const c of door.cells) {
+          const [cx, cy] = w.cellOf(c);
+          const b = w.map.buildings.find((q) => cx >= q.r.x0 && cx <= q.r.x1 && cy >= q.r.y0 && cy <= q.r.y1);
+          const mid = b ? (door.axis === 'x' ? (b.r.y0 + b.r.y1 + 1) / 2 - (cy + 0.5) : (b.r.x0 + b.r.x1 + 1) / 2 - (cx + 0.5)) : -1;
+          const s = this.scr(cx + 0.5, cy + 0.5, 0);
+          const img = this.add.image(s.x, s.y, '__DEFAULT').setOrigin(o.x, o.y).setDepth(this.dep(cx + 0.5, cy + 0.5, 0));
+          // En una doble, las hojas del final giran sobre el otro lado (se abren hacia fuera del hueco).
+          const along = (c2: number) => (door.axis === 'x' ? w.cellOf(c2)[0] : w.cellOf(c2)[1]);
+          const here = door.axis === 'x' ? cx : cy;
+          const lo = Math.min(...door.cells.map(along));
+          const hi = Math.max(...door.cells.map(along));
+          const right = hi > lo && here > (lo + hi) / 2;
+          this.doorViews.push({ img, door, inward: mid < 0 ? -1 : 1, right, key: '' });
+        }
+      }
+    }
+    for (const v of this.doorViews) {
+      const key = doorKey(v.door.glass, v.door.axis, doorLook(v.door, v.inward, v.right));
+      if (key !== v.key) {
+        v.key = key;
+        v.img.setTexture(key);
+      }
+    }
+  }
+
   private syncObjects(dt = 0): void {
+    this.syncDoors();
     const seen = new Set<number>();
     for (const [i, o] of this.world.objects) {
       seen.add(i);
@@ -2776,6 +2848,25 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const target = this.world.searchTarget(p);
+    // Una puerta más cerca que lo que haya para rebuscar.
+    const dt = this.world.doorTarget(p);
+    if (dt && (target === null || dt.d <= this.world.targetDist(p, target))) {
+      const d = dt.door;
+      const [cx, cy] = this.world.cellOf(dt.cell);
+      const s = this.scr(cx + 0.5, cy + 0.5, 0);
+      const near = d.keyNear ? ' (la llave anda cerca)' : '';
+      const text = d.open
+        ? 'E  cerrar la puerta'
+        : !d.locked
+          ? 'E  abrir la puerta'
+          : this.world.hasDoorKey(p, d)
+            ? 'E  abrir con la llave'
+            : d.glass
+              ? `Cerrada con llave${near}\ngolpéala: el cristal se rompe con mucho ruido`
+              : `Cerrada con llave${near}\nmantén E  forzarla (hace ruido)`;
+      this.searchPrompt.setText(text).setPosition(s.x, s.y - 58).setVisible(true);
+      return;
+    }
     const ride = this.world.options.canDrive ? this.world.vehicleTarget(p) : null;
     if (target === null && !ride) return;
     if (target !== null) {

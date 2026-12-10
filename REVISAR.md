@@ -468,6 +468,16 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
 
 121. **Callejones entre bloques (hecho):** en la calle, detrás de un edificio de varias plantas (donde sus plantas altas te tapan en pantalla), esas plantas se vuelven casi transparentes. Así se te ve al pasar por el callejón entre los bloques de pisos.
 
+122. **Puertas en todos los edificios (hecho):**
+   - Cada entrada de cada edificio, en todas las zonas, tiene puerta. Con E se abre y se cierra (no se cierra si hay alguien en medio).
+   - Cerrada frena a los zombies: la aporrean hasta romperla (una de madera tarda unos segundos) y luego queda abierta para siempre. Sirve para encerrarse o ganar tiempo.
+   - Más o menos la mitad están cerradas con llave. Las tiendas (súper, gasolinera, cafetería, farmacias, invernadero) siempre; la comisaría casi siempre.
+   - Una puerta de madera con llave se fuerza manteniendo E: unos 4 s y ruido cada segundo. Con palanca, hacha o martillo en la mano, la mitad de tiempo y menos ruido. Golpearla también la va rompiendo, con ruido.
+   - Las de cristal (tiendas, hospital, entrada del centro comercial) no se fuerzan. Un golpe, un empujón o un disparo las revienta con mucho estruendo, que atrae a los zombies de bastante alrededor. Si las rompe un zombie, suena menos.
+   - En muchas cerradas la llave está cerca (el aviso lo dice: «la llave anda cerca»). Puede estar dentro de algo de fuera que se rebusca (un coche, un cubo…) o encima de un zombie que ronda la puerta (el dueño o el encargado), que la suelta al morir.
+   - Las llaves van a un llavero de la salida: no ocupan la mochila y se pierden al volver.
+   - Los supervivientes que te siguen abren la puerta si se la cierras.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

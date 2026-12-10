@@ -140,6 +140,8 @@ export interface CellObject {
   ammo?: number;
   /** Trampa de fuego: segundos que le quedan ardiendo. */
   burn?: number;
+  /** Guarda la llave de esta puerta (en una salida): sale al rebuscarlo. */
+  doorKey?: number;
   /** Vehículo o cofre ya rebuscado (vacío hasta que se reponga). */
   searched?: boolean;
   aim?: number;
@@ -150,6 +152,29 @@ export interface CellObject {
   boost?: number;
   /** En una salida: solo de adorno, no se puede rebuscar (al azar, para que no todo tenga algo). */
   decor?: boolean;
+}
+
+/**
+ * Puerta de un edificio en una salida (una hoja por casilla; las dobles van juntas).
+ * Cerrada choca y los zombies la aporrean hasta romperla. Con llave: se abre con su llave,
+ * se fuerza (ruido) o, si es de cristal, se revienta de un golpe (mucho ruido).
+ */
+export interface DoorState {
+  id: number;
+  cells: number[];
+  /** Hacia dónde va la hoja: 'x' si el muro va de oeste a este. */
+  axis: 'x' | 'y';
+  glass: boolean;
+  open: boolean;
+  locked: boolean;
+  /** Rota (a golpes o el cristal reventado): abierta para siempre. */
+  broken: boolean;
+  /** Cerradura forzada: ya no se puede cerrar con llave. */
+  forced?: boolean;
+  hp: number;
+  maxHp: number;
+  /** Dónde está su llave (para la pista): 'cerca' si se puede encontrar. */
+  keyNear?: boolean;
 }
 
 /** Bits de conexión con las casillas vecinas (para muros que se unen). */
@@ -200,7 +225,7 @@ export interface PlayerState {
   moving: boolean;
   hurtTimer: number;
   /** Rebuscando en un vehículo o cofre: casilla, tiempo hecho y tiempo total. */
-  search: { cell: number; t: number; total: number } | null;
+  search: { cell: number; t: number; total: number; door?: boolean } | null;
   /** Vehículo que conduce, o null si va a pie. */
   vehicle: number | null;
   /** Salida: segundos que lleva dentro de un punto de salida, y si ya ha salido. */
@@ -345,6 +370,8 @@ export interface ZombieState {
   scream?: number;
   /** Encerrado en una celda de los calabozos: no sale hasta que se abra la reja. */
   caged?: boolean;
+  /** Lleva la llave de esta puerta (el dueño de la casa, el encargado de la tienda). */
+  doorKey?: number;
   /** Lo que suelta al morir (la llave del sheriff, la nota del atracador). */
   carries?: ItemId;
 }
@@ -372,6 +399,8 @@ export interface PickupState {
   weapon?: WeaponId;
   /** Desgaste que le queda a un arma cuerpo a cuerpo soltada. */
   dur?: number;
+  /** Llave de una puerta (no va a la mochila: al llavero de la salida). */
+  door?: number;
   /** Segundos durante los que nadie la recoge (al soltarla). */
   delay?: number;
   /** Soltado a propósito: no se recoge solo hasta que te alejas (se coge desde la ventana del suelo). */
@@ -504,6 +533,8 @@ export type GameEvent =
   | { type: 'weaponsRepaired'; playerId: string }
   | { type: 'searched'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
   | { type: 'unlocked'; playerId: string; cx: number; cy: number; l: number; kind: LootKind }
+  | { type: 'door'; playerId?: string; cx: number; cy: number; what: 'open' | 'close' | 'unlock' | 'forced' | 'broken' | 'hit' | 'locked'; glass: boolean }
+  | { type: 'keyFound'; playerId: string; x: number; y: number }
   /** Ha bajado al sótano (down) o ha subido de él por su escalera. */
   | { type: 'portal'; playerId: string; down: boolean }
   | { type: 'searchStopped'; playerId: string }

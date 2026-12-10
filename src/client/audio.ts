@@ -651,6 +651,25 @@ const SFX = {
     for (let i = 0; i < 3; i++) CLANG(a, t + i * 0.07, o, r(300, 700), 0.2);
     return 0.5;
   },
+  /** Cristal reventado: un estallido brillante y trozos que tintinean al caer. */
+  glassBreak: (a, t, o) => {
+    a.noise(o, t, 0.5, 0.75, 'highpass', 5200, 1800, 0.7);
+    a.noise(o, t, 0.12, 0.5, 'bandpass', 1400, 600, 0.9);
+    for (let i = 0; i < 9; i++) a.tone(o, 'sine', r(2600, 5200), r(2400, 4800), t + 0.05 + i * r(0.03, 0.07), 0.06, 0.08);
+    return 0.8;
+  },
+  /** Puerta que se abre: un chirrido corto. */
+  doorOpen: (a, t, o) => {
+    a.tone(o, 'sawtooth', r(380, 460), r(600, 720), t, 0.22, 0.05, 0.03);
+    KNOCK(a, t + 0.2, o, r(160, 200), 0.15);
+    return 0.3;
+  },
+  /** Puerta que se cierra: golpe sordo. */
+  doorClose: (a, t, o) => {
+    KNOCK(a, t, o, r(110, 150), 0.4);
+    a.noise(o, t, 0.08, 0.25, 'lowpass', 500, 200, 0.8);
+    return 0.2;
+  },
   pickup: (a, t, o) => ARP(a, t, o, [84, 91], 0.045, 'square', 0.09),
   pickupAmmo: (a, t, o) => {
     a.noise(o, t, 0.04, 0.25, 'bandpass', 3500, 3500, 4);

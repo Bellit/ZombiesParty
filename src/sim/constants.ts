@@ -150,6 +150,31 @@ export const LOCKS: Partial<Record<LootKind, { key: ItemId | null; closed: strin
   armoryDoor: { key: 'armoryKey', closed: 'Cerrada: hace falta la llave de la armería' },
   cellBars: { key: 'q_jailkey', closed: 'La celda está cerrada: la llave la lleva el sheriff' },
 };
+/**
+ * Puertas de los edificios en las salidas. De madera: cerradas frenan a los zombies, que las
+ * aporrean hasta romperlas; con llave se fuerzan manteniendo E (ruido; con palanca, hacha o
+ * martillo, antes y con menos ruido). De cristal (tiendas): un golpe las revienta con estruendo.
+ */
+export const DOORS = {
+  hp: 160,
+  flowCost: 8,
+  /** Cerradas con llave: casas, comisaría y tiendas (estas siempre). */
+  lock: 0.5,
+  lockSecure: 0.85,
+  lockShop: 1,
+  /** De las cerradas, cuántas tienen la llave cerca (en algo que se rebusca o en un zombie). */
+  keyNear: 0.6,
+  keyNearShop: 0.7,
+  /** Forzar: segundos y ruido cada segundo, a mano o con herramienta. */
+  force: { time: 4, toolTime: 2, noise: 7, toolNoise: 4, tools: ['crowbar', 'axe', 'hammer'] as MeleeId[] },
+  /** Ruido al reventar el cristal (a golpes tuyos), al romper una de madera y cada golpe a una de madera. */
+  glassNoise: 18,
+  breakNoise: 9,
+  hitNoise: 5,
+  /** Hasta dónde llegas para abrirla o cerrarla (del centro de la casilla). */
+  reach: 1.35,
+};
+
 /** La llave de la armería: sale muy de vez en cuando al rebuscar, en cualquier zona. */
 export const ARMORY_KEY_CHANCE = 0.0015;
 
