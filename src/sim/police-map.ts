@@ -5,19 +5,11 @@
  * con coches patrulla, furgones y el garaje. Alrededor, calles de ciudad con
  * tiendas y bloques de pisos. Aquí los brutos llevan chaleco.
  */
-import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, type StairDef, WallStyle, type WallStyleId } from './map';
+import { LEVELS, type MapDef, type PlaceDef, type Rect, WallStyle } from './map';
+import { type CityBlock as Block, cityEdges, cityStreets, MapKit } from './map-kit';
 import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
-import { type LootKind, Tile, type TileId, type Vec } from './types';
-
-interface Block {
-  place: PlaceId;
-  r: Rect;
-  doors: Vec[];
-  style: WallStyleId;
-  inside: [LootKind, number][] | Interior;
-  floors?: number;
-}
+import { type LootKind, Tile, type Vec } from './types';
 
 const SHOP: Interior = 'shop';
 const FLATS: Interior = 'flat';
@@ -25,26 +17,13 @@ const FLATS: Interior = 'flat';
 export function buildPoliceMap(): MapDef {
   const W = 72;
   const H = 72;
-  const N = W * H;
-  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
-  tiles.fill(Tile.Sidewalk, 0, N);
-  const wallStyle = new Uint8Array(N * LEVELS);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x: number, y: number, l = 0) => l * N + y * W + x;
-  const get = (x: number, y: number, l = 0) => tiles[at(x, y, l)] as TileId;
-  const set = (x: number, y: number, t: TileId, l = 0) => {
-    if (inside(x, y)) tiles[at(x, y, l)] = t;
-  };
-  const fill = (r: Rect, t: TileId) => {
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
-  };
   const rng = new Rng(4412);
+  const kit = new MapKit(W, H, Tile.Sidewalk, rng);
+  const { tiles, wallStyle, objects, taken, stairs, doors, get, fill, place, scatterIn, stair } = kit;
+  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[]) => kit.innerWall(l, x0, y0, x1, y1, gaps, WallStyle.Police);
 
   // ---- Calles: dos de norte a sur y dos de oeste a este, rodeando la manzana central.
-  for (const a of [8, 60]) {
-    fill({ x0: a, y0: 0, x1: a + 3, y1: H - 1 }, Tile.Road);
-    fill({ x0: 0, y0: a, x1: W - 1, y1: a + 3 }, Tile.Road);
-  }
+  cityStreets(kit);
   // Céspedes a los lados de la comisaría y el patio de asfalto.
   const patio: Rect = { x0: 15, y0: 35, x1: 56, y1: 56 };
   fill({ x0: 13, y0: 13, x1: 17, y1: 32 }, Tile.Grass);
@@ -84,57 +63,9 @@ export function buildPoliceMap(): MapDef {
     { place: 'bloques', r: { x0: 65, y0: 50, x1: 71, y1: 57 }, doors: [{ x: 65, y: 53 }], style: WallStyle.Brick, inside: FLATS },
   ];
 
-  const blocked = new Set<number>();
-  const keepFree = (x: number, y: number, l = 0) => {
-    if (inside(x, y)) blocked.add(at(x, y, l));
-  };
-  const doors: Vec[] = [];
-  for (const b of blocks) {
-    for (let l = 0; l < (b.floors ?? 1); l++) {
-      for (let y = b.r.y0; y <= b.r.y1; y++) {
-        for (let x = b.r.x0; x <= b.r.x1; x++) {
-          const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
-          set(x, y, edge ? Tile.Wall : Tile.Floor, l);
-          if (edge) wallStyle[at(x, y, l)] = b.style;
-        }
-      }
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      wallStyle[at(d.x, d.y)] = 0;
-      doors.push(d);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(d.x + dx, d.y + dy);
-    }
-  }
+  for (const b of blocks) kit.building(b);
 
   // ---- Interior de la comisaría.
-  const stairs: StairDef[] = [];
-  const stair = (l: number, x: number, y: number) => {
-    for (let k = 0; k < 3; k++) set(x, y - k, Tile.Stairs, l);
-    set(x, y - 3, Tile.StairUp, l);
-    set(x, y - 3, Tile.Floor, l + 1);
-    set(x, y - 2, Tile.StairDown, l + 1);
-    set(x, y - 1, Tile.Void, l + 1);
-    set(x, y, Tile.Void, l + 1);
-    stairs.push({ l, x, y });
-    for (let k = -1; k <= 4; k++) {
-      keepFree(x, y - 3 + k, l);
-      keepFree(x, y - 3 + k, l + 1);
-      keepFree(x + 1, y - 3 + k, l);
-    }
-    keepFree(x, y + 1, l);
-    keepFree(x, y - 4, l + 1);
-  };
-  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[]) => {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        if (gaps.some((g) => g.x === x && g.y === y)) continue;
-        set(x, y, Tile.Wall, l);
-        wallStyle[at(x, y, l)] = WallStyle.Police;
-      }
-    }
-    for (const g of gaps) for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) keepFree(g.x + j, g.y + k, l);
-  };
   // Planta baja: calabozos al oeste (tres celdas al norte), armería al este, vestíbulo en medio.
   innerWall(0, 30, 17, 30, 30, [{ x: 30, y: 26 }, { x: 30, y: 27 }]);
   innerWall(0, 21, 21, 29, 21, [{ x: 22, y: 21 }, { x: 25, y: 21 }, { x: 28, y: 21 }]);
@@ -151,35 +82,7 @@ export function buildPoliceMap(): MapDef {
   innerWall(1, 43, 24, 50, 24, [{ x: 46, y: 24 }]);
   innerWall(1, 36, 17, 36, 22, [{ x: 36, y: 20 }]);
 
-  // Entradas al mapa por las calles: libres.
-  for (let k = 0; k < 4; k++) {
-    for (let a = 7; a <= 12; a++) {
-      keepFree(a, H - 1 - k);
-      keepFree(k, a);
-    }
-    for (let a = 59; a <= 64; a++) {
-      keepFree(a, k);
-      keepFree(W - 1 - k, a);
-    }
-  }
 
-  const objects: MapDef['objects'] = [];
-  const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind, l = 0): boolean => {
-    if (!inside(x, y)) return false;
-    const i = at(x, y, l);
-    const t = get(x, y, l);
-    const free = t !== Tile.Wall && t !== Tile.Void && t !== Tile.Stairs && t !== Tile.StairUp && t !== Tile.StairDown;
-    if (taken.has(i) || blocked.has(i) || !free) return false;
-    taken.add(i);
-    objects.push({ x, y, l, kind });
-    return true;
-  };
-  const scatterIn = (r: Rect, kind: LootKind, n: number, l = 0) => {
-    for (let placed = 0, tries = 0; placed < n && tries < 150; tries++) {
-      if (place(rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.y0 + 1, r.y1 - 1), kind, l)) placed++;
-    }
-  };
 
   // ---- Comisaría, planta baja.
   // Celdas: un camastro (mueble) y algo escondido en cada una.
@@ -295,16 +198,6 @@ export function buildPoliceMap(): MapDef {
     buildings: blocks.map((b) => ({ r: b.r, style: b.style, doors: b.doors, floors: b.floors ?? 1, chimney: b.place === 'bloques' && b.r.x1 - b.r.x0 > 8 })),
     objects,
     bases: [],
-    zombieSpawns: [
-      { x: 61.5, y: 0.5 },
-      { x: 9.5, y: H - 0.5 },
-      { x: 0.5, y: 9.5 },
-      { x: W - 0.5, y: 61.5 },
-      { x: 9.5, y: 0.5 },
-      { x: 61.5, y: H - 0.5 },
-      { x: 0.5, y: 61.5 },
-      { x: W - 0.5, y: 9.5 },
-    ],
     wanderSpots: [
       { x: 35.5, y: 13.5 },
       { x: 25.5, y: 45.5 },
@@ -317,30 +210,6 @@ export function buildPoliceMap(): MapDef {
       { x: 50.5, y: 9.5 },
       { x: 62.5, y: 50.5 },
     ],
-    lamps: [
-      { x: 12, y: 20 },
-      { x: 12, y: 44 },
-      { x: 59, y: 20 },
-      { x: 59, y: 44 },
-      { x: 24, y: 12 },
-      { x: 48, y: 12 },
-      { x: 24, y: 59 },
-      { x: 48, y: 59 },
-    ],
-    raid: {
-      entries: [
-        { id: 'norte', label: 'Calle del norte', x: 61.5, y: 2.5 },
-        { id: 'sur', label: 'Calle del sur', x: 9.5, y: H - 2.5 },
-        { id: 'oeste', label: 'Calle del oeste', x: 2.5, y: 9.5 },
-        { id: 'este', label: 'Calle del este', x: W - 2.5, y: 61.5 },
-      ],
-      edges: [
-        { id: 'norte', label: 'Calle del norte', x: 61.5, y: 1 },
-        { id: 'sur', label: 'Calle del sur', x: 9.5, y: H - 1 },
-        { id: 'oeste', label: 'Calle del oeste', x: 1, y: 9.5 },
-        { id: 'este', label: 'Calle del este', x: W - 1, y: 61.5 },
-      ],
-      carNear: { x: 36, y: 62 },
-    },
+    ...cityEdges(W, H),
   };
 }

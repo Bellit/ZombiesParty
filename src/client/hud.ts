@@ -625,7 +625,7 @@ export class Hud {
       this.style('timer-fill', 'transform', `scaleX(${world.timer / world.prepTime})`);
       label.classList.remove('wave');
     } else if (world.phase === 'wave') {
-      this.set('phase-label', `Oleada ${world.wave}${world.options.endless ? '' : '/' + FINAL_WAVE} · quedan ${world.waveRemaining}`);
+      this.set('phase-label', `Oleada ${world.wave}/${FINAL_WAVE} · quedan ${world.waveRemaining}`);
       this.style('timer-fill', 'transform', 'scaleX(0)');
       label.classList.add('wave');
     }

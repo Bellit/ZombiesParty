@@ -30,7 +30,7 @@ import {
 } from '../sim/items';
 import type { EquipSlot, GunId, InvOp, MeleeId, PickupState, PlayerState, Resource } from '../sim/types';
 import type { RaidKit, World } from '../sim/world';
-import { dismantle, type Progress, saveProgress, type Stash, stashAdd, stashTake } from './progress';
+import { dismantle, type Progress, saveProgress, type Stash, stashTake } from './progress';
 
 const ICON: Record<ItemId, string> = {
   wood: '🪵', metal: '🔩', parts: '🔌', fuel: '⛽', cloth: '🧵', chemicals: '🧪',
@@ -781,11 +781,6 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
   };
   render();
   $<HTMLButtonElement>('loadout-go').focus();
-}
-
-/** Por si hace falta devolver algo al almacén desde fuera (lo usa la escena). */
-export function returnToStash(st: Stash, items: ItemStack[]): void {
-  for (const s of items) stashAdd(st, s);
 }
 
 export { ICON as ITEM_ICON, fullDur, meleeDur };

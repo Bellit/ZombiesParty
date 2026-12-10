@@ -1,7 +1,8 @@
 import type { HomeDef } from './home-map';
 import { houseRows, mirrorPlan, planCells, planFurniture, PLANS } from './houses';
+import { MapKit } from './map-kit';
 import { Rng } from './rng';
-import { Tile, type LootKind, type TileId, type Vec } from './types';
+import { Tile, type LootKind, type Vec } from './types';
 
 /** Rectángulo de casillas, con los extremos incluidos. */
 export interface Rect {
@@ -228,21 +229,10 @@ export interface PlaceDef {
 export function buildTownMap(): MapDef {
   const W = 80;
   const H = 80;
-  const N = W * H;
-  // La calle es hierba; las plantas altas, vacío salvo donde hay edificio.
-  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
-  tiles.fill(Tile.Grass, 0, N);
-  const wallStyle = new Uint8Array(N * LEVELS);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x: number, y: number, l = 0) => l * N + y * W + x;
-  const get = (x: number, y: number, l = 0) => tiles[at(x, y, l)] as TileId;
-  const set = (x: number, y: number, t: TileId, l = 0) => {
-    if (inside(x, y)) tiles[at(x, y, l)] = t;
-  };
-  const fill = (r: Rect, t: TileId) => {
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
-  };
   const rng = new Rng(1337);
+  // La calle es hierba; las plantas altas, vacío salvo donde hay edificio.
+  const kit = new MapKit(W, H, Tile.Grass, rng);
+  const { tiles, wallStyle, objects, taken, blocked, stairs, doors, inside, at, get, set, fill, keepFree, place } = kit;
 
   // ---- Carreteras: cruz principal y calles de barrio.
   const roads: Rect[] = [
@@ -254,19 +244,7 @@ export function buildTownMap(): MapDef {
     { x0: 14, y0: 31, x1: 16, y1: 37 }, // entrada a la gasolinera
   ];
   for (const r of roads) fill(r, Tile.Road);
-  // Aceras junto a la carretera.
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (get(x, y) !== Tile.Grass) continue;
-      const nearRoad = [
-        [1, 0],
-        [-1, 0],
-        [0, 1],
-        [0, -1],
-      ].some(([dx, dy]) => inside(x + dx, y + dy) && get(x + dx, y + dy) === Tile.Road);
-      if (nearRoad) set(x, y, Tile.Sidewalk);
-    }
-  }
+  kit.sidewalks();
 
   // ---- Explanadas de asfalto.
   fill({ x0: 8, y0: 24, x1: 23, y1: 30 }, Tile.Asphalt); // gasolinera
@@ -308,36 +286,19 @@ export function buildTownMap(): MapDef {
     { x0: 68, y0: 14, x1: 74, y1: 18 },
   ];
 
-  const blocked = new Set<number>(); // casillas que deben quedar libres (puertas, escaleras y su entorno)
-  const keepFree = (x: number, y: number, l = 0) => blocked.add(at(x, y, l));
-  const doors: Vec[] = [];
   const planStairs: StairDef[] = [];
   for (const b of buildings) {
-    if (b.plan) {
-      // Edificio con plano: tabiques donde marca, suelo y escaleras.
-      for (const c of planCells(b.plan, b.r.x0, b.r.y0)) {
-        const wall = c.ch === '#';
-        set(c.x, c.y, wall ? Tile.Wall : Tile.Floor, c.l);
-        if (inside(c.x, c.y)) wallStyle[at(c.x, c.y, c.l)] = wall ? b.style : 0;
-        if (c.ch === '^') planStairs.push({ l: c.l, x: c.x, y: c.y });
+    if (!b.plan) kit.building({ ...b, doors: [] });
+    // Edificio con plano: tabiques donde marca, suelo y escaleras.
+    else for (const c of planCells(b.plan, b.r.x0, b.r.y0)) {
+      if (c.ch === '#') kit.wall(c.x, c.y, b.style, c.l);
+      else {
+        set(c.x, c.y, Tile.Floor, c.l);
+        if (inside(c.x, c.y)) wallStyle[at(c.x, c.y, c.l)] = 0;
       }
+      if (c.ch === '^') planStairs.push({ l: c.l, x: c.x, y: c.y });
     }
-    // Cada planta: suelo dentro y pared alrededor (las puertas, solo en la calle).
-    for (let l = 0; l < (b.plan ? 0 : (b.floors ?? 1)); l++) {
-      for (let y = b.r.y0; y <= b.r.y1; y++) {
-        for (let x = b.r.x0; x <= b.r.x1; x++) {
-          const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
-          set(x, y, edge ? Tile.Wall : Tile.Floor, l);
-          if (edge && inside(x, y)) wallStyle[at(x, y, l)] = b.style;
-        }
-      }
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      wallStyle[at(d.x, d.y)] = 0;
-      doors.push(d);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(d.x + dx, d.y + dy);
-    }
+    for (const d of b.doors) kit.door(d);
   }
 
   // Paredes de las casas derrumbadas: quedan trozos sueltos, con huecos para entrar.
@@ -345,32 +306,14 @@ export function buildTownMap(): MapDef {
     for (let y = r.y0; y <= r.y1; y++) {
       for (let x = r.x0; x <= r.x1; x++) {
         const edge = x === r.x0 || x === r.x1 || y === r.y0 || y === r.y1;
-        const wall = edge && rng.next() < 0.45;
-        set(x, y, wall ? Tile.Wall : Tile.Floor);
-        if (wall) wallStyle[at(x, y)] = WallStyle.Ruin;
+        if (edge && rng.next() < 0.45) kit.wall(x, y, WallStyle.Ruin);
+        else set(x, y, Tile.Floor);
       }
     }
   }
 
-  // ---- Interior del bloque de pisos: escaleras y tabiques.
-  const stairs: StairDef[] = [];
-  /** Tres escalones subiendo hacia el norte desde (x, y) en la planta l. */
-  const stair = (l: number, x: number, y: number) => {
-    for (let k = 0; k < 3; k++) set(x, y - k, Tile.Stairs, l);
-    set(x, y - 3, Tile.StairUp, l);
-    // Arriba: rellano, primer escalón (para bajar) y el hueco de la escalera.
-    set(x, y - 3, Tile.Floor, l + 1);
-    set(x, y - 2, Tile.StairDown, l + 1);
-    set(x, y - 1, Tile.Void, l + 1);
-    set(x, y, Tile.Void, l + 1);
-    stairs.push({ l, x, y });
-    for (let k = -1; k <= 4; k++) {
-      keepFree(x, y - 3 + k, l);
-      keepFree(x, y - 3 + k, l + 1);
-    }
-    keepFree(x, y + 1, l);
-  };
-  for (const s of planStairs) stair(s.l, s.x, s.y);
+  // ---- Escaleras de los edificios con plano.
+  for (const s of planStairs) kit.stair(s.l, s.x, s.y);
 
   const bases: BaseDef[] = [
     {
@@ -402,18 +345,6 @@ export function buildTownMap(): MapDef {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) keepFree(Math.floor(b.spawn.x) + dx, Math.floor(b.spawn.y) + dy);
   }
 
-  const objects: MapDef['objects'] = [];
-  const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind, l = 0): boolean => {
-    if (!inside(x, y)) return false;
-    const i = at(x, y, l);
-    const t = get(x, y, l);
-    const free = t !== Tile.Wall && t !== Tile.Void && t !== Tile.Stairs && t !== Tile.StairUp && t !== Tile.StairDown;
-    if (taken.has(i) || blocked.has(i) || !free) return false;
-    taken.add(i);
-    objects.push({ x, y, l, kind });
-    return true;
-  };
   // ---- Muebles de los edificios con plano (cada cosa en su sitio).
   for (const b of buildings) {
     if (!b.plan) continue;

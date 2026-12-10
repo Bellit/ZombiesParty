@@ -6,9 +6,10 @@
  * camiones; al sureste, el arsenal y el búnker, sin ventanas y a oscuras, donde
  * espera el coronel.
  */
-import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, type StairDef, WallStyle, type WallStyleId } from './map';
+import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, WallStyle, type WallStyleId } from './map';
+import { MapKit } from './map-kit';
 import { Rng } from './rng';
-import { type LootKind, Tile, type TileId, type Vec } from './types';
+import { type LootKind, Tile, type Vec } from './types';
 
 interface Block {
   place: PlaceId;
@@ -22,20 +23,9 @@ interface Block {
 export function buildMilitaryMap(): MapDef {
   const W = 72;
   const H = 72;
-  const N = W * H;
-  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
-  tiles.fill(Tile.Grass, 0, N);
-  const wallStyle = new Uint8Array(N * LEVELS);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x: number, y: number, l = 0) => l * N + y * W + x;
-  const get = (x: number, y: number, l = 0) => tiles[at(x, y, l)] as TileId;
-  const set = (x: number, y: number, t: TileId, l = 0) => {
-    if (inside(x, y)) tiles[at(x, y, l)] = t;
-  };
-  const fill = (r: Rect, t: TileId) => {
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
-  };
   const rng = new Rng(7741);
+  const kit = new MapKit(W, H, Tile.Grass, rng);
+  const { tiles, wallStyle, objects, stairs, doors, get, fill, keepFree, place, scatterIn, stair } = kit;
 
   // ---- El recinto (hormigón) dentro de la valla, y las dos avenidas que lo cruzan.
   const yard: Rect = { x0: 11, y0: 11, x1: 60, y1: 60 };
@@ -64,57 +54,10 @@ export function buildMilitaryMap(): MapDef {
     { place: 'bunker', r: bunker, doors: [{ x: 44, y: 54 }, { x: 51, y: 50 }], style: WallStyle.Stone, windows: false },
   ];
 
-  const blocked = new Set<number>();
-  const keepFree = (x: number, y: number, l = 0) => {
-    if (inside(x, y)) blocked.add(at(x, y, l));
-  };
-  const doors: Vec[] = [];
-  for (const b of blocks) {
-    for (let l = 0; l < (b.floors ?? 1); l++) {
-      for (let y = b.r.y0; y <= b.r.y1; y++) {
-        for (let x = b.r.x0; x <= b.r.x1; x++) {
-          const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
-          set(x, y, edge ? Tile.Wall : Tile.Floor, l);
-          if (edge) wallStyle[at(x, y, l)] = b.style;
-        }
-      }
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      wallStyle[at(d.x, d.y)] = 0;
-      doors.push(d);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keepFree(d.x + dx, d.y + dy);
-    }
-  }
+  for (const b of blocks) kit.building(b, { x: 2, y: 2 });
 
-  const stairs: StairDef[] = [];
-  const stair = (l: number, x: number, y: number) => {
-    for (let k = 0; k < 3; k++) set(x, y - k, Tile.Stairs, l);
-    set(x, y - 3, Tile.StairUp, l);
-    set(x, y - 3, Tile.Floor, l + 1);
-    set(x, y - 2, Tile.StairDown, l + 1);
-    set(x, y - 1, Tile.Void, l + 1);
-    set(x, y, Tile.Void, l + 1);
-    stairs.push({ l, x, y });
-    for (let k = -1; k <= 4; k++) {
-      for (let j = -1; j <= 1; j++) {
-        keepFree(x + j, y - 3 + k, l);
-        keepFree(x + j, y - 3 + k, l + 1);
-      }
-    }
-    keepFree(x, y + 1, l);
-    keepFree(x, y - 4, l + 1);
-  };
-  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[], style: WallStyleId = WallStyle.Stone) => {
-    for (let y = y0; y <= y1; y++) {
-      for (let x = x0; x <= x1; x++) {
-        if (gaps.some((g) => g.x === x && g.y === y)) continue;
-        set(x, y, Tile.Wall, l);
-        wallStyle[at(x, y, l)] = style;
-      }
-    }
-    for (const g of gaps) for (let k = -1; k <= 1; k++) for (let j = -1; j <= 1; j++) keepFree(g.x + j, g.y + k, l);
-  };
+  const innerWall = (l: number, x0: number, y0: number, x1: number, y1: number, gaps: Vec[], style: WallStyleId = WallStyle.Stone) =>
+    kit.innerWall(l, x0, y0, x1, y1, gaps, style);
 
   // Comandancia: abajo, la sala de radio (oeste) y las oficinas (este); arriba, los despachos
   // (norte) y el despacho del coronel (sureste).
@@ -135,23 +78,6 @@ export function buildMilitaryMap(): MapDef {
     }
   }
 
-  const objects: MapDef['objects'] = [];
-  const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind, l = 0): boolean => {
-    if (!inside(x, y)) return false;
-    const i = at(x, y, l);
-    const t = get(x, y, l);
-    const free = t !== Tile.Wall && t !== Tile.Void && t !== Tile.Stairs && t !== Tile.StairUp && t !== Tile.StairDown;
-    if (taken.has(i) || blocked.has(i) || !free) return false;
-    taken.add(i);
-    objects.push({ x, y, l, kind });
-    return true;
-  };
-  const scatterIn = (r: Rect, kind: LootKind, n: number, l = 0) => {
-    for (let placed = 0, tries = 0; placed < n && tries < 150; tries++) {
-      if (place(rng.int(r.x0 + 1, r.x1 - 1), rng.int(r.y0 + 1, r.y1 - 1), kind, l)) placed++;
-    }
-  };
 
   // ---- La valla, con una puerta en cada avenida.
   for (let a = 10; a <= 61; a++) {

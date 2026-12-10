@@ -98,7 +98,6 @@ export const SHIRT_COLORS: Record<string, number> = {
   neon: 0x4af0a0,
   patched: 0x8a6a4a,
 };
-export const SPECIAL_SHIRTS = ['gold', 'camo', 'neon', 'patched'];
 export const PANTS_COLORS: Record<string, number> = {
   navy: 0x2b3550,
   jeans: 0x3f5a86,

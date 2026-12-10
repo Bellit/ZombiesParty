@@ -36,5 +36,3 @@ export const OWN_VEHICLE_SEEN = 6;
 
 /** Radio de su salida (la puerta del conductor, a dos casillas). */
 export const OWN_EXIT_R = 0.9;
-
-export const isOwnVehicle = (k: string): boolean => k === 'ownCar' || k === 'ownVan' || k === 'ownTruck';

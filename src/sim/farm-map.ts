@@ -5,9 +5,10 @@
  * carretera asfaltada cruza por el norte; por ella se entra y se sale.
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, WallStyle, type WallStyleId } from './map';
+import { MapKit } from './map-kit';
 import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
-import { type LootKind, Tile, type TileId, type Vec } from './types';
+import { type LootKind, Tile, type Vec } from './types';
 
 interface FarmBuilding {
   place: PlaceId;
@@ -22,20 +23,9 @@ interface FarmBuilding {
 export function buildFarmMap(): MapDef {
   const W = 64;
   const H = 64;
-  const N = W * H;
-  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
-  tiles.fill(Tile.Grass, 0, N);
-  const wallStyle = new Uint8Array(N * LEVELS);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x: number, y: number, l = 0) => l * N + y * W + x;
-  const get = (x: number, y: number) => tiles[at(x, y)] as TileId;
-  const set = (x: number, y: number, t: TileId) => {
-    if (inside(x, y)) tiles[at(x, y)] = t;
-  };
-  const fill = (r: Rect, t: TileId) => {
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
-  };
   const rng = new Rng(4242);
+  const kit = new MapKit(W, H, Tile.Grass, rng);
+  const { tiles, wallStyle, objects, taken, doors, inside, get, set, fill, keepFree, place, scatterIn } = kit;
 
   // ---- Carretera al norte, caminos de tierra y el patio.
   fill({ x0: 0, y0: 3, x1: W - 1, y1: 5 }, Tile.Road);
@@ -69,24 +59,7 @@ export function buildFarmMap(): MapDef {
     { place: 'capataz', r: { x0: 48, y0: 47, x1: 54, y1: 52 }, doors: [{ x: 51, y: 47 }], style: WallStyle.Brick, inside: 'flat', chimney: true },
   ];
 
-  const blocked = new Set<number>();
-  const keepFree = (x: number, y: number) => blocked.add(at(x, y));
-  const doors: Vec[] = [];
-  for (const b of buildings) {
-    for (let y = b.r.y0; y <= b.r.y1; y++) {
-      for (let x = b.r.x0; x <= b.r.x1; x++) {
-        const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
-        set(x, y, edge ? Tile.Wall : Tile.Floor);
-        if (edge) wallStyle[at(x, y)] = b.style;
-      }
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      wallStyle[at(d.x, d.y)] = 0;
-      doors.push(d);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keepFree(d.x + dx, d.y + dy);
-    }
-  }
+  for (const b of buildings) kit.building(b, { x: 2, y: 2 });
   // Delante de cada puerta, tierra hasta el camino.
   for (const d of doors) {
     for (let k = 1; k <= 2; k++) {
@@ -102,17 +75,6 @@ export function buildFarmMap(): MapDef {
   for (let y = H - 4; y < H; y++) for (let x = 29; x <= 33; x++) keepFree(x, y);
   for (let y = 33; y <= 36; y++) for (const x of [0, 1, 2, W - 3, W - 2, W - 1]) keepFree(x, y);
 
-  const objects: MapDef['objects'] = [];
-  const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind): boolean => {
-    if (!inside(x, y)) return false;
-    const i = at(x, y);
-    const t = get(x, y);
-    if (taken.has(i) || blocked.has(i) || t === Tile.Wall || t === Tile.Void) return false;
-    taken.add(i);
-    objects.push({ x, y, l: 0, kind });
-    return true;
-  };
 
   // ---- Lo de dentro de cada edificio.
   for (const b of buildings) {
@@ -120,11 +82,7 @@ export function buildFarmMap(): MapDef {
       furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style);
       continue;
     }
-    for (const [kind, n] of b.inside) {
-      for (let placed = 0, tries = 0; placed < n && tries < 80; tries++) {
-        if (place(rng.int(b.r.x0 + 1, b.r.x1 - 1), rng.int(b.r.y0 + 1, b.r.y1 - 1), kind)) placed++;
-      }
-    }
+    for (const [kind, n] of b.inside) scatterIn(b.r, kind, n, 0, 80);
   }
 
   // ---- Vallas alrededor de los campos, con una abertura en el lado del camino.

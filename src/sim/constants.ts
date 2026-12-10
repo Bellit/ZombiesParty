@@ -1,4 +1,4 @@
-import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, WeaponId, ZombieKind } from './types';
+import type { AmmoKind, BuildKind, GunId, LootKind, MeleeId, PickupKind, Resource, ZombieKind } from './types';
 import type { ItemId } from './items';
 
 /** Paso fijo de la simulación (60 Hz). */
@@ -16,29 +16,17 @@ export const DIFFICULTY: Record<Difficulty, { label: string; zombieHp: number; w
   hard: { label: 'Difícil', zombieHp: 1.4, waveSize: 1.3, prepTime: 60 },
 };
 
-/** Desafíos de partida, combinables. */
+/** Desafíos del asedio (ya quitado): solo quedan en partidas guardadas, para los logros. */
 export type ChallengeId = 'melee' | 'noDevices' | 'night' | 'scarce';
-export const CHALLENGE_ORDER: ChallengeId[] = ['melee', 'noDevices', 'night', 'scarce'];
-export const CHALLENGES: Record<ChallengeId, { label: string; desc: string }> = {
-  melee: { label: 'Solo cuerpo a cuerpo', desc: 'Sin armas de fuego' },
-  noDevices: { label: 'Sin torretas ni trampas', desc: 'Solo barricadas, muros y puertas' },
-  night: { label: 'Noche permanente', desc: 'También es de noche al prepararse' },
-  scarce: { label: 'Recursos escasos', desc: 'La mitad de botín, y lo saqueado no vuelve' },
-};
 
 /** Opciones elegidas en el menú antes de empezar. */
 export interface GameOptions {
   /** Se puede conducir (se abre con un logro). */
   canDrive: boolean;
-  challenges: ChallengeId[];
   difficulty: Difficulty;
-  /** Modo infinito: no hay oleada final. */
-  endless: boolean;
-  /** Arma con la que se empieza además de la pistola y el bate. */
-  extraWeapon: WeaponId | null;
 }
 
-export const DEFAULT_OPTIONS: GameOptions = { difficulty: 'normal', endless: false, extraWeapon: null, canDrive: false, challenges: [] };
+export const DEFAULT_OPTIONS: GameOptions = { difficulty: 'normal', canDrive: false };
 
 /** Coches y motos al conducirlos. Velocidades en casillas/s; la gasolina se gasta por distancia. */
 export const VEHICLES = {

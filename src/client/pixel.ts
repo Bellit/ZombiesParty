@@ -172,7 +172,3 @@ export function installHiScale(): void {
     };
   }
 }
-
-export function isHi(key: string): boolean {
-  return HI_KEYS.has(key);
-}

@@ -6,9 +6,10 @@
  * Los bidones rojos explotan al romperlos (a tiros o a golpes).
  */
 import { LEVELS, type MapDef, type PlaceDef, type PlaceId, type Rect, WallStyle, type WallStyleId } from './map';
+import { MapKit } from './map-kit';
 import { furnish, type Interior } from './interiors';
 import { Rng } from './rng';
-import { type LootKind, Tile, type TileId, type Vec } from './types';
+import { type LootKind, Tile, type Vec } from './types';
 
 interface Hall {
   place: PlaceId;
@@ -23,20 +24,9 @@ interface Hall {
 export function buildIndustrialMap(): MapDef {
   const W = 72;
   const H = 72;
-  const N = W * H;
-  const tiles = new Uint8Array(N * LEVELS).fill(Tile.Void);
-  tiles.fill(Tile.Grass, 0, N);
-  const wallStyle = new Uint8Array(N * LEVELS);
-  const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < W && y < H;
-  const at = (x: number, y: number) => y * W + x;
-  const get = (x: number, y: number) => tiles[at(x, y)] as TileId;
-  const set = (x: number, y: number, t: TileId) => {
-    if (inside(x, y)) tiles[at(x, y)] = t;
-  };
-  const fill = (r: Rect, t: TileId) => {
-    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) set(x, y, t);
-  };
   const rng = new Rng(7331);
+  const kit = new MapKit(W, H, Tile.Grass, rng);
+  const { tiles, wallStyle, objects, taken, doors, get, fill, keepFree, place, scatterIn } = kit;
 
   // ---- Explanadas, carreteras y aceras.
   const yards: Rect[] = [
@@ -49,13 +39,7 @@ export function buildIndustrialMap(): MapDef {
   const contenedores: Rect = { x0: 56, y0: 20, x1: 68, y1: 31 };
   fill({ x0: 33, y0: 0, x1: 37, y1: H - 1 }, Tile.Road);
   fill({ x0: 0, y0: 33, x1: W - 1, y1: 37 }, Tile.Road);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      if (get(x, y) === Tile.Road) continue;
-      const nearRoad = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => inside(x + dx, y + dy) && get(x + dx, y + dy) === Tile.Road);
-      if (nearRoad) set(x, y, Tile.Sidewalk);
-    }
-  }
+  kit.sidewalks(false);
   // Desguace: tierra.
   const desguace: Rect = { x0: 3, y0: 40, x1: 31, y1: 69 };
   fill(desguace, Tile.Dirt);
@@ -67,24 +51,7 @@ export function buildIndustrialMap(): MapDef {
     { place: 'naveSur', r: { x0: 44, y0: 44, x1: 62, y1: 57 }, doors: [{ x: 51, y: 44 }, { x: 52, y: 44 }, { x: 53, y: 44 }], style: WallStyle.Brick, inside: [['machine', 3], ['metalCrate', 2], ['chest', 1], ['barrel', 5], ['scrap', 2]] },
   ];
 
-  const blocked = new Set<number>();
-  const keepFree = (x: number, y: number) => blocked.add(at(x, y));
-  const doors: Vec[] = [];
-  for (const b of halls) {
-    for (let y = b.r.y0; y <= b.r.y1; y++) {
-      for (let x = b.r.x0; x <= b.r.x1; x++) {
-        const edge = x === b.r.x0 || x === b.r.x1 || y === b.r.y0 || y === b.r.y1;
-        set(x, y, edge ? Tile.Wall : Tile.Floor);
-        if (edge) wallStyle[at(x, y)] = b.style;
-      }
-    }
-    for (const d of b.doors) {
-      set(d.x, d.y, Tile.Floor);
-      wallStyle[at(d.x, d.y)] = 0;
-      doors.push(d);
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) keepFree(d.x + dx, d.y + dy);
-    }
-  }
+  for (const b of halls) kit.building(b, { x: 2, y: 2 });
   // Entradas al mapa por las carreteras: libres.
   for (let k = 0; k < 4; k++) {
     for (let a = 32; a <= 38; a++) {
@@ -95,17 +62,6 @@ export function buildIndustrialMap(): MapDef {
     }
   }
 
-  const objects: MapDef['objects'] = [];
-  const taken = new Set<number>();
-  const place = (x: number, y: number, kind: LootKind): boolean => {
-    if (!inside(x, y)) return false;
-    const i = at(x, y);
-    const t = get(x, y);
-    if (taken.has(i) || blocked.has(i) || t === Tile.Wall || t === Tile.Void) return false;
-    taken.add(i);
-    objects.push({ x, y, l: 0, kind });
-    return true;
-  };
 
   // ---- Dentro de las naves: pasillos de estanterías altas y lo demás.
   for (const b of halls) {
@@ -118,11 +74,7 @@ export function buildIndustrialMap(): MapDef {
       furnish({ W, tiles, wallStyle, objects, taken }, b.inside, b.r, b.doors, b.style, 2);
       continue;
     }
-    for (const [kind, n] of b.inside) {
-      for (let placed = 0, tries = 0; placed < n && tries < 120; tries++) {
-        if (place(rng.int(b.r.x0 + 1, b.r.x1 - 1), rng.int(b.r.y0 + 1, b.r.y1 - 1), kind)) placed++;
-      }
-    }
+    for (const [kind, n] of b.inside) scatterIn(b.r, kind, n, 0, 120);
   }
 
   // ---- Aparcamiento de camiones (autobuses como camiones), coches y bidones.

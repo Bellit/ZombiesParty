@@ -14,7 +14,6 @@ export type BagId = 'fanny' | `${BagType}${1 | 2 | 3}`;
 export const BAG_IDS: BagId[] = ['fanny', ...BAG_TYPES.flatMap((t) => [1, 2, 3].map((l) => `${t}${l}` as BagId))];
 /** Planos de armas: se encuentran en las salidas y se fabrican en la armería. */
 export type PlanId = 'plan_machete' | 'plan_axe' | 'plan_shotgun' | 'plan_rifle' | 'plan_revolver' | 'plan_smg' | 'plan_crossbow' | 'plan_crowbar' | 'plan_hammer' | 'plan_katana';
-export const PLAN_IDS: PlanId[] = ['plan_machete', 'plan_axe', 'plan_shotgun', 'plan_rifle', 'plan_revolver', 'plan_smg', 'plan_crossbow', 'plan_crowbar', 'plan_hammer', 'plan_katana'];
 /** Objetos de misión: se llevan a la base para cumplirla y no se guardan en el almacén. */
 export type QuestId = 'q_insulin' | 'q_photo' | 'q_keys' | 'q_diary' | 'q_tape' | 'q_ring' | 'q_cashbox' | 'q_radio' | 'q_map' | 'q_letter'
   | 'q_walkie' | 'q_seeds' | 'q_vaccine' | 'q_logbook' | 'q_tractorkey' | 'q_honey' | 'q_toy' | 'q_recipe' | 'q_eggs'
@@ -209,8 +208,6 @@ export function weightSpeed(bag: Bag): number {
   const k = Math.min(1, (f - WEIGHT_SLOW_FROM) / (1 - WEIGHT_SLOW_FROM));
   return 1 - (1 - WEIGHT_SLOWEST) * k;
 }
-
-export const POCKET_SLOTS = 1;
 
 export const ARMOR: Record<ArmorId, { slot: 'head' | 'body'; reduce: number; dur: number }> = {
   jacket: { slot: 'body', reduce: 0.15, dur: 120 },

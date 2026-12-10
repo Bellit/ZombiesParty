@@ -250,7 +250,7 @@ export class World {
    */
   startRaid(options: GameOptions = DEFAULT_OPTIONS, storyStep = -1, zone: ZoneId = 'pueblo', rescue: SurvivorId | null = null, own: OwnVehicleId | null = null): void {
     this.zone = ZONES[zone];
-    this.options = { ...options, extraWeapon: null, challenges: [], endless: false };
+    this.options = { ...options };
     const r = this.map.raid;
     const entry = this.rng.pick(r.entries);
     const far = r.edges
@@ -706,16 +706,6 @@ export class World {
       p.bag = newBag('fanny', mods.carry);
       bagAdd(p.bag, { id: 'ammo', n: RAID.freeAmmo });
       this.syncBag(p);
-    }
-    // Arma extra elegida en el menú.
-    const extra = this.options.extraWeapon;
-    if (extra && extra in GUNS) {
-      const g = extra as GunId;
-      if (!p.guns.includes(g)) p.guns.push(g);
-      const src = ammoGun(g);
-      p.ammo[src] = Math.min(this.ammoMax(p, src), p.ammo[src] + AMMO[g].withGun * 2);
-    } else if (extra) {
-      p.melees.push({ weapon: extra as MeleeId, dur: MELEE[extra as MeleeId].durability });
     }
     this.players.set(id, p);
     return p;
@@ -1461,7 +1451,7 @@ export class World {
       const s = spots.splice(Math.floor(this.rng.next() * spots.length), 1)[0];
       this.spawnZombie(s.x + this.rng.range(-0.4, 0.4), s.y + this.rng.range(-0.4, 0.4), false);
     }
-    if (this.wave > 0 && !this.options.challenges.includes('scarce')) this.respawnLoot();
+    if (this.wave > 0) this.respawnLoot();
     this.events.push({ type: 'prepStarted', wave: this.wave });
   }
 
@@ -1528,7 +1518,7 @@ export class World {
     this.waveTotal = Math.max(3, Math.round((WAVES.baseCount + WAVES.countPerWave * this.wave) * DIFFICULTY[this.options.difficulty].waveSize));
     this.toSpawn = this.waveTotal;
     this.spawnTimer = 0;
-    this.bossPending = this.options.endless ? this.wave % 10 === 0 : this.wave in BOSS.waves;
+    this.bossPending = this.wave in BOSS.waves;
     for (const z of this.zombies) z.aggro = true;
     this.events.push({ type: 'waveStarted', wave: this.wave });
   }
@@ -1564,7 +1554,7 @@ export class World {
     }
     if (this.toSpawn > 0 || this.bossPending) return;
     if (!this.zombies.some((z) => z.fromWave)) {
-      if (this.wave >= FINAL_WAVE && !this.options.endless) {
+      if (this.wave >= FINAL_WAVE) {
         this.phase = 'won';
         this.events.push({ type: 'gameOver', won: true });
       } else {
@@ -2334,9 +2324,7 @@ export class World {
   private dropLoot(kind: LootKind, x: number, y: number, l: number): void {
     for (const drop of LOOT[kind].drops) {
       if (this.rng.next() > drop.chance) continue;
-      let n = this.rng.int(drop.min, drop.max);
-      // Desafío de recursos escasos: la mitad (redondeando al azar).
-      if (this.options.challenges.includes('scarce')) n = Math.floor(n / 2 + this.rng.next() * 0.99);
+      const n = this.rng.int(drop.min, drop.max);
       for (let k = 0; k < n; k++) {
         const amount = isAmmo(drop.kind) ? AMMO[AMMO_GUN[drop.kind]].amount : 1;
         this.dropPickup(drop.kind, amount, x, y, l);
@@ -2359,11 +2347,6 @@ export class World {
   }
 
   private shoot(p: PlayerState): void {
-    if (this.options.challenges.includes('melee')) {
-      p.fireCd = 1;
-      this.events.push({ type: 'actionFailed', playerId: p.id, reason: 'Desafío: solo cuerpo a cuerpo (espacio o clic derecho)' });
-      return;
-    }
     const gun = { ...GUNS[p.gun], damage: gunStats(p.gun, p.gunUps).damage };
     p.fireCd = gun.cooldown;
     p.mag[p.gun] = this.loaded(p, p.gun) - 1;
@@ -2622,9 +2605,6 @@ export class World {
 
     if (p.vehicle !== null) return { ok: false, repair: false, reason: 'Baja del vehículo para construir' };
     const def = BUILDABLES[a.kind];
-    if (this.options.challenges.includes('noDevices') && (a.kind === 'turret' || a.kind === 'fireTrap' || a.kind === 'spikes')) {
-      return { ok: false, repair: false, reason: 'Desafío: sin torretas ni trampas' };
-    }
     if (!this.unlocked.has(a.kind)) {
       return { ok: false, repair: false, reason: `Te falta el plano: ${def.label.toLowerCase()}` };
     }

@@ -533,10 +533,6 @@ export function achievements(): Unlock[] {
 export function validOptions(p: Progress): GameOptions {
   const o = { ...p.options };
   if (!isUnlocked(p, 'difficulty', o.difficulty)) o.difficulty = 'normal';
-  // Infinito, arma extra y desafíos eran del asedio (ya quitado).
-  o.endless = false;
-  o.extraWeapon = null;
-  o.challenges = [];
   // Solo se conducía en el asedio: en las zonas no se conduce (tu vehículo espera en la entrada).
   o.canDrive = true;
   return o;
