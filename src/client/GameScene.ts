@@ -155,7 +155,8 @@ export class GameScene extends Phaser.Scene {
   private searchPrompt!: Phaser.GameObjects.Text;
   /** Una imagen por hoja de puerta (en las salidas), con hacia dónde queda el interior. */
   private doorViews: { img: Phaser.GameObjects.Image; door: DoorState; inward: number; right: boolean; key: string }[] | null = null;
-  private wallImages: { img: Phaser.GameObjects.Image; l: number }[] = [];
+  /** Muros: con su textura normal y la baja (el murete que queda cuando te tapan). */
+  private wallImages: { img: Phaser.GameObjects.Image; l: number; key: string; low: string | null; h: number }[] = [];
   /** Suelos de las plantas de arriba (índice = planta) y escaleras dibujadas. */
   private slabs: Phaser.GameObjects.Container[] = [];
   private stairGfx: { g: Phaser.GameObjects.Graphics; l: number }[] = [];
@@ -707,11 +708,12 @@ export class GameScene extends Phaser.Scene {
     return w.inBounds(x, y) && this.terrace[w.idx(x, y, l)] === 1;
   }
 
-  private thinWall(x: number, y: number, l: number, style: number, isWall: (x: number, y: number) => boolean, blind: Set<number>, indoor: Set<number>): string {
+  /** Textura del muro fino y la de su versión baja (sin ventanas), o null si ya es bajo. */
+  private thinWall(x: number, y: number, l: number, style: number, isWall: (x: number, y: number) => boolean, blind: Set<number>, indoor: Set<number>): [string, string | null] {
     const w = this.world;
     const mask = w.wallMask(x, y, l);
     // Pretil de azotea: bajo y liso por los dos lados.
-    if (this.isTerrace(x, y, l)) return ensureThinWall(this, style, mask, Face.Plain, Face.Plain, true);
+    if (this.isTerrace(x, y, l)) return [ensureThinWall(this, style, mask, Face.Plain, Face.Plain, true), null];
     const side = (cands: [number, number][], full: boolean, straight: boolean, k: number): FaceId => {
       const c = cands.find(([cx, cy]) => w.inBounds(cx, cy) && !isWall(cx, cy));
       if (!c) return Face.Plain;
@@ -720,7 +722,8 @@ export class GameScene extends Phaser.Scene {
     };
     const south = side([[x, y + 1], [x + 1, y + 1], [x - 1, y + 1]], (mask & 10) === 10, isWall(x - 1, y) && isWall(x + 1, y), x);
     const east = side([[x + 1, y], [x + 1, y + 1], [x + 1, y - 1]], (mask & 5) === 5, isWall(x, y - 1) && isWall(x, y + 1), y);
-    return ensureThinWall(this, style, mask, south, east);
+    const plain = (f: FaceId) => (f === Face.Window ? Face.Plain : f);
+    return [ensureThinWall(this, style, mask, south, east), ensureThinWall(this, style, mask, plain(south), plain(east), true)];
   }
 
   private createWalls(): void {
@@ -739,10 +742,10 @@ export class GameScene extends Phaser.Scene {
         for (let x = 0; x < w.width; x++) {
           if (!isWall(x, y)) continue;
           const style = w.map.wallStyle[w.idx(x, y, l)];
-          const key = style === WallStyle.Ruin ? ruinKey(x, y) : this.thinWall(x, y, l, style, isWall, blind, indoor);
+          const [key, low] = style === WallStyle.Ruin ? [ruinKey(x, y), null] : this.thinWall(x, y, l, style, isWall, blind, indoor);
           const s = this.scr(x + 0.5, y + 0.5, l);
           const img = this.add.image(s.x, s.y, key).setOrigin(o.x, o.y).setDepth(this.dep(x + 0.5, y + 0.5, l));
-          this.wallImages.push({ img, l });
+          this.wallImages.push({ img, l, key, low, h: img.displayHeight });
         }
       }
     }
@@ -2959,7 +2962,19 @@ export class GameScene extends Phaser.Scene {
       const a = (hides ? 0.4 : 1) * (this.levelAlpha[l] ?? 1);
       img.setAlpha(a).setVisible(a > 0.02);
     };
-    for (const w of this.wallImages) fade(w.img, true, w.l);
+    // Los muros que te tapan se quedan en un murete (como cortados), sin transparencias que se solapen.
+    for (const w of this.wallImages) {
+      if (!w.low) {
+        fade(w.img, true, w.l);
+        continue;
+      }
+      const img = w.img;
+      const hides = img.depth > depth && Math.abs(img.x - s.x) < 44 && s.y < img.y + 8 && s.y > img.y - w.h + 10;
+      const key = hides ? w.low : w.key;
+      if (img.texture.key !== key) img.setTexture(key);
+      const a = this.levelAlpha[w.l] ?? 1;
+      img.setAlpha(a).setVisible(a > 0.02);
+    }
     for (const v of this.objectViews.values()) {
       fade(v.img, v.kind === 'metalWall' || v.kind === 'barricade' || v.kind === 'door', v.l);
       v.head?.setAlpha(v.img.alpha).setVisible(v.img.visible);

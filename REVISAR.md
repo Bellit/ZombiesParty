@@ -478,6 +478,11 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
    - Las llaves van a un llavero de la salida: no ocupan la mochila y se pierden al volver.
    - Los supervivientes que te siguen abren la puerta si se la cierras.
 
+123. **Retoques de dibujo (hecho):**
+   - El tronco del abeto llega hasta las ramas (antes se veía un hueco).
+   - Los muros llegan hasta las rejas de las celdas y la puerta de la armería, sin hueco entre medias.
+   - El muro que te tapa ya no se vuelve transparente, que dejaba franjas oscuras donde se juntaban las piezas: se queda en un murete bajo, como cortado, y vuelve a su altura al apartarte.
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

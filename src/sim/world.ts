@@ -4083,6 +4083,8 @@ export class World {
    * casilla, unidos con los muros vecinos. Un hueco de una o dos casillas en un tramo recto
    * (una puerta) también une, para que el muro llegue hasta el marco.
    */
+  private gateCells: Set<number> | null = null;
+
   wallMask(cx: number, cy: number, l: number): number {
     if (!this.wallMasks) this.wallMasks = new Uint8Array(this.width * this.height * this.map.levels).fill(255);
     const i = this.idx(cx, cy, l);
@@ -4092,11 +4094,14 @@ export class World {
     // Hueco recto: (dx, dy) es suelo y después vuelve el muro (a 1 o 2 casillas), con muro detrás de mí.
     const gap = (dx: number, dy: number) =>
       wall(cx - dx, cy - dy) && open(cx + dx, cy + dy) && (wall(cx + 2 * dx, cy + 2 * dy) || (open(cx + 2 * dx, cy + 2 * dy) && wall(cx + 3 * dx, cy + 3 * dy)));
+    // Una reja o una puerta blindada al lado: el muro llega hasta ella (sin hueco).
+    if (!this.gateCells) this.gateCells = new Set(this.map.objects.filter((o) => o.kind === 'cellBars' || o.kind === 'armoryDoor').map((o) => this.idx(o.x, o.y, o.l)));
+    const gate = (x: number, y: number) => this.inBounds(x, y) && this.gateCells!.has(this.idx(x, y, l));
     let m = 0;
-    if (wall(cx, cy - 1) || gap(0, -1)) m |= Conn.N;
-    if (wall(cx + 1, cy) || gap(1, 0)) m |= Conn.E;
-    if (wall(cx, cy + 1) || gap(0, 1)) m |= Conn.S;
-    if (wall(cx - 1, cy) || gap(-1, 0)) m |= Conn.W;
+    if (wall(cx, cy - 1) || gap(0, -1) || gate(cx, cy - 1)) m |= Conn.N;
+    if (wall(cx + 1, cy) || gap(1, 0) || gate(cx + 1, cy)) m |= Conn.E;
+    if (wall(cx, cy + 1) || gap(0, 1) || gate(cx, cy + 1)) m |= Conn.S;
+    if (wall(cx - 1, cy) || gap(-1, 0) || gate(cx - 1, cy)) m |= Conn.W;
     this.wallMasks[i] = m;
     return m;
   }

@@ -184,7 +184,8 @@ export function generateNature(scene: Phaser.Scene, s: NatureSizes): void {
       const cx = (t.fw / 2) * HI;
       const ground = (t.h + t.fw / 4) * HI;
       shadowUnder(g, cx, ground, 66, 22);
-      trunk(g, rng, cx, ground, ground - 40, 10);
+      // El tronco sube hasta meterse bajo el piso de ramas de abajo (si no, se ve un hueco).
+      trunk(g, rng, cx, ground, ground - 70, 10);
       pine(g, rng, cx, ground - 20, 176);
     });
   }
