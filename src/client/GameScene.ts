@@ -221,11 +221,13 @@ export class GameScene extends Phaser.Scene {
     const map = data?.home ? buildHomeMap(this.progress.base, this.progress.pile.length > 0, stashUsed(this.progress.stash) / storageCap(this.progress)) : data?.raid ? ZONES[zone].build!() : buildTownMap();
     this.world = new World(map, (Math.random() * 2 ** 32) >>> 0);
 
+    // Antes que nada de lo que se dibuja: la profundidad de lo que hay delante de cada edificio
+    // (si no, los muros usaban la del mapa anterior y alguno salía por encima de un tejado).
+    this.computeFrontDepth();
     this.drawGround();
     this.createZones();
     this.createWalls();
     this.roofs = new Roofs(this, this.world.map);
-    this.computeFrontDepth();
     this.syncObjects();
 
     this.bars = this.add.graphics().setDepth(FX_DEPTH + 2);
