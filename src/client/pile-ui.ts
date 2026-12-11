@@ -7,7 +7,7 @@ import { levelIn } from '../sim/base';
 import { type ItemId, type ItemStack, ITEMS, mergeStacks } from '../sim/items';
 import { storageCap } from './base-ui';
 import { itemText, slot } from './inventory';
-import { dismantle, dismantleCell, gridMove, gridRemove, gridSplit, type Progress, saveProgress, stashAdd, stashRoom, stashUsed, syncGrid } from './progress';
+import { dismantle, dismantleBonus, dismantleCell, gridMove, gridRemove, gridSplit, type Progress, saveProgress, stashAdd, stashRoom, stashUsed, syncGrid } from './progress';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -141,7 +141,7 @@ export function showPile(progress: Progress, onBack: () => void, note = '', mode
     box.classList.toggle('wide', mode === 'bench');
     box.classList.toggle('stash-box', mode !== 'bench');
     const shop = levelIn(progress.base, 'workshop');
-    const bonus = shop >= 2 ? 1 : 0;
+    const bonus = dismantleBonus(progress, shop);
     if (mode === 'bench') renderBench(box, shop, bonus);
     else renderGrid(box, cap, shop, bonus);
     $('pile-msg').textContent = msg;

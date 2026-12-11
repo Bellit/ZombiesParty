@@ -83,7 +83,7 @@ import {
   WEIGHT,
 } from './items';
 import { FlowField } from './flowfield';
-import { TINKER, XP } from './skills';
+import { SKILL_FX, TINKER, XP } from './skills';
 import { DEFAULT_LOADOUT, type Loadout, modsFor } from './characters';
 import { type BaseDef, type MapDef, WallStyle } from './map';
 import { Rng } from './rng';
@@ -490,7 +490,7 @@ export class World {
     }
     // Forzar la cerradura: mantener E, haciendo ruido.
     p.searchLatch = false;
-    const total = (this.forceTool(p) ? DOORS.force.toolTime : DOORS.force.time) / p.mods.search;
+    const total = ((this.forceTool(p) ? DOORS.force.toolTime : DOORS.force.time) / p.mods.search) * p.mods.lockTime;
     p.search = { cell: t.cell, t: 0, total, door: true };
   }
 
@@ -504,7 +504,7 @@ export class World {
       this.events.push({ type: 'searchStopped', playerId: p.id });
       return;
     }
-    const loud = (this.forceTool(p) ? DOORS.force.toolNoise : DOORS.force.noise) * p.mods.quiet;
+    const loud = (this.forceTool(p) ? DOORS.force.toolNoise : DOORS.force.noise) * p.mods.quiet * p.mods.lockNoise;
     if (s.t === 0 || Math.floor(s.t) !== Math.floor(s.t + dt)) {
       this.noise(cx + 0.5, cy + 0.5, 0, loud);
       this.events.push({ type: 'door', playerId: p.id, cx, cy, what: 'hit', glass: false });
@@ -2125,6 +2125,9 @@ export class World {
       const first = Object.keys(ITEMS[id].parts ?? {})[0] as Resource | undefined;
       if (first) got.push({ id: first, n: 1 });
     }
+    // Ojo de chatarrero: algún material más.
+    const extra = SKILL_FX.scrapBonus[p.mods.scrap];
+    if (extra > 0 && got.length > 0) got[0].n += extra;
     for (const g of got) {
       const left = bagAdd(p.bag!, { ...g });
       if (left > 0) this.dropItem({ id: g.id, n: left }, p.x, p.y, p.level, 0.8);
@@ -2540,7 +2543,7 @@ export class World {
         return;
       }
       // En una salida, rebuscar hace ruido cada segundo (forzar una caja de metal, mucho).
-      const loud = (LOOT[o.kind as LootKind].noise ?? 0) * p.mods.quiet;
+      const loud = (LOOT[o.kind as LootKind].noise ?? 0) * p.mods.quiet * (o.kind === 'metalCrate' ? p.mods.lockNoise : 1);
       if (this.raid && loud > 0 && !o.searched && Math.floor(p.search.t) !== Math.floor(p.search.t + dt)) this.noise(cx + 0.5, cy + 0.5, l, loud);
       if (this.raid && loud > 0 && !o.searched && p.search.t === 0) this.noise(cx + 0.5, cy + 0.5, l, loud);
       p.search.t += dt;
@@ -2579,7 +2582,8 @@ export class World {
     // Ya rebuscado: se abre al momento.
     // Con la palanca en la mano, las cerraduras (cofres, cajas, coches…) se abren antes.
     const pry = this.heldMelee(p).weapon === 'crowbar' && CROWBAR.kinds.includes(o.kind as LootKind) ? CROWBAR.search : 1;
-    const total = o.searched ? 0.05 : (LOOT[o.kind as LootKind].search! / p.mods.search) * pry;
+    const pick = o.kind === 'metalCrate' ? p.mods.lockTime : 1;
+    const total = o.searched ? 0.05 : (LOOT[o.kind as LootKind].search! / p.mods.search) * pry * pick;
     p.search = { cell: target, t: 0, total };
   }
 
@@ -2687,7 +2691,8 @@ export class World {
     const st = gunStats(p.gun, p.gunUps);
     const have = this.loaded(p, p.gun);
     if (have >= st.mag || p.ammo[ammoGun(p.gun)] <= have) return;
-    p.reloading = { gun: p.gun, t: st.reload, total: st.reload };
+    const t = st.reload * p.mods.reload;
+    p.reloading = { gun: p.gun, t, total: t };
     if (!quiet) this.events.push({ type: 'reload', playerId: p.id, gun: p.gun, done: false });
   }
 
@@ -2756,7 +2761,8 @@ export class World {
 
   /** Un proyectil instantáneo: se para en muros y objetos; atraviesa hasta gun.pierce zombies. */
   private fireBullet(p: PlayerState, gun: (typeof GUNS)[GunId], aim: number): void {
-    const a = aim + this.rng.range(-gun.spread, gun.spread);
+    const spread = gun.spread * p.mods.aimSpread;
+    const a = aim + this.rng.range(-spread, spread);
     const dx = Math.cos(a);
     const dy = Math.sin(a);
     const ox = p.x + dx * 0.35;
@@ -2798,7 +2804,7 @@ export class World {
     }
     hits.sort((a, b) => a.t - b.t);
     const struck = hits.slice(0, gun.pierce);
-    for (const h of struck) this.damageZombie(h.z, gun.damage, dx * 0.12, dy * 0.12);
+    for (const h of struck) this.damageZombie(h.z, gun.damage * p.mods.aimDamage, dx * 0.12, dy * 0.12);
     const stoppedByZombie = struck.length === gun.pierce && struck.length > 0;
     const endT = stoppedByZombie ? struck[struck.length - 1].t : tStop;
     if (!stoppedByZombie && objCell >= 0) this.damageObject(objCell, gun.damage * 0.5);
@@ -2843,7 +2849,7 @@ export class World {
       if (d > m.range + hitRadius(z)) continue;
       if (d > 0.2 && (zx * dx + zy * dy) / d < minDot) continue;
       if (this.wallBetween(p.level, p.x, p.y, z.x, z.y)) continue;
-      this.damageZombie(z, m.damage, dx * m.knockback, dy * m.knockback);
+      this.damageZombie(z, m.damage * p.mods.strike, dx * m.knockback, dy * m.knockback);
       if (item.weapon === 'hammer' && z.hp > 0) z.stun = z.kind === 'boss' || z.elite ? HAMMER_STUN.boss : HAMMER_STUN.normal;
       hit = true;
     }
@@ -2854,13 +2860,13 @@ export class World {
       if (!this.inBounds(cx, cy)) break;
       const i = this.idx(cx, cy, p.level);
       if (this.closedDoor(cx, cy, p.level)) {
-        this.damageObject(i, m.damage * m.objects);
+        this.damageObject(i, m.damage * m.objects * p.mods.strength);
         hit = true;
         break;
       }
       const o = this.objects.get(i);
       if (o && !o.built) {
-        this.damageObject(i, m.damage * m.objects);
+        this.damageObject(i, m.damage * m.objects * p.mods.strength);
         hit = true;
         break;
       }
@@ -2872,6 +2878,8 @@ export class World {
   /** Cada golpe que acierta desgasta el arma; al llegar a 0 se rompe y vuelves al bate. */
   private wearMelee(p: PlayerState, item: MeleeItem): void {
     if (MELEE[item.weapon].durability === 0) return;
+    // Cuidado de armas: a veces el golpe no la gasta.
+    if (p.mods.care > 0 && this.rng.next() < p.mods.care) return;
     item.dur--;
     if (item.dur > 0) return;
     p.melees.splice(p.melees.indexOf(item), 1);
@@ -3734,7 +3742,7 @@ export class World {
         this.events.push({ type: 'armorBroken', playerId: p.id, item: a.id });
       }
     }
-    p.hp -= dmg * (1 - Math.min(0.6, reduce));
+    p.hp -= dmg * (1 - Math.min(0.6, reduce)) * p.mods.hide;
     p.hurtTimer = 0.25;
     // Un golpe corta el vendaje.
     if (p.using?.id === 'bandage') p.using = null;

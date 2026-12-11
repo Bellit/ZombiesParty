@@ -46,7 +46,7 @@ import { type Light, Lighting } from './lighting';
 import { type SfxName, sound } from './audio';
 import { achievements, addHaul, counts, type Haul, loadoutOf, loadProgress, type Progress, saveProgress, stashUsed, UNLOCK_KIND_LABEL, UNLOCKS, unlockedKeys, upgradePoints, validOptions } from './progress';
 import { BUILDINGS, type BuildingId, levelIn, production } from '../sim/base';
-import { BENCH_SPOT, BOARD_SPOT, buildHomeMap, LOCKER_SPOT, PILE_SPOT, SKILL_SPOT } from '../sim/home-map';
+import { BENCH_SPOT, BOARD_SPOT, buildHomeMap, GYM, LOCKER_SPOT, PILE_SPOT, SKILL_SPOT } from '../sim/home-map';
 import { isZone, nextZone, type ZoneId, ZONES } from '../sim/zones';
 import { showZones } from './zones-ui';
 import { showPile } from './pile-ui';
@@ -310,24 +310,16 @@ export class GameScene extends Phaser.Scene {
       .text(g.x, g.y - 30, full ? 'Salir a saquear\n(primero vacía la pila)' : 'Salir a saquear', { ...style, color: full ? '#f08a6a' : '#8ff0b0' })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 3);
-    // El sitio de entrenar, con los puntos que quedan por gastar.
+    // El gimnasio: un cartel encima con lo que hay por gastar y las medallas.
     const free = freeSkillPoints(this.progress.xp, this.progress.skills);
-    const ks = this.scr(SKILL_SPOT.x, SKILL_SPOT.y - 1, 0);
-    this.add
-      .text(ks.x, ks.y - 34, free > 0 ? `Entrenar\n¡${free === 1 ? '1 punto' : `${free} puntos`} de habilidad!` : 'Entrenar\n(habilidades)', { ...style, color: free > 0 ? '#f0d040' : '#c8d0da' })
-      .setOrigin(0.5, 1)
-      .setDepth(FX_DEPTH + 3);
-    // La taquilla (personaje, con las mejoras por gastar) y el tablón de logros.
     const pts = upgradePoints(this.progress).free;
-    const lk = this.scr(LOCKER_SPOT.x, LOCKER_SPOT.y - 1, 0);
-    this.add
-      .text(lk.x, lk.y - 44, pts > 0 ? `Taquilla\n¡${pts === 1 ? '1 mejora' : `${pts} mejoras`} por gastar!` : 'Taquilla\n(personaje)', { ...style, color: pts > 0 ? '#f0d040' : '#c8d0da' })
-      .setOrigin(0.5, 1)
-      .setDepth(FX_DEPTH + 3);
     const done = achievements().filter((u) => u.done(this.progress)).length;
-    const bd = this.scr(BOARD_SPOT.x, BOARD_SPOT.y - 1, 0);
+    const news: string[] = [];
+    if (free > 0) news.push(`¡${free === 1 ? '1 punto' : `${free} puntos`} de habilidad!`);
+    if (pts > 0) news.push(`¡${pts === 1 ? '1 mejora' : `${pts} mejoras`} en la taquilla!`);
+    const gs = this.scr((GYM.x0 + GYM.x1 + 1) / 2, GYM.y0, 0);
     this.add
-      .text(bd.x, bd.y - 40, `Tablón\n(logros ${done}/${achievements().length})`, { ...style, color: '#c8d0da' })
+      .text(gs.x, gs.y - 56, ['Gimnasio', ...news, `medallas ${done}/${achievements().length}`].join('\n'), { ...style, color: news.length > 0 ? '#f0d040' : '#c8d0da' })
       .setOrigin(0.5, 1)
       .setDepth(FX_DEPTH + 3);
     if (full) {
@@ -2815,9 +2807,9 @@ export class GameScene extends Phaser.Scene {
         else consider(pl.building, pl.front.x, pl.front.y, pl.label);
       }
       if (levelIn(this.progress.base, 'workshop') > 0) consider('bench', BENCH_SPOT.x, BENCH_SPOT.y, 'mesa de trabajo: desmontar');
-      consider('skills', SKILL_SPOT.x, SKILL_SPOT.y, 'entrenar: repartir habilidades');
+      consider('skills', SKILL_SPOT.x, SKILL_SPOT.y, 'entrenar: habilidades');
       consider('locker', LOCKER_SPOT.x, LOCKER_SPOT.y, 'taquilla: personaje y aspecto');
-      consider('board', BOARD_SPOT.x, BOARD_SPOT.y, 'tablón: logros');
+      consider('board', BOARD_SPOT.x, BOARD_SPOT.y, 'tablón: medallas');
       consider('gate', home.gate.x, home.gate.y, 'salir a saquear');
       if (this.progress.pile.length > 0) consider('pile', PILE_SPOT.x, PILE_SPOT.y, 'mirar la pila');
       if (best) {
@@ -2880,8 +2872,11 @@ export class GameScene extends Phaser.Scene {
       const label = `${LOOT[o.kind as LootKind].label}${loud ? ' (hace ruido)' : ''}`;
       const lock = LOCKS[o.kind as LootKind];
       const hasKey = !!lock?.key && !!p.bag && bagCount(p.bag, lock.key) > 0;
+      // Ojo de chatarrero: qué materiales suelta al romperlo.
+      const drops = p.mods.scrap > 0 ? [...new Set((LOOT[o.kind as LootKind].drops ?? []).map((d) => RESOURCE_LABEL[d.kind]))] : [];
+      const scrap = drops.length > 0 ? `\nal romperlo: ${drops.join(', ')}` : '';
       this.searchPrompt
-        .setText(lock ? (hasKey ? `mantén E  abrir ${label} con la llave` : `${label}: cerrada con llave`) : this.world.isTrunk(target) ? `mantén E  abrir el maletero de ${label}` : ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`)
+        .setText((lock ? (hasKey ? `mantén E  abrir ${label} con la llave` : `${label}: cerrada con llave`) : this.world.isTrunk(target) ? `mantén E  abrir el maletero de ${label}` : ride ? `E  subir · mantén E  rebuscar ${label}` : `E  rebuscar ${label}`) + scrap)
         .setPosition(s.x, s.y - this.objectHeight(o.kind) - 18)
         .setVisible(true);
       return;

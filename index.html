@@ -91,7 +91,7 @@
       <!-- Tablón de la base: los logros -->
       <section id="ach-screen" class="panel-screen" hidden aria-labelledby="ach-title">
         <div class="menu-box base-box">
-          <p class="logo small" id="ach-title">Logros <span id="ach-count"></span></p>
+          <p class="logo small" id="ach-title">Tablón de medallas <span id="ach-count"></span></p>
           <div id="ach-list" class="achievements"></div>
           <div class="loadout-btns">
             <button type="button" id="ach-back" class="btn secondary">Volver</button>
@@ -169,7 +169,8 @@
       <!-- Personaje: elegir, mejorar y vestir -->
       <section id="char" class="panel-screen" hidden aria-labelledby="char-title">
         <div class="menu-box char-box">
-          <p class="logo small" id="char-title">Personaje</p>
+          <div class="locker-vents" aria-hidden="true"></div>
+          <p class="logo small" id="char-title">Taquilla · personaje</p>
           <div id="char-list" class="char-list" role="group" aria-label="Personajes"></div>
           <div class="char-main">
             <div class="char-figure">
@@ -178,10 +179,14 @@
               <p id="char-perk" class="char-perk"></p>
             </div>
             <div class="char-side">
-              <h2>Aspecto</h2>
-              <div id="char-look"></div>
-              <h2>Mejoras <span id="char-points"></span></h2>
-              <div id="char-upgrades"></div>
+              <div class="locker-shelf">
+                <h2>Aspecto</h2>
+                <div id="char-look"></div>
+              </div>
+              <div class="locker-shelf">
+                <h2>Mejoras <span id="char-points"></span></h2>
+                <div id="char-upgrades"></div>
+              </div>
             </div>
           </div>
           <button type="button" id="char-done" class="btn">Listo</button>
@@ -270,9 +275,9 @@
 
       <!-- Entrenamiento en la base: repartir los puntos de habilidad -->
       <section id="skills-screen" class="panel-screen" hidden aria-labelledby="skills-title">
-        <div class="menu-box base-box">
-          <p class="logo small" id="skills-title">Entrenamiento</p>
-          <p class="tagline">Cada nivel de experiencia da un punto para mejorar una habilidad. Puedes repartirlos de nuevo cuando quieras, gratis.</p>
+        <div class="menu-box tree-box">
+          <p class="logo small" id="skills-title">Gimnasio · habilidades</p>
+          <p class="tagline">Cada nivel da un punto. Los escalones de arriba de cada rama se abren gastando puntos en los de abajo. Puedes repartirlos de nuevo cuando quieras, gratis.</p>
           <div id="skills-box"></div>
           <div class="loadout-btns">
             <button type="button" id="skills-back" class="btn secondary">Volver</button>

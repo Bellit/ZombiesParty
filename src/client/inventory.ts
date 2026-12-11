@@ -30,7 +30,7 @@ import {
 } from '../sim/items';
 import type { EquipSlot, GunId, InvOp, MeleeId, PickupState, PlayerState, Resource } from '../sim/types';
 import type { RaidKit, World } from '../sim/world';
-import { dismantle, type Progress, saveProgress, type Stash, stashTake } from './progress';
+import { dismantle, dismantleBonus, type Progress, saveProgress, type Stash, stashTake } from './progress';
 
 const ICON: Record<ItemId, string> = {
   wood: '🪵', metal: '🔩', parts: '🔌', fuel: '⛽', cloth: '🧵', chemicals: '🧪',
@@ -102,7 +102,7 @@ function itemUse(id: ItemId): string {
     case 'plan':
       return 'Plano de un arma: al volver, se aprende y se fabrica en la armería.';
     case 'key':
-      return 'Abre la armería de la comisaría del pueblo. Se queda en la cerradura al abrirla.';
+      return id === 'doorKey' ? 'Abre una puerta de por aquí.' : 'Abre la armería de la comisaría del pueblo. Se queda en la cerradura al abrirla.';
     case 'junk': {
       const parts = Object.entries(def.parts ?? {}).map(([r, n]) => `${n} ${ITEMS[r as Resource].label.toLowerCase()}`);
       return `Se desmonta en la base: ${parts.join(', ')}.`;
@@ -616,7 +616,7 @@ export function showLoadout(progress: Progress, onGo: (kit: RaidKit) => void, on
           dis.title = 'Construye el taller en la base para desmontar';
         }
         dis.addEventListener('click', () => {
-          const got = dismantle(st, e.s.id, workshop >= 2 ? 1 : 0);
+          const got = dismantle(st, e.s.id, dismantleBonus(progress, workshop));
           saveProgress(progress);
           msg = got ? `${ITEMS[e.s.id].label} desmontada: ${Object.entries(got).map(([r, n]) => `${n} ${ITEMS[r as Resource].label.toLowerCase()}`).join(', ')}` : '';
           render();

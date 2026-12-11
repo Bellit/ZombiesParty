@@ -107,6 +107,8 @@ export type LootKind =
   /** En la base: la taquilla del personaje y el tablón de los logros. */
   | 'locker'
   | 'noticeBoard'
+  | 'punchBag'
+  | 'weightBench'
   | 'armoryDoor'
   | 'gunRack'
   /** Tus vehículos (del garaje): aparcados en la entrada de una salida, con maletero. */

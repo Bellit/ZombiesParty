@@ -65,6 +65,8 @@ export const PROP_H: Partial<Record<LootKind, number>> = {
   gunRack: 30,
   locker: 36,
   noticeBoard: 34,
+  punchBag: 44,
+  weightBench: 22,
   ownCar: 22,
   ownVan: 30,
   ownTruck: 40,
@@ -796,20 +798,57 @@ function drawLocker(g: G): void {
   P.dot(0.55, 0.74, 17, 0xb8c0c8, 1);
 }
 
-/** Tablón de corcho sobre dos patas, con notas y fotos clavadas. */
+/** Tablón de los méritos: corcho sobre dos patas con medallas colgadas de sus cintas. */
 function drawNoticeBoard(g: G): void {
   const P = propPainter(g, PROP_H.noticeBoard!);
   P.shadow(0.12, 0.42, 0.88, 0.62, 0.18);
   for (const u of [0.18, 0.78]) P.prism(u, 0.48, u + 0.05, 0.54, 30, WOOD);
   P.prism(0.12, 0.46, 0.88, 0.52, 20, tones(0xb88a54), 12); // corcho
   P.prism(0.1, 0.44, 0.9, 0.54, 1.5, WOOD, 32); // marco de arriba
-  const note = (u0: number, u1: number, z0: number, z1: number, c: number) => P.south(0.52, u0, u1, z0, z1, c);
-  note(0.18, 0.32, 22, 29, 0xf4f0e4);
-  note(0.36, 0.5, 18, 27, 0xf0e070);
-  note(0.54, 0.7, 21, 29, 0xe8e4f4);
-  note(0.72, 0.84, 15, 22, 0xf4f0e4);
-  note(0.22, 0.4, 14, 19, 0x9ad0f0);
-  for (const [u, z] of [[0.25, 28.5], [0.43, 26.5], [0.62, 28.5], [0.78, 21.5], [0.31, 18.5]]) P.dot(u, 0.52, z, 0xd9483b, 1);
+  const face = (u0: number, u1: number, z0: number, z1: number, c: number) => P.south(0.52, u0, u1, z0, z1, c);
+  // Medallas: cinta de colores y el disco dorado, plateado o de bronce.
+  const medals: [number, number, number, number][] = [
+    [0.2, 29, 0xd94c4c, 0xe8c040],
+    [0.35, 29, 0x3a7ad9, 0xc8ccd4],
+    [0.5, 29, 0x4caf50, 0xc88a4a],
+    [0.65, 29, 0xd94c4c, 0xe8c040],
+    [0.8, 29, 0x8a4ad9, 0xc8ccd4],
+    [0.27, 21, 0x3a7ad9, 0xc88a4a],
+    [0.43, 21, 0xe8c040, 0xe8c040],
+    [0.58, 21, 0x4caf50, 0xc8ccd4],
+    [0.73, 21, 0xd94c4c, 0xc88a4a],
+  ];
+  for (const [u, z, ribbon, disc] of medals) {
+    face(u - 0.025, u + 0.025, z - 3, z, ribbon);
+    face(u - 0.035, u + 0.035, z - 6.5, z - 3, disc);
+    P.dot(u - 0.01, 0.52, z - 4.5, 0xffffff, 1);
+  }
+}
+
+/** Saco de boxeo colgado de un soporte. */
+function drawPunchBag(g: G): void {
+  const P = propPainter(g, PROP_H.punchBag!);
+  P.shadow(0.2, 0.2, 0.8, 0.8, 0.2);
+  const steel = tones(0x4a4f58);
+  P.prism(0.16, 0.16, 0.24, 0.24, 44, steel); // poste
+  P.prism(0.16, 0.16, 0.6, 0.24, 2.5, steel, 41); // brazo
+  P.prism(0.2, 0.12, 0.3, 0.3, 2, steel); // base
+  P.line([0.52, 0.2, 41], [0.52, 0.5, 34], 0x2a2a2a, 1); // cadena
+  P.prism(0.4, 0.4, 0.64, 0.64, 24, tones(0xb03a30), 8); // saco
+  P.prism(0.4, 0.4, 0.64, 0.64, 2, tones(0x2a2a2a), 28);
+  P.prism(0.4, 0.4, 0.64, 0.64, 2, tones(0x2a2a2a), 10);
+}
+
+/** Banco de pesas con una barra cargada. */
+function drawWeightBench(g: G): void {
+  const P = propPainter(g, PROP_H.weightBench!);
+  P.shadow(0.1, 0.2, 0.9, 0.8, 0.2);
+  const steel = tones(0x6a6f78);
+  for (const u of [0.32, 0.68]) P.prism(u - 0.03, 0.45, u + 0.03, 0.55, 8, steel); // patas
+  P.prism(0.25, 0.42, 0.75, 0.58, 3, tones(0x2a2e3a), 8); // asiento
+  for (const u of [0.2, 0.8]) P.prism(u - 0.02, 0.3, u + 0.02, 0.36, 16, steel); // soportes
+  P.prism(0.06, 0.32, 0.94, 0.35, 1.5, tones(0xb8c0c8), 16); // barra
+  for (const u of [0.08, 0.86]) P.prism(u, 0.25, u + 0.06, 0.42, 8, tones(0x22252a), 12); // discos
 }
 
 /** Altar: mesa de piedra con mantel blanco, velas y una cruz. */
@@ -1114,6 +1153,8 @@ function propLookBase(kind: LootKind, cx: number, cy: number, alongU?: boolean):
     case 'gunRack':
     case 'locker':
     case 'noticeBoard':
+    case 'punchBag':
+    case 'weightBench':
       return look(kind, `prop_${kind}`);
     case 'cellBars':
     case 'armoryDoor':
@@ -1194,6 +1235,8 @@ export function generateProps(scene: Phaser.Scene): void {
   sizedO('gunRack', 'prop_gunRack', drawGunRack);
   sized('locker', 'prop_locker', drawLocker);
   sized('noticeBoard', 'prop_noticeBoard', drawNoticeBoard);
+  sized('punchBag', 'prop_punchBag', drawPunchBag);
+  sized('weightBench', 'prop_weightBench', drawWeightBench);
   for (const dir of [true, false]) {
     sized('cellBars', `prop_cellBars_${dir ? 'u' : 'v'}`, (g) => drawCellBars(g, dir));
     sized('armoryDoor', `prop_armoryDoor_${dir ? 'u' : 'v'}`, (g) => drawArmoryDoor(g, dir));

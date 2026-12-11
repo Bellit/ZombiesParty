@@ -2,7 +2,7 @@ import type { SurvivorId } from '../sim/survivors';
 import type { OwnVehicleId } from '../sim/garage';
 import { type ZoneId, ZONE_ORDER, ZONES } from '../sim/zones';
 import type { BaseLevels, BasePaid } from '../sim/base';
-import { levelOf, type Skills } from '../sim/skills';
+import { levelOf, rank, SKILL_FX, type Skills, validSkills } from '../sim/skills';
 import { ASSAULT, AMMO, type ChallengeId, type Difficulty, DEFAULT_OPTIONS, type GameOptions, type GunUps, MELEE } from '../sim/constants';
 import { ITEMS, type ItemId, type ItemStack, gunItem, meleeItem, type PlanId } from '../sim/items';
 import type { BuildKind, GunId, MeleeId, Resource, SavedDefense, WeaponId } from '../sim/types';
@@ -286,6 +286,11 @@ export function addHaul(s: Stash, h: Haul, cap = Infinity): ItemStack[] {
   return lost;
 }
 
+/** Materiales de más al desmontar: taller de nivel 2 y Ojo de chatarrero. */
+export function dismantleBonus(p: Progress, workshop: number): number {
+  return (workshop >= 2 ? 1 : 0) + SKILL_FX.scrapBonus[rank(p.skills, 'scrap')];
+}
+
 /** Desmonta k trastos de la casilla a. Devuelve los materiales obtenidos (o null). */
 export function dismantleCell(s: Stash, a: number, k: number, bonus: number, cap: number): Partial<Record<Resource, number>> | null {
   const x = syncGrid(s, cap)[a];
@@ -406,6 +411,9 @@ export function loadProgress(): Progress {
     // El selector salida/asedio ya no existe.
     delete (p as Partial<Progress> & { mode?: string }).mode;
     p.stash = migrateStash(saved.stash as unknown as Record<string, unknown> | undefined);
+    // Habilidades de antes del árbol por ramas que ya no encajan en sus escalones: se devuelven los puntos.
+    p.skills = { ...p.skills };
+    if (!validSkills(p.skills)) p.skills = {};
     return p;
   } catch {
     return empty();

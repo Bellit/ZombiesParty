@@ -49,12 +49,15 @@ const STYLE: Partial<Record<BuildingId, WallStyleId>> = {
 /** Dónde se amontona lo que no cabe en el almacén (junto a la puerta, por dentro). */
 export const PILE_SPOT: Vec = { x: 15.5, y: 28.5 };
 
-/** Junto al camino, al lado de la puerta: el sitio de entrenar (repartir los puntos de habilidad). */
-export const SKILL_SPOT: Vec = { x: 21.5, y: 28.3 };
-
-/** Más allá de entrenar: la taquilla (personaje) y el tablón de los logros. */
-export const LOCKER_SPOT: Vec = { x: 24.5, y: 28.3 };
-export const BOARD_SPOT: Vec = { x: 27.5, y: 28.3 };
+/**
+ * El gimnasio, junto al camino de la puerta: dentro se entrena (habilidades, entre el saco y
+ * las pesas), está la taquilla (personaje) y el tablón con las medallas de los logros.
+ */
+export const GYM: Rect = { x0: 21, y0: 22, x1: 33, y1: 29 };
+export const GYM_DOOR: Vec = { x: 21, y: 26 };
+export const SKILL_SPOT: Vec = { x: 24.5, y: 24.6 };
+export const BOARD_SPOT: Vec = { x: 28.5, y: 24.6 };
+export const LOCKER_SPOT: Vec = { x: 31.5, y: 24.6 };
 
 /** Dentro del taller: donde se pulsa E para usar la mesa de trabajo. */
 export const BENCH_SPOT: Vec = { x: 5.5, y: 6.4 };
@@ -172,10 +175,29 @@ export function buildHomeMap(levels: BaseLevels, pile = false, fill = 0): MapDef
     objects.push({ x: 14, y: 28, l: 0, kind: 'crate' });
   }
 
-  // El sitio de entrenar: una caja con el cuaderno de notas encima.
-  objects.push({ x: Math.floor(SKILL_SPOT.x), y: Math.floor(SKILL_SPOT.y) - 1, l: 0, kind: 'crate' });
-  objects.push({ x: Math.floor(LOCKER_SPOT.x), y: Math.floor(LOCKER_SPOT.y) - 1, l: 0, kind: 'locker' });
-  objects.push({ x: Math.floor(BOARD_SPOT.x), y: Math.floor(BOARD_SPOT.y) - 1, l: 0, kind: 'noticeBoard' });
+  // El gimnasio: paredes de ladrillo con ventanas y la puerta hacia el camino.
+  for (let y = GYM.y0; y <= GYM.y1; y++) {
+    for (let x = GYM.x0; x <= GYM.x1; x++) {
+      const edge = x === GYM.x0 || x === GYM.x1 || y === GYM.y0 || y === GYM.y1;
+      set(x, y, edge ? Tile.Wall : Tile.Floor);
+      if (edge) wallStyle[at(x, y)] = WallStyle.Brick;
+    }
+  }
+  set(GYM_DOOR.x, GYM_DOOR.y, Tile.Floor);
+  wallStyle[at(GYM_DOOR.x, GYM_DOOR.y)] = 0;
+  doors.push(GYM_DOOR);
+  buildings.push({ r: GYM, style: WallStyle.Brick, doors: [GYM_DOOR], floors: 1, windows: true });
+  // Al fondo: saco y pesas (entrenar), el tablón y las taquillas; delante, más aparatos.
+  const gym: [number, number, LootKind][] = [
+    [23, 23, 'punchBag'],
+    [25, 23, 'weightBench'],
+    [28, 23, 'noticeBoard'],
+    [31, 23, 'locker'],
+    [32, 23, 'locker'],
+    [26, 28, 'weightBench'],
+    [29, 28, 'punchBag'],
+  ];
+  for (const [x, y, kind] of gym) objects.push({ x, y, l: 0, kind });
 
   const home: HomeDef = { spawn: { x: 18, y: 25.5 }, plots, gate: { x: 18, y: H - 1.5 } };
   return {

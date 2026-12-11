@@ -3,7 +3,7 @@
  * (unos multiplicadores sobre los valores normales) y su aspecto de serie.
  */
 
-import { QUIET, rank, type SkillId, type Skills } from './skills';
+import { QUIET, rank, SKILL_FX, type SkillId, type Skills } from './skills';
 import type { GunUps } from './constants';
 export type CharacterId = 'survivor' | 'police' | 'carpenter' | 'mechanic' | 'athlete' | 'medic';
 export const CHARACTER_ORDER: CharacterId[] = ['survivor', 'police', 'carpenter', 'mechanic', 'athlete', 'medic'];
@@ -37,6 +37,24 @@ export interface Mods {
   tinker: number;
   /** Nivel de Empujón (0–3). */
   shove: number;
+  /** Puntería: dispersión y daño de las armas de fuego. */
+  aimSpread: number;
+  aimDamage: number;
+  /** Golpe firme: daño cuerpo a cuerpo. */
+  strike: number;
+  /** Recarga rápida: tiempo de recarga. */
+  reload: number;
+  /** Cuidado de armas: probabilidad de que un golpe no gaste el arma. */
+  care: number;
+  /** Fuerza: daño a muebles, cajas y puertas. */
+  strength: number;
+  /** Piel dura: daño que recibes. */
+  hide: number;
+  /** Cerrajero: tiempo y ruido al forzar. */
+  lockTime: number;
+  lockNoise: number;
+  /** Nivel de Ojo de chatarrero (0–3). */
+  scrap: number;
 }
 
 export const BASE_MODS: Mods = {
@@ -54,6 +72,16 @@ export const BASE_MODS: Mods = {
   medic: 1,
   tinker: 0,
   shove: 0,
+  aimSpread: 1,
+  aimDamage: 1,
+  strike: 1,
+  reload: 1,
+  care: 0,
+  strength: 1,
+  hide: 1,
+  lockTime: 1,
+  lockNoise: 1,
+  scrap: 0,
 };
 
 // ---------------------------------------------------------------- aspecto
@@ -216,6 +244,17 @@ export function modsFor(l: Loadout, raid = false): Mods {
     m.medic = 1 + 0.2 * sk('medic');
     m.tinker = sk('tinker');
     m.shove = sk('shove');
+    m.aimSpread = SKILL_FX.aimSpread[sk('aim')];
+    m.aimDamage = SKILL_FX.aimDamage[sk('aim')];
+    m.strike = SKILL_FX.strike[sk('strike')];
+    m.reload = SKILL_FX.reload[sk('reload')];
+    m.care = SKILL_FX.care[sk('care')];
+    m.speed *= SKILL_FX.legs[sk('legs')];
+    m.strength = SKILL_FX.strength[sk('strength')];
+    m.hide = SKILL_FX.hide[sk('hide')];
+    m.lockTime = SKILL_FX.lockTime[sk('locksmith')];
+    m.lockNoise = SKILL_FX.lockNoise[sk('locksmith')];
+    m.scrap = sk('scrap');
   }
   return m;
 }

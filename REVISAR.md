@@ -483,6 +483,8 @@ El bate de serie no se rompe nunca. El coste de reparar quedó decidido en la du
    - Los muros llegan hasta las rejas de las celdas y la puerta de la armería, sin hueco entre medias.
    - El muro que te tapa ya no se vuelve transparente, que dejaba franjas oscuras donde se juntaban las piezas: se queda en un murete bajo, como cortado, y vuelve a su altura al apartarte.
 
+124. **Gimnasio en la base, árbol de habilidades y tablón de medallas.** Entrenar, la taquilla y el tablón ya no están sueltos junto a la puerta: van dentro de un gimnasio de ladrillo (sacos, pesas, el tablón y las taquillas), con un cartel encima que avisa de los puntos y mejoras por gastar. Las habilidades son ahora 16 en tres ramas (Combate, Físico y Técnica) de tres escalones: el 2 se abre con 3 puntos en la rama y el 3 con 6. Nuevas: Puntería, Golpe firme, Recarga rápida, Cuidado de armas, Piernas, Fuerza, Piel dura, Cerrajero y Ojo de chatarrero (ves qué materiales suelta cada mueble y sacas más al desmontar, también en la base). Los puntos gastados con el sistema viejo se devuelven si no encajan en el árbol. El menú de habilidades es un árbol a tres columnas, los logros son medallas colgadas en un corcho (las que faltan, en silueta) y la taquilla parece una taquilla. ¿Los números de cada habilidad están bien? ¿Hace falta algo más en el gimnasio?
+
 ## Ideas para más adelante
 
 - Que los zombies ataquen antes las torretas si están cerca (ahora solo las golpean si les cortan el paso).

@@ -6,7 +6,7 @@ import { PLACE_LABEL } from '../sim/map';
 import { bagCount } from '../sim/items';
 import { RAID_EVENTS } from '../sim/missions';
 import { type BuildKind, type MeleeItem, type PlayerState, type Supply, SUPPLY_ORDER } from '../sim/types';
-import { freeSkillPoints, levelOf, rank, SKILL_MAX, SKILL_ORDER, SKILLS } from '../sim/skills';
+import { BRANCH_ORDER, BRANCHES, canRaise, freeSkillPoints, levelOf, pointsBelow, pointsIn, rank, SKILL_MAX, SKILL_ORDER, SKILLS, TIER_NEED } from '../sim/skills';
 import {
   achievements,
   CHARACTER_ORDER,
@@ -696,11 +696,40 @@ export function showAchievements(progress: Progress, onBack: () => void): void {
   $('menu').hidden = true;
   const list = achievements();
   $('ach-count').textContent = `${list.filter((u) => u.done(progress)).length}/${list.length}`;
-  const ul = document.createElement('ul');
-  for (const u of list) ul.append(li(`${u.how} → ${UNLOCK_KIND_LABEL[u.kind].toLowerCase()}: ${u.label}`, u.done(progress) ? 'ach done' : 'ach'));
+  // Un corcho con una medalla colgada por logro; los que faltan, un hueco con la chincheta y cómo se consiguen.
+  const board = document.createElement('ul');
+  board.className = 'cork';
+  const metal: Record<string, string> = { character: 'gold', challenge: 'gold', difficulty: 'silver', mode: 'silver', base: 'silver', weapon: 'silver', look: 'bronze', feature: 'bronze' };
+  const ribbons = ['#d94c4c', '#3a7ad9', '#4caf50', '#8a4ad9', '#e6c84a', '#e07a3a'];
+  list.forEach((u, i) => {
+    const done = u.done(progress);
+    const item = document.createElement('li');
+    item.className = `medal ${metal[u.kind] ?? 'bronze'}${done ? ' won' : ''}`;
+    item.style.setProperty('--ribbon', ribbons[i % ribbons.length]);
+    item.style.setProperty('--tilt', `${((i * 37) % 9) - 4}deg`);
+    const pin = document.createElement('span');
+    pin.className = 'medal-pin';
+    const ribbon = document.createElement('span');
+    ribbon.className = 'medal-ribbon';
+    const disc = document.createElement('span');
+    disc.className = 'medal-disc';
+    disc.textContent = done ? '★' : '?';
+    const name = document.createElement('strong');
+    name.textContent = done ? `${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}` : '???';
+    const how = document.createElement('small');
+    how.textContent = done ? u.how : `${u.how} → ${UNLOCK_KIND_LABEL[u.kind].toLowerCase()}`;
+    for (const x of [pin, ribbon, disc]) x.setAttribute('aria-hidden', 'true');
+    item.setAttribute('aria-label', done ? `Conseguida: ${u.how}. ${UNLOCK_KIND_LABEL[u.kind]}: ${u.label}` : `Pendiente: ${u.how}`);
+    const note = document.createElement('span');
+    note.className = 'medal-note';
+    note.append(name, how);
+    item.append(pin, ribbon, disc, note);
+    board.append(item);
+  });
   const tot = document.createElement('p');
+  tot.className = 'cork-totals';
   tot.textContent = `Zombies eliminados en total: ${progress.kills} · Salidas de las que has vuelto: ${progress.raids.extracted} · Asaltos aguantados: ${progress.assault.done}`;
-  $('ach-list').replaceChildren(ul, tot);
+  $('ach-list').replaceChildren(board, tot);
   const back = $<HTMLButtonElement>('ach-back');
   back.onclick = () => {
     panel.hidden = true;
@@ -723,66 +752,90 @@ export function showSkills(progress: Progress, onBack: () => void): void {
   back.focus();
 }
 
-/** Tarjeta del menú: nivel, experiencia y habilidades (se compran con los puntos de nivel). */
+/** Árbol de habilidades: nivel y experiencia arriba; tres ramas con tres escalones cada una. */
 function skillCard(progress: Progress): HTMLElement {
   const box = document.createElement('div');
-  box.className = 'base-card stash-card skill-card';
+  box.className = 'skill-tree';
+  const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text) e.textContent = text;
+    return e;
+  };
+  let focusId: string | null = null;
   const render = () => {
+    const sk = progress.skills;
     const lv = levelOf(progress.xp);
-    const free = freeSkillPoints(progress.xp, progress.skills);
-    const h = document.createElement('h2');
-    h.textContent = `Habilidades · nivel ${lv.level}`;
-    const bar = document.createElement('div');
-    bar.className = 'xp-bar';
+    const free = freeSkillPoints(progress.xp, sk);
+    // Cabecera: nivel, barra de experiencia y puntos libres.
+    const head = el('div', 'tree-head');
+    const lvl = el('div', 'tree-level');
+    lvl.append(el('span', 'tree-level-n', String(lv.level)), el('small', '', 'nivel'));
+    const xp = el('div', 'tree-xp');
+    const bar = el('div', 'xp-bar');
     bar.setAttribute('role', 'progressbar');
     bar.setAttribute('aria-label', 'Experiencia hasta el siguiente nivel');
     bar.setAttribute('aria-valuemin', '0');
     bar.setAttribute('aria-valuemax', String(lv.need));
     bar.setAttribute('aria-valuenow', String(lv.into));
-    const fill = document.createElement('span');
+    const fill = el('span');
     fill.style.transform = `scaleX(${lv.into / lv.need})`;
     bar.append(fill);
-    const info = document.createElement('p');
-    info.className = 'record';
-    info.textContent = `${lv.into} / ${lv.need} de experiencia · ${free > 0 ? `${free} punto${free > 1 ? 's' : ''} por gastar` : 'se gana en las salidas y solo cuenta si vuelves'}`;
-    const rows = document.createElement('div');
-    for (const s of SKILL_ORDER) {
-      const r = rank(progress.skills, s);
-      const row = document.createElement('div');
-      row.className = 'skill-row';
-      const t = document.createElement('span');
-      t.className = 'skill-name';
-      t.textContent = SKILLS[s].label;
-      const pips = document.createElement('span');
-      pips.className = 'pips';
-      pips.setAttribute('aria-label', `Nivel ${r} de ${SKILL_MAX}`);
-      for (let i = 0; i < SKILL_MAX; i++) {
-        const pip = document.createElement('span');
-        pip.className = i < r ? 'pip on' : 'pip';
-        pips.append(pip);
+    xp.append(el('small', '', `${lv.into} / ${lv.need} de experiencia · se gana en las salidas y cuenta si vuelves`), bar);
+    const pts = el('div', free > 0 ? 'tree-points has' : 'tree-points');
+    pts.append(el('span', 'tree-points-n', String(free)), el('small', '', free === 1 ? 'punto libre' : 'puntos libres'));
+    head.append(lvl, xp, pts);
+
+    const cols = el('div', 'tree-cols');
+    for (const br of BRANCH_ORDER) {
+      const def = BRANCHES[br];
+      const col = el('section', 'branch');
+      col.style.setProperty('--branch', def.color);
+      col.setAttribute('aria-label', `Rama de ${def.label}`);
+      const bh = el('header', 'branch-head');
+      bh.append(el('span', 'branch-icon', def.icon), el('h3', '', def.label), el('small', '', `${def.desc} · ${pointsIn(sk, br)} punto${pointsIn(sk, br) === 1 ? '' : 's'}`));
+      col.append(bh);
+      for (const tier of [1, 2, 3] as const) {
+        const open = pointsBelow(sk, br, tier) >= TIER_NEED[tier];
+        const tierBox = el('div', open ? 'tier' : 'tier locked');
+        const need = TIER_NEED[tier] - pointsBelow(sk, br, tier);
+        tierBox.append(el('p', 'tier-label', open ? `Escalón ${tier}` : `🔒 Escalón ${tier} · faltan ${need} punto${need === 1 ? '' : 's'} en ${def.label.toLowerCase()}`));
+        for (const id of SKILL_ORDER.filter((x) => SKILLS[x].branch === br && SKILLS[x].tier === tier)) {
+          const d = SKILLS[id];
+          const r = rank(sk, id);
+          const tile = el('div', r > 0 ? 'skill-tile owned' : 'skill-tile');
+          const icon = el('span', 'skill-icon', d.icon);
+          icon.setAttribute('aria-hidden', 'true');
+          const body = el('div', 'skill-body');
+          const name = el('span', 'skill-name', d.label);
+          const pips = el('span', 'pips');
+          pips.setAttribute('aria-label', `Nivel ${r} de ${SKILL_MAX}`);
+          for (let i = 0; i < SKILL_MAX; i++) pips.append(el('span', i < r ? 'pip on' : 'pip'));
+          const desc = el('small', 'skill-desc', r >= SKILL_MAX ? `${d.ranks[SKILL_MAX - 1]} (al máximo)` : `${r > 0 ? 'Siguiente: ' : ''}${d.ranks[r]}`);
+          body.append(name, pips, desc);
+          const plus = el('button', 'skill-plus', '+');
+          plus.type = 'button';
+          plus.dataset.skill = id;
+          plus.setAttribute('aria-label', `Subir ${d.label.toLowerCase()}`);
+          plus.disabled = !canRaise(progress.xp, sk, id);
+          plus.addEventListener('click', () => {
+            if (!canRaise(progress.xp, progress.skills, id)) return;
+            progress.skills[id] = r + 1;
+            saveProgress(progress);
+            focusId = id;
+            render();
+          });
+          tile.append(icon, body, plus);
+          tierBox.append(tile);
+        }
+        col.append(tierBox);
       }
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'opt';
-      b.textContent = '+';
-      b.setAttribute('aria-label', `Subir ${SKILLS[s].label.toLowerCase()}`);
-      b.disabled = free <= 0 || r >= SKILL_MAX;
-      b.addEventListener('click', () => {
-        progress.skills[s] = r + 1;
-        saveProgress(progress);
-        render();
-      });
-      const d = document.createElement('small');
-      d.className = 'skill-desc';
-      d.textContent = r >= SKILL_MAX ? `${SKILLS[s].ranks[SKILL_MAX - 1]} (al máximo)` : `${r > 0 ? 'Siguiente: ' : ''}${SKILLS[s].ranks[r]}`;
-      row.append(t, pips, b, d);
-      rows.append(row);
+      cols.append(col);
     }
-    const spent = SKILL_ORDER.reduce((a, s) => a + rank(progress.skills, s), 0);
-    const reset = document.createElement('button');
+
+    const spent = SKILL_ORDER.reduce((a, x) => a + rank(sk, x), 0);
+    const reset = el('button', 'opt skill-reset', 'Repartir de nuevo');
     reset.type = 'button';
-    reset.className = 'opt skill-reset';
-    reset.textContent = 'Repartir de nuevo';
     reset.disabled = spent === 0;
     reset.title = 'Recupera todos los puntos gastados, gratis';
     reset.addEventListener('click', () => {
@@ -790,7 +843,9 @@ function skillCard(progress: Progress): HTMLElement {
       saveProgress(progress);
       render();
     });
-    box.replaceChildren(h, bar, info, rows, reset);
+    box.replaceChildren(head, cols, reset);
+    // Tras subir una, el foco se queda en su botón (o en la de al lado si ya no se puede).
+    if (focusId) box.querySelector<HTMLButtonElement>(`[data-skill="${focusId}"]`)?.focus();
   };
   render();
   return box;
